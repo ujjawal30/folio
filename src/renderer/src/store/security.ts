@@ -1,0 +1,169 @@
+import { create } from 'zustand'
+import { PdfAnnotationSubtype } from '@embedpdf/models'
+import { getEngine } from '../engine/pdfiumEngine'
+import {
+  PdfError,
+  type CleanReport,
+  type HiddenInspection,
+  type HiddenOptions,
+  type PdfAnnotationObject
+} from '../engine/types'
+import { allAnnotations, useMarkup } from './markup'
+import { runChange } from './pages'
+import { guard } from './permissions'
+import { useWorkspace } from './workspace'
+
+// --- Dialog state -----------------------------------------------------------
+
+/** Shows a form of a tool's panel. */
+function showForm(tabId: string, tool: string, form: string): void {
+  useWorkspace.getState().patchView(tabId, { leftPanel: tool, openForm: form, readMode: false })
+}
+
+export const openProtectDialog = (tabId: string): void => showForm(tabId, 'protect', 'protect')
+export const openApplyDialog = (tabId: string): void => showForm(tabId, 'redact', 'redact-apply')
+export const openFindDialog = (tabId: string): void => showForm(tabId, 'redact', 'redact-find')
+export const openSanitizeDialog = (tabId: string): void => showForm(tabId, 'protect', 'sanitize')
+
+// --- Results ----------------------------------------------------------------
+
+export type Outcome<T = object> = ({ ok: true } & T) | { ok: false; message: string; code?: string }
+
+export const failed = (error: Error): { ok: false; message: string; code?: string } => ({
+  ok: false,
+  message: error.message,
+  code: error instanceof PdfError ? error.code : undefined
+})
+
+const notify = (intent: 'info' | 'warning' | 'error', text: string): void =>
+  useWorkspace.getState().notify(intent, text)
+
+// --- Passwords and permissions ----------------------------------------------
+
+export interface ProtectSettings {
+  /** '' lets anyone open the file (permissions still apply). */
+  userPassword: string
+  ownerPassword: string
+  /** PdfPermissionFlag bits that stay allowed. */
+  permissions: number
+}
+
+/** Protects the tab's document with passwords and permissions (AES-256). */
+export async function protectTab(
+  tabId: string,
+  settings: ProtectSettings,
+  currentOwnerPassword?: string
+): Promise<Outcome> {
+  const error = await runChange(tabId, 'Protect with password', async (before, info) => ({
+    data: await getEngine().protect(
+      { data: before, password: info.password },
+      { mode: 'set', ...settings, currentOwnerPassword }
+    ),
+    // Opening with the owner password keeps the owner's full access for the rest of the session.
+    password: settings.ownerPassword
+  }))
+  if (error) return failed(error)
+  notify('info', 'Protection added. Save the file to keep it.')
+  return { ok: true }
+}
+
+export async function removeProtectionTab(tabId: string, currentOwnerPassword?: string): Promise<Outcome> {
+  const error = await runChange(tabId, 'Remove protection', async (before, info) => ({
+    data: await getEngine().protect({ data: before, password: info.password }, { mode: 'remove', currentOwnerPassword }),
+    password: ''
+  }))
+  if (error) return failed(error)
+  notify('info', 'Protection removed. Save the file to keep the change.')
+  return { ok: true }
+}
+
+/** Lifts the restrictions on an open document by checking the owner password. */
+export async function unlockTab(tabId: string, ownerPassword: string): Promise<Outcome> {
+  const info = useWorkspace.getState().documents[tabId]
+  if (!info) return { ok: false, message: 'The document is no longer open.' }
+  try {
+    const security = await getEngine().unlockOwner(info.engineId, ownerPassword)
+    // Reopening later (after a page change, say) must keep the owner's access.
+    useWorkspace.getState().updateDocument(tabId, { security, password: ownerPassword })
+    notify('info', 'Restrictions lifted for this session.')
+    return { ok: true }
+  } catch (error) {
+    return failed(error instanceof Error ? error : new Error(String(error)))
+  }
+}
+
+// --- Redaction --------------------------------------------------------------
+
+/** The redaction marks placed in a tab's document and not applied yet. */
+export function redactionMarks(tabId: string): PdfAnnotationObject[] {
+  return allAnnotations(useMarkup.getState().docs[tabId]).filter(
+    (annotation) => annotation.type === PdfAnnotationSubtype.REDACT
+  )
+}
+
+function describe(report: CleanReport): string {
+  const parts: string[] = []
+  if (report.marks > 0) {
+    parts.push(`${report.marks} ${report.marks === 1 ? 'mark' : 'marks'} applied on ${report.pages} ${report.pages === 1 ? 'page' : 'pages'}`)
+  }
+  if (report.removedAnnotations > 0) {
+    parts.push(`${report.removedAnnotations} comment${report.removedAnnotations === 1 ? '' : 's'}, link${report.removedAnnotations === 1 ? '' : 's'} or field${report.removedAnnotations === 1 ? '' : 's'} under them removed`)
+  }
+  if (report.removedGraphics > 0) {
+    parts.push(`${report.removedGraphics} shape${report.removedGraphics === 1 ? '' : 's'} removed`)
+  }
+  parts.push(...report.removed)
+  return parts.join('; ')
+}
+
+function announce(report: CleanReport, what: string, saving = 'Save the file to keep the change.'): void {
+  notify('info', `${what}: ${describe(report)}. ${saving}`)
+  if (report.protectionRemoved) {
+    notify('warning', 'The password protection was removed from this file. Use Protect to set it again before saving.')
+  }
+  for (const warning of report.warnings) notify('warning', warning)
+}
+
+/** Permanently applies the tab's redaction marks. Undo brings the file back until the tab is closed. */
+export async function applyRedactionsTab(tabId: string, hidden?: HiddenOptions): Promise<Outcome<{ report: CleanReport }>> {
+  if (!guard(tabId, 'modify')) return { ok: false, message: 'Redaction is not allowed on this document.' }
+  let report: CleanReport | undefined
+  const error = await runChange(tabId, 'Apply redactions', async (before, info) => {
+    const result = await getEngine().applyRedactions({ data: before, password: info.password }, { hidden })
+    report = result.report
+    return { data: result.data, password: result.report.protectionRemoved ? '' : info.password }
+  })
+  if (error || !report) return failed(error ?? new Error('Nothing was changed.'))
+  // As Acrobat does, the redacted file is saved as a copy (name_redacted.pdf); the original stays as it was.
+  const redacted = useWorkspace.getState().documents[tabId]
+  const copyName = redacted ? `${redacted.name.replace(/.pdf$/i, '')}_redacted.pdf` : undefined
+  if (copyName) useWorkspace.getState().updateDocument(tabId, { saveAsName: copyName })
+  announce(report, 'Redaction complete', copyName ? `Saving makes a copy named ${copyName}; the original file is not changed.` : undefined)
+  return { ok: true, report }
+}
+
+// --- Hidden information -----------------------------------------------------
+
+export async function inspectHiddenTab(tabId: string): Promise<HiddenInspection> {
+  const info = useWorkspace.getState().documents[tabId]
+  if (!info) throw new Error('The document is no longer open.')
+  const engine = getEngine()
+  const data = await engine.save(info.engineId)
+  return engine.inspectHidden({ data, password: info.password })
+}
+
+/** Removes the chosen kinds of hidden information. Resolves with what was found and removed. */
+export async function removeHiddenTab(tabId: string, options: HiddenOptions): Promise<Outcome<{ report: CleanReport }>> {
+  if (!guard(tabId, 'modify')) return { ok: false, message: 'Editing is not allowed on this document.' }
+  let report: CleanReport | undefined
+  const error = await runChange(tabId, 'Remove hidden information', async (before, info) => {
+    const result = await getEngine().removeHidden({ data: before, password: info.password }, options)
+    report = result.report
+    // Nothing found means nothing to replace, so the document does not become unsaved.
+    if (result.report.removed.length === 0) return null
+    return { data: result.data, password: result.report.protectionRemoved ? '' : info.password }
+  })
+  if (error || !report) return failed(error ?? new Error('Nothing was changed.'))
+  if (report.removed.length > 0) announce(report, 'Hidden information removed')
+  return { ok: true, report }
+}

@@ -1,0 +1,395 @@
+import { create } from 'zustand'
+import type { RecentFile } from '@shared/ipc'
+import type { DocumentMeta, PageSize, SearchMatch, SecurityInfo } from '../engine/types'
+import type { ToolId, ToolMode } from '../viewer/markupTools'
+import { useSettings } from './preferences'
+
+export const HOME_TAB_ID = 'home'
+export const TOOLS_TAB_ID = 'tools'
+
+export const MIN_ZOOM = 0.1
+export const MAX_ZOOM = 8
+export const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8]
+
+export type ZoomMode = 'fit-width' | 'fit-page' | 'fit-height' | 'fit-content' | 'custom'
+
+/** A place to come back to with Previous view. */
+export interface ViewSpot {
+  page: number
+  zoomMode: ZoomMode
+  zoom: number
+}
+/** The tool panels that open on the left from the command bar. */
+export type LeftPanelId = 'alltools' | 'edit' | 'convert' | 'esign' | (string & {})
+/** The left panel that holds each mode's options (modes the quick palette handles have none). */
+export const MODE_PANEL: Partial<Record<ToolMode, LeftPanelId>> = {
+  redact: 'redact',
+  measure: 'measure',
+  edit: 'edit',
+  form: 'prepare-form',
+  sign: 'certificates'
+}
+/** The left panel of Organize pages, which owns the page grid. */
+export const ORGANIZE_PANEL: LeftPanelId = 'organize'
+/** The panels that open on the right from the rail. */
+export type RightPanelId = 'comments' | 'bookmarks' | 'pages' | 'fields'
+
+export interface Tab {
+  id: string
+  /** home: the start page; tools: the All tools page; document: an open PDF; toolpage: a tool opened with no file yet. */
+  kind: 'home' | 'tools' | 'document' | 'toolpage'
+  title: string
+  /** For a toolpage tab, the tool it shows. */
+  toolId?: string
+}
+
+/** What the engine knows about an open document. */
+export interface DocumentInfo {
+  engineId: number
+  name: string
+  path: string
+  /** File size in bytes. */
+  fileSize: number
+  /** Set after redactions are applied: the name the next save suggests. It always asks where to save, so the original file is kept as it was. */
+  saveAsName?: string
+  title?: string
+  meta: DocumentMeta
+  /** Pages with a /Rotate entry. Annotations on them are drawn in displayed space like any other page; editing text is not available on them. */
+  rotated: boolean[]
+  /**
+   * The password the file is opened with ('' if none), kept in memory to reopen the file after
+   * changes. It is the owner password once that is known, so the owner's access carries over.
+   */
+  password: string
+  /** Whether the file is protected, and what its permissions allow. */
+  security: SecurityInfo
+  pageCount: number
+  pages: PageSize[]
+}
+
+export interface SearchState {
+  open: boolean
+  query: string
+  matchCase: boolean
+  running: boolean
+  matches: SearchMatch[]
+  /** Index into `matches`, or -1 when there is no current match. */
+  current: number
+  truncated: boolean
+  /** Bumped to move keyboard focus back into the search box. */
+  focusNonce: number
+}
+
+export const initialSearch: SearchState = {
+  open: false,
+  query: '',
+  matchCase: false,
+  running: false,
+  matches: [],
+  current: -1,
+  truncated: false,
+  focusNonce: 0
+}
+
+export interface ViewState {
+  zoomMode: ZoomMode
+  /** Zoom factor; 1 is 100%. Used directly when `zoomMode` is 'custom'. */
+  zoom: number
+  /** Zoom actually applied after resolving the fit modes. */
+  effectiveZoom: number
+  currentPage: number
+  /** Window frame: the tool panel open on the left (the command bar's tabs). */
+  leftPanel: LeftPanelId | null
+  /** Window frame: the panel open on the right (the rail's toggles). */
+  rightPanel: RightPanelId | null
+  /** A form inside the left panel that should be open (set when a command asks for it, cleared once shown). */
+  openForm: string | null
+  /** One page at a time or two side by side. */
+  pageLayout: 'single' | 'two'
+  /** Two-page view: the first page stands alone. */
+  cover: boolean
+  /** Scroll through the pages; off shows one page (or pair) at a time. */
+  scrolling: boolean
+  /** The view is turned this many degrees clockwise; the file is not changed. */
+  viewRotation: 0 | 90 | 180 | 270
+  /** A tool that works on a dragged area of the page: zoom into it, or copy it as a picture. */
+  areaTool: 'zoom' | 'snapshot' | null
+  /** Where the view was before the last jumps, newest last. */
+  back: ViewSpot[]
+  /** Keep the chosen palette tool after placing something, instead of going back to Select. */
+  pinTool: boolean
+  /** The Pan tool: dragging the page scrolls it. */
+  panTool: boolean
+  /** Read mode: only the document, with the bars and panels hidden. */
+  readMode: boolean
+  /** Which set of editing tools is showing under the main toolbar. */
+  mode: ToolMode
+  /** The tool that clicks on the page use. */
+  tool: ToolId
+  /** Show form fields with a coloured background. */
+  highlightFields: boolean
+  /** The Organize Pages grid is showing instead of the reading view. */
+  organize: boolean
+  /** Pages selected in the Organize Pages grid (zero-based, ascending). */
+  pageSelection: number[]
+  /** Clicking a page in the Organize Pages grid adds it to the selection instead of replacing it. */
+  organizeMulti: boolean
+  /** Width in pixels of a thumbnail in the Organize Pages grid. */
+  thumbSize: number
+  /** A page change is being applied. */
+  busy: boolean
+  /**
+   * Ask the page list to scroll to a page (and optionally a point `y` down it);
+   * `nonce` makes repeated requests distinct.
+   */
+  scrollRequest: { page: number; nonce: number; y?: number } | null
+  search: SearchState
+}
+
+export interface Notice {
+  id: number
+  intent: 'info' | 'warning' | 'error'
+  text: string
+}
+
+export interface PasswordRequest {
+  name: string
+  retry: boolean
+  resolve: (password: string | null) => void
+}
+
+interface WorkspaceState {
+  tabs: Tab[]
+  activeTabId: string
+  documents: Record<string, DocumentInfo>
+  views: Record<string, ViewState>
+  recents: RecentFile[]
+  notices: Notice[]
+  passwordRequest: PasswordRequest | null
+  /** Tab whose document properties dialog is open. */
+  propertiesTabId: string | null
+
+  addDocument(info: DocumentInfo): string
+  updateDocument(id: string, patch: Partial<DocumentInfo>): void
+  closeTab(id: string): DocumentInfo | undefined
+  /** Shows the All tools tab, adding it if it is not open. */
+  openToolsTab(): void
+  /** Shows a tool's own tab (a tool opened with no file), adding it if it is not open. */
+  openToolPage(toolId: string, title: string): string
+  /** Makes a tool page show another tool (the command bar's tabs on a page with no file), or goes to that tool's page if it is open. */
+  retargetToolPage(tabId: string, toolId: string, title: string): void
+  setActiveTab(id: string): void
+  moveTab(fromId: string, toId: string): void
+  patchView(id: string, patch: Partial<ViewState>): void
+  /** `record: false` does not leave a way back (Previous view uses it). */
+  scrollToPage(id: string, page: number, y?: number, record?: boolean): void
+  setPropertiesTab(id: string | null): void
+  setRecents(recents: RecentFile[]): void
+  notify(intent: Notice['intent'], text: string): void
+  dismissNotice(id: number): void
+  setPasswordRequest(request: PasswordRequest | null): void
+}
+
+const newView = (): ViewState => {
+  const { defaultZoom, defaultLayout } = useSettings.getState().settings
+  return {
+  zoomMode: defaultZoom === 'actual' ? 'custom' : defaultZoom,
+  zoom: 1,
+  effectiveZoom: 1,
+  currentPage: 0,
+  leftPanel: null,
+  openForm: null,
+  pageLayout: defaultLayout,
+  cover: false,
+  scrolling: true,
+  viewRotation: 0,
+  areaTool: null,
+  back: [],
+  rightPanel: null,
+  pinTool: false,
+  panTool: false,
+  readMode: false,
+  mode: 'view',
+  tool: 'select',
+  highlightFields: true,
+  organize: false,
+  pageSelection: [],
+  organizeMulti: false,
+  thumbSize: 150,
+  busy: false,
+  scrollRequest: null,
+  search: initialSearch
+  }
+}
+
+let tabCounter = 0
+let noticeCounter = 0
+let scrollNonce = 0
+
+export const useWorkspace = create<WorkspaceState>((set, get) => ({
+  tabs: [{ id: HOME_TAB_ID, kind: 'home', title: 'Home' }],
+  activeTabId: HOME_TAB_ID,
+  documents: {},
+  views: {},
+  recents: [],
+  notices: [],
+  passwordRequest: null,
+  propertiesTabId: null,
+
+  addDocument: (info) => {
+    const id = `doc-${++tabCounter}`
+    set((state) => ({
+      tabs: [...state.tabs, { id, kind: 'document', title: info.title || info.name }],
+      activeTabId: id,
+      documents: { ...state.documents, [id]: info },
+      views: { ...state.views, [id]: newView() }
+    }))
+    return id
+  },
+
+  updateDocument: (id, patch) =>
+    set((state) => {
+      const info = state.documents[id]
+      if (!info) return state
+      const next = { ...info, ...patch }
+      return {
+        documents: { ...state.documents, [id]: next },
+        tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, title: next.title || next.name } : tab))
+      }
+    }),
+
+  closeTab: (id) => {
+    if (id === HOME_TAB_ID) return undefined
+    const state = get()
+    const index = state.tabs.findIndex((tab) => tab.id === id)
+    if (index < 0) return undefined
+    const closed = state.documents[id]
+    const tabs = state.tabs.filter((tab) => tab.id !== id)
+    const { [id]: _doc, ...documents } = state.documents
+    const { [id]: _view, ...views } = state.views
+    const activeTabId =
+      state.activeTabId === id ? (tabs[Math.min(index, tabs.length - 1)]?.id ?? HOME_TAB_ID) : state.activeTabId
+    set({
+      tabs,
+      documents,
+      views,
+      activeTabId,
+      propertiesTabId: state.propertiesTabId === id ? null : state.propertiesTabId
+    })
+    return closed
+  },
+
+  openToolsTab: () => {
+    set((state) =>
+      state.tabs.some((tab) => tab.id === TOOLS_TAB_ID)
+        ? { activeTabId: TOOLS_TAB_ID }
+        : { tabs: [...state.tabs, { id: TOOLS_TAB_ID, kind: 'tools', title: 'All tools' }], activeTabId: TOOLS_TAB_ID }
+    )
+  },
+
+  openToolPage: (toolId, title) => {
+    const existing = get().tabs.find((tab) => tab.kind === 'toolpage' && tab.toolId === toolId)
+    if (existing) {
+      set({ activeTabId: existing.id })
+      return existing.id
+    }
+    const id = `tool-${++tabCounter}`
+    set((state) => ({ tabs: [...state.tabs, { id, kind: 'toolpage', title, toolId }], activeTabId: id }))
+    return id
+  },
+
+  retargetToolPage: (tabId, toolId, title) => {
+    const other = get().tabs.find((tab) => tab.kind === 'toolpage' && tab.toolId === toolId && tab.id !== tabId)
+    if (other) {
+      get().closeTab(tabId)
+      set({ activeTabId: other.id })
+      return
+    }
+    set((state) => ({ tabs: state.tabs.map((tab) => (tab.id === tabId && tab.kind === 'toolpage' ? { ...tab, toolId, title } : tab)) }))
+  },
+
+  setActiveTab: (id) => {
+    if (get().tabs.some((tab) => tab.id === id)) set({ activeTabId: id })
+  },
+
+  moveTab: (fromId, toId) => {
+    if (fromId === toId || fromId === HOME_TAB_ID || toId === HOME_TAB_ID) return
+    set((state) => {
+      const tabs = [...state.tabs]
+      const from = tabs.findIndex((tab) => tab.id === fromId)
+      const to = tabs.findIndex((tab) => tab.id === toId)
+      if (from < 0 || to < 0) return state
+      const [moved] = tabs.splice(from, 1)
+      tabs.splice(to, 0, moved)
+      return { tabs }
+    })
+  },
+
+  patchView: (id, patch) =>
+    set((state) => {
+      const view = state.views[id]
+      if (!view) return state
+      const next = { ...view, ...patch }
+      // A mode's options (and the Organize pages grid's) live in its tool's left panel: starting the mode opens the
+      // panel, and moving the panel to something else (or closing it) ends the mode, so a mode never runs without
+      // its controls on screen.
+      let panel = patch.leftPanel
+      if (panel === undefined) {
+        if (patch.mode !== undefined && patch.mode !== view.mode && MODE_PANEL[patch.mode]) panel = MODE_PANEL[patch.mode]
+        else if (patch.organize === true && !view.organize) panel = ORGANIZE_PANEL
+        if (panel !== undefined) next.leftPanel = panel
+      }
+      if (panel !== undefined) {
+        const owner = MODE_PANEL[view.mode]
+        if (patch.mode === undefined && owner && panel !== owner) {
+          next.mode = 'view'
+          next.tool = 'select'
+        }
+        if (patch.organize === undefined && view.organize && panel !== ORGANIZE_PANEL) next.organize = false
+      }
+      // However the mode ends (Done, another tool, the panel closed or changed), the form's panel has nothing left to show and the Fields pane goes.
+      const leavingForm = view.mode === 'form' && next.mode !== 'form'
+      if (leavingForm && patch.leftPanel === undefined && next.leftPanel === MODE_PANEL.form) next.leftPanel = null
+      // Preparing a form brings the Fields pane with it.
+      if (leavingForm && patch.rightPanel === undefined && next.rightPanel === 'fields') next.rightPanel = null
+      else if (patch.mode === 'form' && view.mode !== 'form' && patch.rightPanel === undefined) next.rightPanel = 'fields'
+      return { views: { ...state.views, [id]: next } }
+    }),
+
+  scrollToPage: (id, page, y, record = true) => {
+    const info = get().documents[id]
+    if (!info) return
+    const clamped = Math.max(0, Math.min(info.pageCount - 1, page))
+    const view = get().views[id]
+    // A jump of more than a page leaves a way back (Previous view); stepping one page does not.
+    const back =
+      record && view && Math.abs(clamped - view.currentPage) > 1
+        ? [...view.back, { page: view.currentPage, zoomMode: view.zoomMode, zoom: view.zoom }].slice(-30)
+        : view?.back
+    get().patchView(id, { scrollRequest: { page: clamped, nonce: ++scrollNonce, y }, ...(back ? { back } : {}) })
+  },
+
+  setPropertiesTab: (propertiesTabId) => set({ propertiesTabId }),
+
+  setRecents: (recents) => set({ recents }),
+
+  notify: (intent, text) => {
+    const id = ++noticeCounter
+    set((state) => ({ notices: [...state.notices.slice(-3), { id, intent, text }] }))
+    setTimeout(() => get().dismissNotice(id), 6000)
+  },
+
+  dismissNotice: (id) => set((state) => ({ notices: state.notices.filter((n) => n.id !== id) })),
+
+  setPasswordRequest: (passwordRequest) => set({ passwordRequest })
+}))
+
+export function clampZoom(zoom: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom))
+}
+
+/** The next zoom step above or below `zoom`, as in Acrobat's zoom buttons. */
+export function stepZoom(zoom: number, direction: 1 | -1): number {
+  if (direction > 0) return ZOOM_STEPS.find((step) => step > zoom + 0.001) ?? MAX_ZOOM
+  return [...ZOOM_STEPS].reverse().find((step) => step < zoom - 0.001) ?? MIN_ZOOM
+}

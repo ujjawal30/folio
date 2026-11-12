@@ -1,0 +1,312 @@
+import { activate } from '../../shell/keys'
+import { useEffect, useRef, useState } from 'react'
+import {
+  Button,
+  Field,
+  Input,
+  makeStyles,
+  mergeClasses,
+  Menu,
+  MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  Spinner,
+  Text,
+  tokens,
+  Tooltip
+} from '@fluentui/react-components'
+import {
+  ArrowDown20Regular,
+  ArrowUp20Regular,
+  Delete20Regular,
+  DocumentAdd20Regular,
+  DocumentPdf20Regular,
+  Grid20Regular,
+  TextBulletListLtr20Regular
+} from '@fluentui/react-icons'
+import { getEngine } from '../../engine/pdfiumEngine'
+import { PdfError } from '../../engine/types'
+import { combineIntoNewTab, countPages, parsePageRanges } from '../../store/pages'
+import { takeIntent } from '../../store/wizards'
+import { useWorkspace } from '../../store/workspace'
+import { surfaces } from '../../theme/surfaces'
+import { Muted, WizardPage } from './WizardKit'
+
+interface Entry {
+  id: string
+  name: string
+  data: ArrayBuffer
+  password: string
+  status: 'loading' | 'ready' | 'password' | 'error'
+  pageCount: number
+  range: string
+  message?: string
+}
+
+const useStyles = makeStyles({
+  empty: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', minHeight: '100%', gap: tokens.spacingVerticalL, padding: `${tokens.spacingVerticalXXXL} ${tokens.spacingHorizontalXXL}`, textAlign: 'center' },
+  emptyIcon: { width: '96px', height: '96px', color: tokens.colorNeutralForeground3 },
+  buttons: { display: 'flex', gap: tokens.spacingHorizontalS },
+  body: { padding: tokens.spacingHorizontalXXL, maxWidth: '1100px', margin: '0 auto' },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: tokens.spacingHorizontalL },
+  card: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalS,
+    padding: tokens.spacingHorizontalM,
+    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: surfaces.card,
+    border: `1px solid ${surfaces.stroke}`,
+    cursor: 'pointer'
+  },
+  cardIcon: { alignSelf: 'center', width: '64px', height: '64px', color: tokens.colorPaletteRedForeground1 },
+  selected: { outline: `2px solid ${tokens.colorBrandStroke1}`, outlineOffset: '-1px' },
+  list: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
+  row: {
+    display: 'grid',
+    gridTemplateColumns: '28px minmax(0, 1fr) 200px',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalM,
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: surfaces.card,
+    border: `1px solid ${surfaces.stroke}`,
+    cursor: 'pointer'
+  },
+  name: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  password: { gridColumn: '2 / span 2' },
+  summary: { padding: `${tokens.spacingVerticalM} 0` }
+})
+
+/** Combine files: a list (or grid) of files in the order they will be joined, then one Combine button. */
+export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
+  const styles = useStyles()
+  const [entries, setEntries] = useState<Entry[]>([])
+  const [mode, setMode] = useState<'grid' | 'list'>('list')
+  const [selected, setSelected] = useState<string | null>(null)
+  const [working, setWorking] = useState(false)
+  const started = useRef(false)
+
+  const probe = (entry: { id: string; data: ArrayBuffer }, password: string): void => {
+    setEntries((list) => list.map((e) => (e.id === entry.id ? { ...e, password, status: 'loading', message: undefined } : e)))
+    countPages(entry.data, password).then(
+      (pageCount) => setEntries((list) => list.map((e) => (e.id === entry.id ? { ...e, password, status: 'ready', pageCount } : e))),
+      (error: unknown) => {
+        const needsPassword = error instanceof PdfError && (error.code === 'password-required' || error.code === 'wrong-password')
+        setEntries((list) =>
+          list.map((e) =>
+            e.id === entry.id
+              ? {
+                  ...e,
+                  password,
+                  status: needsPassword ? 'password' : 'error',
+                  message: error instanceof PdfError && error.code === 'wrong-password' ? 'That password is incorrect.' : error instanceof Error && !needsPassword ? error.message : undefined
+                }
+              : e
+          )
+        )
+      }
+    )
+  }
+
+  const addEntries = (items: { name: string; data: ArrayBuffer; password: string }[]): void => {
+    const added: Entry[] = items.map((item) => ({ id: crypto.randomUUID(), ...item, status: 'loading', pageCount: 0, range: '' }))
+    setEntries((list) => [...list, ...added])
+    for (const entry of added) probe(entry, entry.password)
+  }
+
+  // Files asked for when the page was opened (Combine from an open document).
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    const intent = takeIntent(tabId)
+    if (intent.seed.length > 0) addEntries(intent.seed)
+  }, [tabId])
+
+  const addFromDisk = async (): Promise<void> => {
+    const files = await window.api.openFileDialog()
+    addEntries(files.map((file) => ({ name: file.name, data: file.data.slice().buffer, password: '' })))
+  }
+
+  const addOpen = async (): Promise<void> => {
+    const { documents } = useWorkspace.getState()
+    const items: { name: string; data: ArrayBuffer; password: string }[] = []
+    for (const info of Object.values(documents)) {
+      items.push({ name: info.name, data: await getEngine().save(info.engineId), password: info.password })
+    }
+    if (items.length === 0) useWorkspace.getState().notify('info', 'No files are open.')
+    else addEntries(items)
+  }
+
+  const move = (delta: -1 | 1): void =>
+    setEntries((list) => {
+      const index = list.findIndex((e) => e.id === selected)
+      const target = index + delta
+      if (index < 0 || target < 0 || target >= list.length) return list
+      const next = [...list]
+      ;[next[index], next[target]] = [next[target], next[index]]
+      return next
+    })
+
+  const remove = (): void => {
+    setEntries((list) => list.filter((e) => e.id !== selected))
+    setSelected(null)
+  }
+
+  const update = (id: string, patch: Partial<Entry>): void => setEntries((list) => list.map((e) => (e.id === id ? { ...e, ...patch } : e)))
+
+  const parsed = entries.map((entry) => (entry.status === 'ready' && entry.range.trim() !== '' ? parsePageRanges(entry.range, entry.pageCount) : null))
+  const allReady = entries.length >= 2 && entries.every((e, i) => e.status === 'ready' && !(parsed[i] && 'error' in parsed[i]!))
+  const total = entries.reduce((sum, entry, i) => sum + (parsed[i] && 'pages' in parsed[i]! ? parsed[i]!.pages.length : entry.pageCount), 0)
+  const selectedIndex = entries.findIndex((e) => e.id === selected)
+
+  const combine = async (): Promise<void> => {
+    setWorking(true)
+    const ok = await combineIntoNewTab(
+      entries.map((entry, i) => ({ data: entry.data, password: entry.password, pages: parsed[i] && 'pages' in parsed[i]! ? parsed[i]!.pages : undefined }))
+    )
+    setWorking(false)
+    if (ok) useWorkspace.getState().closeTab(tabId)
+  }
+
+  const toolbar = (
+    <>
+      <Menu>
+        <MenuTrigger disableButtonEnhancement>
+          <Button appearance="subtle" icon={<DocumentAdd20Regular />}>
+            Add files
+          </Button>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <MenuItem onClick={() => void addFromDisk()}>Add files…</MenuItem>
+            <MenuItem onClick={() => void addOpen()}>Add open files</MenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+      <Tooltip content="Remove the selected file" relationship="label">
+        <Button appearance="subtle" icon={<Delete20Regular />} disabled={selectedIndex < 0} aria-label="Remove the selected file" onClick={remove} />
+      </Tooltip>
+      <Tooltip content="Grid view" relationship="label">
+        <Button appearance={mode === 'grid' ? 'secondary' : 'subtle'} icon={<Grid20Regular />} aria-pressed={mode === 'grid'} onClick={() => setMode('grid')} />
+      </Tooltip>
+      <Tooltip content="List view" relationship="label">
+        <Button appearance={mode === 'list' ? 'secondary' : 'subtle'} icon={<TextBulletListLtr20Regular />} aria-pressed={mode === 'list'} onClick={() => setMode('list')} />
+      </Tooltip>
+      <Button appearance="subtle" icon={<ArrowUp20Regular />} disabled={selectedIndex <= 0} onClick={() => move(-1)}>
+        Move Up
+      </Button>
+      <Button appearance="subtle" icon={<ArrowDown20Regular />} disabled={selectedIndex < 0 || selectedIndex >= entries.length - 1} onClick={() => move(1)}>
+        Move Down
+      </Button>
+    </>
+  )
+
+  const status = (entry: Entry): string =>
+    entry.status === 'loading' ? 'Reading…' : entry.status === 'ready' ? `${entry.pageCount} ${entry.pageCount === 1 ? 'page' : 'pages'}` : entry.status === 'password' ? 'Password protected' : (entry.message ?? 'Could not be read')
+
+  const rangeField = (entry: Entry, i: number): React.JSX.Element => (
+    <Field validationState={parsed[i] && 'error' in parsed[i]! ? 'error' : 'none'} validationMessage={parsed[i] && 'error' in parsed[i]! ? (parsed[i] as { error: string }).error : undefined}>
+      <Input
+        size="small"
+        value={entry.range}
+        disabled={entry.status !== 'ready'}
+        placeholder="All pages"
+        aria-label={`Pages to use from ${entry.name}`}
+        onClick={(event) => event.stopPropagation()}
+        onChange={(_event, data) => update(entry.id, { range: data.value })}
+      />
+    </Field>
+  )
+
+  const passwordRow = (entry: Entry): React.JSX.Element | null =>
+    entry.status === 'password' ? (
+      <div className={styles.password} onClick={(event) => event.stopPropagation()}>
+        <Field validationState={entry.message ? 'error' : 'none'} validationMessage={entry.message}>
+          <Input
+            size="small"
+            type="password"
+            placeholder="Password"
+            aria-label={`Password for ${entry.name}`}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') probe(entry, event.currentTarget.value)
+            }}
+          />
+        </Field>
+      </div>
+    ) : null
+
+  return (
+    <WizardPage
+      tabId={tabId}
+      title="Combine files"
+      toolbar={toolbar}
+      actions={
+        <Button appearance="primary" disabled={!allReady || working} icon={working ? <Spinner size="tiny" /> : undefined} onClick={() => void combine()}>
+          Combine
+        </Button>
+      }
+    >
+      {entries.length === 0 ? (
+        <div className={styles.empty}>
+          <DocumentPdf20Regular className={styles.emptyIcon} />
+          <Text size={400}>
+            Add files by clicking the button below.
+            <br />
+            You can also add the files that are open now.
+          </Text>
+          <div className={styles.buttons}>
+            <Button onClick={() => void addOpen()}>
+              Add Open Files
+            </Button>
+            <Button appearance="primary" onClick={() => void addFromDisk()}>
+              Add Files
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className={styles.body}>
+          {mode === 'list' ? (
+            <div className={styles.list}>
+              {entries.map((entry, i) => (
+                <div key={entry.id} className={mergeClasses(styles.row, entry.id === selected && styles.selected)} role="button" tabIndex={0} aria-pressed={entry.id === selected} aria-label={`Select ${entry.name}`} onClick={() => setSelected(entry.id)} onKeyDown={activate(() => setSelected(entry.id))}>
+                  <Text className={styles.name}>{i + 1}</Text>
+                  <div style={{ minWidth: 0 }}>
+                    <Text block className={styles.name} title={entry.name}>
+                      {entry.name}
+                    </Text>
+                    <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
+                      {status(entry)}
+                    </Text>
+                  </div>
+                  {rangeField(entry, i)}
+                  {passwordRow(entry)}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.grid}>
+              {entries.map((entry, i) => (
+                <div key={entry.id} className={mergeClasses(styles.card, entry.id === selected && styles.selected)} role="button" tabIndex={0} aria-pressed={entry.id === selected} aria-label={`Select ${entry.name}`} onClick={() => setSelected(entry.id)} onKeyDown={activate(() => setSelected(entry.id))}>
+                  <DocumentPdf20Regular className={styles.cardIcon} />
+                  <Text weight="semibold" className={styles.name} title={entry.name}>
+                    {i + 1}. {entry.name}
+                  </Text>
+                  <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
+                    {status(entry)}
+                  </Text>
+                  {rangeField(entry, i)}
+                  {passwordRow(entry)}
+                </div>
+              ))}
+            </div>
+          )}
+          <div className={styles.summary}>
+            <Muted>{allReady ? `The combined document will have ${total} pages. It opens in a new tab.` : entries.length < 2 ? 'Add at least two files.' : 'Fix the files marked above to continue.'}</Muted>
+          </div>
+        </div>
+      )}
+    </WizardPage>
+  )
+}

@@ -1,0 +1,172 @@
+import { create } from 'zustand'
+import type { SourceFile } from '@shared/ipc'
+import { getEngine } from '../engine/pdfiumEngine'
+import { openBytes } from './documents'
+import { stageImage } from './scan'
+import { openWizard } from './wizards'
+import { useWorkspace } from './workspace'
+
+// Create PDF: pictures, text, web pages and Office files chosen by the user become PDFs.
+
+export interface CreateState {
+  open: boolean
+  files: SourceFile[]
+  running: boolean
+  done: number
+  /** The name of the file being converted. */
+  current: string
+  errors: string[]
+  /** How many PDFs were opened the last time. */
+  made: number | null
+}
+
+const initial: CreateState = { open: false, files: [], running: false, done: 0, current: '', errors: [], made: null }
+
+export const useCreateDialog = create<CreateState>(() => initial)
+
+/** Opens the Create a PDF page (on a given entry, such as "scanner"). Also usable as a click handler. */
+export const openCreateDialog = (page?: unknown): void => void openWizard('create-pdf', { page: typeof page === 'string' ? page : undefined })
+
+/** Called by the Create a PDF page when it appears: a conversion only runs while this is set. */
+export const beginCreateSession = (): void => useCreateDialog.setState({ ...initial, open: true })
+export const closeCreateDialog = (): void => {
+  window.api.cancelConvert()
+  useCreateDialog.setState(initial)
+}
+
+export async function chooseFiles(): Promise<void> {
+  const chosen = await window.api.chooseSourceFiles()
+  if (chosen.length === 0) return
+  useCreateDialog.setState((state) => ({
+    files: [...state.files, ...chosen.filter((file) => !state.files.some((existing) => existing.path === file.path))],
+    made: null
+  }))
+}
+
+export const removeFile = (path: string): void =>
+  useCreateDialog.setState((state) => ({ files: state.files.filter((file) => file.path !== path) }))
+
+const baseName = (name: string): string => name.replace(/\.[^.]+$/, '')
+
+export interface CreateSettings {
+  pageSize: 'letter' | 'a4'
+  /** Join everything into one PDF. */
+  combine: boolean
+}
+
+/** Converts one file. Resolves to the PDF bytes, or throws with a message for the user. */
+async function convertOne(file: SourceFile, settings: CreateSettings): Promise<ArrayBuffer> {
+  if (file.kind === 'image') {
+    const bytes = await window.api.readSourceFile(file.path)
+    if (!bytes) throw new Error('The file could not be read.')
+    const page = await stageImage(file.name, bytes)
+    URL.revokeObjectURL(page.preview)
+    return getEngine().imagesToPdf([{ data: page.data, width: page.width, height: page.height, dpi: page.dpi }], {
+      pageSize: settings.pageSize
+    })
+  }
+  const result = await window.api.convertToPdf(file.path, { pageSize: settings.pageSize })
+  if ('error' in result) throw new Error(result.error)
+  return result.data.buffer.slice(result.data.byteOffset, result.data.byteOffset + result.data.byteLength) as ArrayBuffer
+}
+
+/** Converts the chosen files and opens the results in new tabs. */
+export async function createPdfs(settings: CreateSettings): Promise<void> {
+  const { files } = useCreateDialog.getState()
+  if (files.length === 0) return
+  useCreateDialog.setState({ running: true, done: 0, current: files[0].name, errors: [], made: null })
+  const made: { name: string; data: ArrayBuffer }[] = []
+  const errors: string[] = []
+  for (const [index, file] of files.entries()) {
+    useCreateDialog.setState({ current: file.name, done: index })
+    try {
+      made.push({ name: `${baseName(file.name)}.pdf`, data: await convertOne(file, settings) })
+    } catch (error) {
+      errors.push(`${file.name}: ${(error instanceof Error ? error.message : String(error)).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`)
+    }
+    if (!useCreateDialog.getState().open) return
+  }
+
+  try {
+    if (settings.combine && made.length > 1) {
+      const data = await getEngine().merge(made.map((item) => ({ data: item.data.slice(0), password: '' })))
+      await openBytes(`${baseName(made[0].name)} and ${made.length - 1} more.pdf`, data)
+    } else {
+      for (const item of made) await openBytes(item.name, item.data)
+    }
+  } catch (error) {
+    errors.push(`Could not open the result: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const count = settings.combine && made.length > 1 ? 1 : made.length
+  useCreateDialog.setState({ running: false, done: files.length, current: '', errors, made: count })
+  if (count > 0) {
+    useWorkspace.getState().notify('info', `Created ${count} ${count === 1 ? 'PDF' : 'PDFs'}. Save ${count === 1 ? 'it' : 'them'} to keep ${count === 1 ? 'it' : 'them'}.`)
+  }
+}
+
+/** Opens a new one-page blank PDF (US Letter) in a tab of its own, with unsaved changes. */
+export async function createBlankPdf(): Promise<void> {
+  const { PDFDocument } = await import('pdf-lib')
+  const doc = await PDFDocument.create()
+  doc.addPage([612, 792])
+  const bytes = await doc.save()
+  await openBytes('Untitled.pdf', bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)
+}
+
+/** Makes a one-or-more-page text PDF (Helvetica, wrapped lines) from plain text. */
+export async function textToPdf(text: string, size: { width: number; height: number }): Promise<ArrayBuffer> {
+  const { PDFDocument, StandardFonts } = await import('pdf-lib')
+  const doc = await PDFDocument.create()
+  const font = await doc.embedFont(StandardFonts.Helvetica)
+  const fontSize = 11
+  const margin = 54
+  const lineHeight = fontSize * 1.4
+  const maxWidth = size.width - 2 * margin
+  // Standard fonts only draw Latin-1; anything else becomes a question mark.
+  const clean = text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/[^\n\x20-\x7E\xA0-\xFF]/g, '?')
+  const lines: string[] = []
+  for (const paragraph of clean.split('\n')) {
+    let line = ''
+    for (const word of paragraph.split(' ')) {
+      const next = line === '' ? word : `${line} ${word}`
+      if (font.widthOfTextAtSize(next, fontSize) <= maxWidth || line === '') line = next
+      else {
+        lines.push(line)
+        line = word
+      }
+    }
+    lines.push(line)
+  }
+  const perPage = Math.max(1, Math.floor((size.height - 2 * margin) / lineHeight))
+  for (let start = 0; start < lines.length; start += perPage) {
+    const page = doc.addPage([size.width, size.height])
+    lines.slice(start, start + perPage).forEach((line, index) => {
+      page.drawText(line, { x: margin, y: size.height - margin - fontSize - index * lineHeight, size: fontSize, font })
+    })
+  }
+  const bytes = await doc.save()
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+}
+
+/** Makes a PDF from the picture or text on the clipboard and opens it. Resolves to true if one was made. */
+export async function createFromClipboard(pageSize: 'letter' | 'a4'): Promise<boolean> {
+  const { notify } = useWorkspace.getState()
+  try {
+    const content = await window.api.readClipboard()
+    if (content.image) {
+      const page = await stageImage('Clipboard', content.image)
+      URL.revokeObjectURL(page.preview)
+      const data = await getEngine().imagesToPdf([{ data: page.data, width: page.width, height: page.height, dpi: page.dpi }], { pageSize })
+      await openBytes('Clipboard.pdf', data)
+      return true
+    }
+    if (content.text) {
+      await openBytes('Clipboard.pdf', await textToPdf(content.text, pageSize === 'a4' ? { width: 595, height: 842 } : { width: 612, height: 792 }))
+      return true
+    }
+    notify('warning', 'The clipboard has no picture or text to make a PDF from.')
+  } catch (error) {
+    notify('error', `Could not make a PDF from the clipboard. ${error instanceof Error ? error.message : String(error)}`)
+  }
+  return false
+}

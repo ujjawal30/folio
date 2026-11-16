@@ -5,6 +5,7 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  nativeImage,
   nativeTheme,
   net,
   protocol,
@@ -116,6 +117,11 @@ function symbolColor(): string {
 }
 
 function createWindow(): void {
+  const iconPath = app.isPackaged
+    ? join(process.resourcesPath, 'assets', 'folio.ico')
+    : join(app.getAppPath(), 'assets', 'folio.ico')
+  const icon = existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : undefined
+
   const window = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -123,6 +129,7 @@ function createWindow(): void {
     minHeight: 560,
     show: false,
     title: 'Folio',
+    icon,
     backgroundColor: '#00000000',
     backgroundMaterial: 'mica',
     titleBarStyle: 'hidden',

@@ -34,6 +34,9 @@ import { openFileDialog, openPaths, startTool } from '../store/actions'
 import { useQuickActions } from '../store/quickActions'
 import { useWorkspace } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
+import appLogo from '@assets/folio.targetsize-24.png'
+import pdfDocIcon48 from '@assets/pdf-doc.targetsize-48.png'
+import pdfDocIcon20 from '@assets/pdf-doc.targetsize-20.png'
 
 const useStyles = makeStyles({
   page: { display: 'flex', flexDirection: 'column', height: '100%', backgroundColor: surfaces.canvas },
@@ -265,7 +268,7 @@ export function HomePage(): React.JSX.Element {
     <div className={styles.page}>
       <div className={styles.header}>
         <div className={styles.welcome}>
-          <DocumentPdf24Filled />
+          <img src={appLogo} alt="Folio" width={24} height={24} style={{ display: 'block', objectFit: 'contain' }} />
           <Text size={500} style={{ color: tokens.colorNeutralForeground1 }}>
             Welcome to Folio
           </Text>
@@ -375,7 +378,7 @@ export function HomePage(): React.JSX.Element {
                   return (
                     <div key={recent.path} className={styles.card} role="button" tabIndex={0} aria-label={`Open ${recent.name}`} onClick={() => void openPaths([recent.path])} onKeyDown={activate(() => void openPaths([recent.path]))} title={recent.path}>
                       <div className={mergeClasses(styles.thumb, isChosen && styles.thumbSelected)}>
-                        {recent.thumbnail ? <img className={styles.thumbImg} src={recent.thumbnail} alt="" /> : <DocumentPdf20Regular fontSize={40} />}
+                        {recent.thumbnail ? <img className={styles.thumbImg} src={recent.thumbnail} alt="" /> : <img src={pdfDocIcon48} alt="" width={48} height={48} style={{ objectFit: 'contain' }} />}
                         <span
                           className={mergeClasses('home-card-extras', styles.extra, styles.cardCheck, isChosen && styles.extraOn)}
                           onClick={(event) => event.stopPropagation()}
@@ -435,7 +438,7 @@ export function HomePage(): React.JSX.Element {
                         <Checkbox aria-label={`Select ${recent.name}`} checked={isChosen} onChange={(_event, data) => toggle(recent.path, !!data.checked)} />
                       </span>
                       <span className={styles.nameCell}>
-                        <DocumentPdf20Regular />
+                        <img src={pdfDocIcon20} alt="" width={20} height={20} style={{ flexShrink: 0, objectFit: 'contain' }} />
                         <Text className={styles.cell} style={{ color: tokens.colorNeutralForeground1 }}>
                           {recent.name}
                         </Text>

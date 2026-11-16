@@ -16,6 +16,8 @@
   WriteRegStr HKCU "${FOLIO_CAP_KEY}" \
     "ApplicationName" "Folio"
   WriteRegStr HKCU "${FOLIO_CAP_KEY}" \
+    "ApplicationIcon" "$appExe,0"
+  WriteRegStr HKCU "${FOLIO_CAP_KEY}" \
     "ApplicationDescription" "View, edit, fill, sign and redact PDF documents"
 
   ; File and MIME type associations shown in the Default apps selector.

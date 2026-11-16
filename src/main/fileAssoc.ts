@@ -1,5 +1,7 @@
 import { app, shell } from 'electron'
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
 
 const execFileP = promisify(execFile)
@@ -16,10 +18,21 @@ function reg(...args: string[]): Promise<{ stdout: string }> {
 async function registerAllEntries(): Promise<void> {
   const exePath = process.execPath
 
-  // ProgId → open command and icon (index 0 = the exe's own icon).
+  const docIconCandidates = app.isPackaged
+    ? [
+        join(process.resourcesPath, 'pdf-doc.ico'),
+        join(process.resourcesPath, 'assets', 'pdf-doc.ico')
+      ]
+    : [
+        join(app.getAppPath(), 'assets', 'pdf-doc.ico')
+      ]
+  const docIconPath = docIconCandidates.find((candidate) => existsSync(candidate))
+  const defaultIcon = docIconPath ? `"${docIconPath}"` : `"${exePath}",0`
+
+  // ProgId → open command and icon (PdfDoc.ico for PDF document files).
   const progBase = `HKCU\\Software\\Classes\\${PROG_ID}`
   await reg('add', progBase, '/ve', '/d', 'PDF Document', '/f')
-  await reg('add', `${progBase}\\DefaultIcon`, '/ve', '/d', `"${exePath}",0`, '/f')
+  await reg('add', `${progBase}\\DefaultIcon`, '/ve', '/d', defaultIcon, '/f')
   await reg('add', `${progBase}\\shell\\open\\command`, '/ve', '/d', `"${exePath}" "%1"`, '/f')
 
   // .pdf → add our ProgId to the "Open with" candidates list.
@@ -35,6 +48,7 @@ async function registerAllEntries(): Promise<void> {
   // Capabilities → required for Windows Settings → Default apps.
   await reg('add', 'HKCU\\Software\\RegisteredApplications', '/v', APP_NAME, '/d', CAP_KEY, '/f')
   await reg('add', `HKCU\\${CAP_KEY}`, '/v', 'ApplicationName', '/d', APP_NAME, '/f')
+  await reg('add', `HKCU\\${CAP_KEY}`, '/v', 'ApplicationIcon', '/d', `"${exePath}",0`, '/f')
   await reg('add', `HKCU\\${CAP_KEY}`, '/v', 'ApplicationDescription', '/d', 'View, edit, fill, sign and redact PDF documents', '/f')
   await reg('add', `HKCU\\${CAP_KEY}\\FileAssociations`, '/v', '.pdf', '/d', PROG_ID, '/f')
   await reg('add', `HKCU\\${CAP_KEY}\\MimeAssociations`, '/v', 'application/pdf', '/d', PROG_ID, '/f')

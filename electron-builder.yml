@@ -9,6 +9,7 @@ files:
   - package.json
 asar: true
 win:
+  icon: assets/folio.ico
   target:
     - target: nsis
       arch:
@@ -20,6 +21,10 @@ fileAssociations:
     description: PDF document
     role: Viewer
     mimeType: application/pdf
+    icon: assets/pdf-doc.ico
+extraResources:
+  - from: assets
+    to: assets
 nsis:
   oneClick: false
   perMachine: false

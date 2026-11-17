@@ -57,8 +57,9 @@ $RECYCLE.BIN/
 # Crash Dumps and Temporary Files
 *.dmp
 *.tmp
-*.temp
+*.temp*
 
 # Agents artifact and document files
 .agents/
 .documents/
+skills-lock.json

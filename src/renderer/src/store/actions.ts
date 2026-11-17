@@ -6,6 +6,7 @@ import { forgetDocumentText } from '../viewer/TextLayer'
 import { toolById } from '@shared/tools'
 import type { ToolId, ToolMode } from '../viewer/markupTools'
 import { guard, type Permission } from './permissions'
+import { recordLock } from './recentLock'
 import { startCombine } from './pages'
 import { openCompressDialog } from './compress'
 import { openPdfaDialog } from './pdfa'
@@ -61,7 +62,8 @@ async function openOne(file: OpenedFile): Promise<void> {
         pageCount: result.pageCount,
         pages: result.pages
       })
-      void registerRecent(tabId, file.path)
+      // The file needed a password to open exactly when the first try with none failed.
+      void registerRecent(tabId, file.path, password !== '')
       void checkSignatures(tabId, file.data, password)
       return
     } catch (error) {
@@ -79,9 +81,12 @@ async function openOne(file: OpenedFile): Promise<void> {
   }
 }
 
-async function registerRecent(tabId: string, path: string): Promise<void> {
+async function registerRecent(tabId: string, path: string, locked: boolean): Promise<void> {
   const recents = await window.api.addRecent(path)
   useWorkspace.getState().setRecents(recents)
+  await recordLock(path, locked)
+  // A file behind a password gets no preview: the picture would sit on disk in the clear.
+  if (locked) return
   try {
     const info = useWorkspace.getState().documents[tabId]
     if (!info || info.pageCount === 0) return

@@ -61,7 +61,8 @@ export async function addRecent(path: string): Promise<RecentFile[]> {
     name: basename(path),
     openedAt: Date.now(),
     pinned: existing?.pinned ?? false,
-    thumbnail: existing?.thumbnail,
+    thumbnail: existing?.locked ? undefined : existing?.thumbnail,
+    locked: existing?.locked,
     size: sizeOf(path)
   }
   const rest = list.filter((item) => item.path !== path)
@@ -96,7 +97,19 @@ export async function setThumbnail(path: string, thumbnail: string): Promise<Rec
   if (!thumbnail.startsWith('data:image/') || thumbnail.length > MAX_THUMBNAIL_LENGTH) {
     return sorted(list)
   }
+  // A file that needs a password never keeps a picture of its first page.
   return sorted(
-    await persist(list.map((entry) => (entry.path === path ? { ...entry, thumbnail } : entry)))
+    await persist(list.map((entry) => (entry.path === path && !entry.locked ? { ...entry, thumbnail } : entry)))
+  )
+}
+
+export async function setLocked(path: string, locked: boolean): Promise<RecentFile[]> {
+  const list = await load()
+  return sorted(
+    await persist(
+      list.map((entry) =>
+        entry.path === path ? { ...entry, locked, thumbnail: locked ? undefined : entry.thumbnail } : entry
+      )
+    )
   )
 }

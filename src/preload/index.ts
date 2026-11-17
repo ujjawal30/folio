@@ -21,6 +21,7 @@ const api: FolioApi = {
   pinRecent: (path, pinned) => ipcRenderer.invoke(IPC.recentsPin, path, pinned),
   clearRecents: () => ipcRenderer.invoke(IPC.recentsClear),
   setRecentThumbnail: (path, thumbnail) => ipcRenderer.invoke(IPC.recentsThumbnail, path, thumbnail),
+  setRecentLocked: (path, locked) => ipcRenderer.invoke(IPC.recentsLocked, path, locked),
   saveFile: (request) => ipcRenderer.invoke(IPC.saveFile, request),
   saveFilesToFolder: (files) => ipcRenderer.invoke(IPC.saveFilesToFolder, files),
   setDirty: (dirty) => ipcRenderer.send(IPC.setDirty, dirty),

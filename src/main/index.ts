@@ -696,6 +696,9 @@ function registerIpc(): void {
   ipcMain.handle(IPC.recentsThumbnail, (_event, path: string, thumbnail: string) =>
     recents.setThumbnail(path, thumbnail)
   )
+  ipcMain.handle(IPC.recentsLocked, (_event, path: string, locked: boolean) =>
+    recents.setLocked(path, locked)
+  )
 }
 
 if (!app.requestSingleInstanceLock()) {

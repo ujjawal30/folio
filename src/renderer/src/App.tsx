@@ -4,7 +4,6 @@ import { ArrowDownload48Regular } from '@fluentui/react-icons'
 import { HomePage } from './home/HomePage'
 import { PreferencesDialog } from './shell/PreferencesDialog'
 import { useWindowSync } from './store/frame'
-import { AllToolsPage } from './tools/AllToolsPage'
 import { ToolPageHost } from './tools/ToolPageHost'
 import { NoticeStack } from './shell/NoticeStack'
 import { DocumentProperties } from './shell/DocumentProperties'
@@ -279,8 +278,6 @@ export default function App(): React.JSX.Element {
             >
               {tab.kind === 'home' ? (
                 <HomePage />
-              ) : tab.kind === 'tools' ? (
-                <AllToolsPage tabId={tab.id} />
               ) : tab.kind === 'toolpage' ? (
                 <ToolPageHost tabId={tab.id} />
               ) : (

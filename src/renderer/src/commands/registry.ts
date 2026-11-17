@@ -188,7 +188,7 @@ def({ id: 'view.comments', label: 'Comments', needsDocument: true, run: (c) => t
 def({ id: 'view.bookmarks', label: 'Bookmarks', needsDocument: true, run: (c) => togglePanel(c, 'bookmarks') })
 
 def({ id: 'window.home', label: 'Home', run: () => useWorkspace.getState().setActiveTab('home') })
-def({ id: 'window.allTools', label: 'All tools', run: () => useWorkspace.getState().openToolsTab() })
+def({ id: 'window.allTools', label: 'All tools', run: () => useWorkspace.getState().showHome('tools') })
 def({ id: 'window.nextTab', label: 'Next tab', shortcut: 'Ctrl+Tab', run: () => cycleTab(1) })
 def({ id: 'window.previousTab', label: 'Previous tab', shortcut: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) })
 def({

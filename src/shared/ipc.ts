@@ -9,6 +9,7 @@ export const IPC = {
   recentsPin: 'recents:pin',
   recentsClear: 'recents:clear',
   recentsThumbnail: 'recents:thumbnail',
+  recentsLocked: 'recents:locked',
   saveFile: 'file:save',
   saveFilesToFolder: 'file:save-to-folder',
   setDirty: 'app:set-dirty',
@@ -109,6 +110,8 @@ export interface RecentFile {
   pinned: boolean
   /** Small JPEG data URL of the first page. */
   thumbnail?: string
+  /** True when the file needs a password to open. Such a file never gets a thumbnail, so its first page is not kept on disk. */
+  locked?: boolean
   /** File size in bytes when it was last seen. */
   size?: number
 }
@@ -332,6 +335,8 @@ export interface FolioApi {
   pinRecent(path: string, pinned: boolean): Promise<RecentFile[]>
   clearRecents(): Promise<RecentFile[]>
   setRecentThumbnail(path: string, thumbnail: string): Promise<RecentFile[]>
+  /** Records whether the file needs a password to open; a locked file loses any thumbnail it had. */
+  setRecentLocked(path: string, locked: boolean): Promise<RecentFile[]>
   /** Saves PDF bytes; resolves to null if the user cancelled the Save As dialog. */
   saveFile(request: SaveRequest): Promise<SaveResult | null>
   /** Asks for a folder and writes the files into it. Resolves to null if the user cancelled. */

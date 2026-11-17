@@ -6,6 +6,7 @@ import { closeTab } from './actions'
 import { replaceDocument } from './documents'
 import { loadPageMarkup, refreshPage, useMarkup, type HistoryOp } from './markup'
 import { guard, isAllowed } from './permissions'
+import { needsPassword, recordLock } from './recentLock'
 import { forgetSignatures, useSignatures } from './signing'
 import { HOME_TAB_ID, useWorkspace } from './workspace'
 import { isMeasurement, measurementLabels } from '../viewer/annotationStyle'
@@ -316,6 +317,9 @@ export async function saveDocument(tabId: string, saveAs = false): Promise<boole
     }
     useMarkup.getState().patch(tabId, { dirty: false })
     workspace.setRecents(await window.api.addRecent(saved.path))
+    // Protecting or unprotecting changes whether the file may keep a preview on the Home page.
+    const locked = await needsPassword(bytes)
+    if (locked !== undefined) await recordLock(saved.path, locked)
     workspace.notify('info', `Saved ${saved.name}.`)
     return true
   } catch (error) {

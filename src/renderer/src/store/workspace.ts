@@ -2,10 +2,13 @@ import { create } from 'zustand'
 import type { RecentFile } from '@shared/ipc'
 import type { DocumentMeta, PageSize, SearchMatch, SecurityInfo } from '../engine/types'
 import type { ToolId, ToolMode } from '../viewer/markupTools'
+import type { ToolCategory } from '@shared/tools'
 import { useSettings } from './preferences'
 
 export const HOME_TAB_ID = 'home'
-export const TOOLS_TAB_ID = 'tools'
+
+/** What the Home page shows: the recent files, the starred ones, or the tool library (all of it, or one group). */
+export type HomeSection = 'recent' | 'starred' | 'tools' | `tools:${ToolCategory}`
 
 export const MIN_ZOOM = 0.1
 export const MAX_ZOOM = 8
@@ -36,8 +39,8 @@ export type RightPanelId = 'comments' | 'bookmarks' | 'pages' | 'fields'
 
 export interface Tab {
   id: string
-  /** home: the start page; tools: the All tools page; document: an open PDF; toolpage: a tool opened with no file yet. */
-  kind: 'home' | 'tools' | 'document' | 'toolpage'
+  /** home: the start page; document: an open PDF; toolpage: a tool opened with no file yet. */
+  kind: 'home' | 'document' | 'toolpage'
   title: string
   /** For a toolpage tab, the tool it shows. */
   toolId?: string
@@ -164,6 +167,8 @@ interface WorkspaceState {
   documents: Record<string, DocumentInfo>
   views: Record<string, ViewState>
   recents: RecentFile[]
+  /** The Home page's current section. It lives here so that other pages can send the user to the tool library. */
+  homeSection: HomeSection
   notices: Notice[]
   passwordRequest: PasswordRequest | null
   /** Tab whose document properties dialog is open. */
@@ -172,8 +177,9 @@ interface WorkspaceState {
   addDocument(info: DocumentInfo): string
   updateDocument(id: string, patch: Partial<DocumentInfo>): void
   closeTab(id: string): DocumentInfo | undefined
-  /** Shows the All tools tab, adding it if it is not open. */
-  openToolsTab(): void
+  /** Goes to the Home tab, on the given section if one is named. */
+  showHome(section?: HomeSection): void
+  setHomeSection(section: HomeSection): void
   /** Shows a tool's own tab (a tool opened with no file), adding it if it is not open. */
   openToolPage(toolId: string, title: string): string
   /** Makes a tool page show another tool (the command bar's tabs on a page with no file), or goes to that tool's page if it is open. */
@@ -232,6 +238,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   documents: {},
   views: {},
   recents: [],
+  homeSection: 'recent',
   notices: [],
   passwordRequest: null,
   propertiesTabId: null,
@@ -279,13 +286,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     return closed
   },
 
-  openToolsTab: () => {
-    set((state) =>
-      state.tabs.some((tab) => tab.id === TOOLS_TAB_ID)
-        ? { activeTabId: TOOLS_TAB_ID }
-        : { tabs: [...state.tabs, { id: TOOLS_TAB_ID, kind: 'tools', title: 'All tools' }], activeTabId: TOOLS_TAB_ID }
-    )
-  },
+  showHome: (section) => set(section ? { activeTabId: HOME_TAB_ID, homeSection: section } : { activeTabId: HOME_TAB_ID }),
+
+  setHomeSection: (homeSection) => set({ homeSection }),
 
   openToolPage: (toolId, title) => {
     const existing = get().tabs.find((tab) => tab.kind === 'toolpage' && tab.toolId === toolId)

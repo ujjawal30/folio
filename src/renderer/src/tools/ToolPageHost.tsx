@@ -49,7 +49,7 @@ export function ToolPageHost({ tabId }: { tabId: string }): React.JSX.Element | 
 
   const active = BAR_TAB[tool.category] ?? 'alltools'
   const open = (panel: LeftPanelId): void => {
-    if (panel === 'alltools') return useWorkspace.getState().openToolsTab()
+    if (panel === 'alltools') return useWorkspace.getState().showHome('tools')
     const target = toolById(BAR_TOOL[panel])
     if (target && target.id !== tool.id) useWorkspace.getState().retargetToolPage(tabId, target.id, target.title)
   }
@@ -59,7 +59,7 @@ export function ToolPageHost({ tabId }: { tabId: string }): React.JSX.Element | 
       {/* Like Acrobat, the command bar is there before a file is: its tabs switch tools, and the rest waits for a document. */}
       <CommandBar tabId={tabId} landing={{ active, open }} />
       <div className={styles.row}>
-        {tool.panel && <ToolPanel tool={tool} onBack={() => useWorkspace.getState().openToolsTab()} onClose={() => void requestCloseTab(tabId)} />}
+        {tool.panel && <ToolPanel tool={tool} onBack={() => useWorkspace.getState().showHome(`tools:${tool.category}`)} onClose={() => void requestCloseTab(tabId)} />}
         <div className={styles.center}>
           <Text size={500} weight="semibold">
             {tool.headline ?? tool.description.replace(/\.?$/, '.')}

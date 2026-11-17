@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { makeStyles, mergeClasses, tokens, Tooltip } from '@fluentui/react-components'
-import { AppsList20Regular, Dismiss12Regular, Home20Regular, Star16Filled, Star16Regular } from '@fluentui/react-icons'
+import { Dismiss12Regular, Home20Regular, Star16Filled, Star16Regular } from '@fluentui/react-icons'
 import { useWorkspace, type Tab } from '../store/workspace'
 import { requestCloseTab } from '../store/edits'
 import { useMarkup } from '../store/markup'
@@ -156,7 +156,6 @@ function TabButton({ tab, dragging }: { tab: Tab; dragging: ReturnType<typeof us
       }}
     >
       {isHome && <Home20Regular />}
-      {tab.kind === 'tools' && <AppsList20Regular />}
       {tab.kind === 'toolpage' && tab.toolId && <ToolIcon id={tab.toolId} />}
       {tab.kind === 'document' && <StarButton path={path} />}
       {!isHome && (

@@ -17,25 +17,35 @@ import {
 } from '@fluentui/react-components'
 import {
   Apps20Regular,
-  DocumentPdf20Regular,
-  DocumentPdf24Filled,
+  ArrowExport20Regular,
+  Clock20Regular,
+  CommentMultiple20Regular,
+  DocumentAdd20Regular,
+  DocumentCheckmark20Regular,
+  Edit20Regular,
   FolderOpen20Regular,
   Grid20Regular,
+  type FluentIcon,
+  LockClosed16Filled,
   MoreHorizontal20Regular,
+  Navigation20Regular,
   Search20Regular,
+  ShieldLock20Regular,
+  Signature20Regular,
   Star20Filled,
   Star20Regular,
   TextBulletListLtr20Regular
 } from '@fluentui/react-icons'
 import type { RecentFile } from '@shared/ipc'
-import { toolById } from '@shared/tools'
+import { TOOL_CATEGORIES, toolById, type ToolCategory } from '@shared/tools'
 import { ToolIcon } from '../tools/toolIcons'
+import { AllToolsPage } from '../tools/AllToolsPage'
 import { openFileDialog, openPaths, startTool } from '../store/actions'
 import { useQuickActions } from '../store/quickActions'
-import { useWorkspace } from '../store/workspace'
+import { useWorkspace, type HomeSection } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
 import appLogo from '@assets/folio.targetsize-24.png'
-import pdfDocIcon48 from '@assets/pdf-doc.targetsize-48.png'
+import pdfDocIcon64 from '@assets/pdf-doc.targetsize-64.png'
 import pdfDocIcon20 from '@assets/pdf-doc.targetsize-20.png'
 
 const useStyles = makeStyles({
@@ -57,30 +67,62 @@ const useStyles = makeStyles({
   nav: {
     width: '240px',
     flexShrink: 0,
-    padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalM}`,
+    boxSizing: 'border-box',
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}`,
     display: 'flex',
     flexDirection: 'column',
-    gap: tokens.spacingVerticalXXS
+    gap: tokens.spacingVerticalXXS,
+    overflowX: 'hidden',
+    overflowY: 'auto',
+    transitionProperty: 'width',
+    transitionDuration: tokens.durationNormal
   },
+  navCollapsed: { width: '56px' },
+  navItemCollapsed: { justifyContent: 'center', paddingLeft: 0, paddingRight: 0 },
+  // A Windows 11 navigation item: 36px high, icon then label, and a short accent pill at the left edge when it is the current one.
   navItem: {
+    position: 'relative',
     display: 'flex',
     alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
+    gap: tokens.spacingHorizontalM,
+    flexShrink: 0,
     width: '100%',
+    height: '36px',
     boxSizing: 'border-box',
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    padding: `0 ${tokens.spacingHorizontalM}`,
     border: 'none',
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: 'transparent',
     color: tokens.colorNeutralForeground1,
     fontFamily: 'inherit',
     fontSize: tokens.fontSizeBase300,
+    fontWeight: tokens.fontWeightRegular,
     textAlign: 'left',
+    whiteSpace: 'nowrap',
     cursor: 'pointer',
-    ':hover': { backgroundColor: surfaces.hover }
+    ':hover': { backgroundColor: surfaces.hover },
+    ':active': { backgroundColor: surfaces.pressed },
+    '::before': {
+      content: '""',
+      position: 'absolute',
+      left: 0,
+      top: '10px',
+      width: '3px',
+      height: '16px',
+      borderRadius: '2px',
+      backgroundColor: tokens.colorCompoundBrandBackground,
+      transform: 'scaleY(0)',
+      transitionProperty: 'transform',
+      transitionDuration: tokens.durationFast,
+      transitionTimingFunction: tokens.curveEasyEase
+    },
+    '& svg': { flexShrink: 0 }
   },
-  navActive: { backgroundColor: surfaces.selected, fontWeight: tokens.fontWeightSemibold },
-  navHeading: { display: 'block', padding: `${tokens.spacingVerticalXL} ${tokens.spacingHorizontalM} ${tokens.spacingVerticalXS}` },
+  navActive: { backgroundColor: surfaces.selected, '::before': { transform: 'scaleY(1)' } },
+  navToggle: { width: '40px', minWidth: '40px', height: '36px', marginBottom: tokens.spacingVerticalXS, flexShrink: 0 },
+  navLabel: { overflow: 'hidden', textOverflow: 'ellipsis' },
+  navHeading: { display: 'block', padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalM} ${tokens.spacingVerticalXS}`, color: tokens.colorNeutralForeground3 },
+  navDivider: { height: '1px', margin: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}`, backgroundColor: surfaces.stroke, flexShrink: 0 },
   main: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' },
   scroll: { flex: 1, minHeight: 0, overflowY: 'auto', padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXXL} ${tokens.spacingVerticalL} ${tokens.spacingHorizontalL}` },
   quick: {
@@ -133,6 +175,22 @@ const useStyles = makeStyles({
   },
   thumbSelected: { outline: `2px solid ${tokens.colorBrandStroke1}`, outlineOffset: '-1px' },
   thumbImg: { maxWidth: 'calc(100% - 24px)', maxHeight: '146px', objectFit: 'contain', boxShadow: tokens.shadow4 },
+  // The padlock on a file that needs a password: a round chip on the corner of its tile, a plain icon in the list.
+  lockBadge: {
+    position: 'absolute',
+    right: '8px',
+    bottom: '8px',
+    display: 'grid',
+    placeItems: 'center',
+    width: '24px',
+    height: '24px',
+    borderRadius: '50%',
+    backgroundColor: tokens.colorNeutralBackground1,
+    border: `1px solid ${surfaces.stroke}`,
+    boxShadow: tokens.shadow4,
+    color: tokens.colorNeutralForeground2
+  },
+  lockInline: { display: 'inline-grid', placeItems: 'center', flexShrink: 0, color: tokens.colorNeutralForeground3 },
   extra: { position: 'absolute', top: '4px', opacity: 0, transition: 'opacity 100ms', backgroundColor: 'transparent' },
   extraOn: { opacity: 1 },
   cardCheck: { left: '4px' },
@@ -202,8 +260,25 @@ export function formatSize(bytes: number | undefined): string {
 
 const folderOf = (path: string): string => path.slice(0, Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')))
 
-type Section = 'recent' | 'starred'
 type ViewMode = 'grid' | 'list'
+
+const CATEGORY_ICONS: Record<ToolCategory, FluentIcon> = {
+  edit: Edit20Regular,
+  convert: ArrowExport20Regular,
+  create: DocumentAdd20Regular,
+  esign: Signature20Regular,
+  protect: ShieldLock20Regular,
+  review: CommentMultiple20Regular,
+  prepare: DocumentCheckmark20Regular
+}
+
+function loadNavCollapsed(): boolean {
+  try {
+    return localStorage.getItem('folio.home-nav') === 'collapsed'
+  } catch {
+    return false
+  }
+}
 
 function loadViewMode(): ViewMode {
   try {
@@ -217,13 +292,55 @@ export function HomePage(): React.JSX.Element {
   const styles = useStyles()
   const recents = useWorkspace((s) => s.recents)
   const setRecents = useWorkspace((s) => s.setRecents)
-  const openToolsTab = useWorkspace((s) => s.openToolsTab)
+  const section = useWorkspace((s) => s.homeSection)
+  const setSection = useWorkspace((s) => s.setHomeSection)
   const quickIds = useQuickActions((s) => s.ids)
   const resetQuick = useQuickActions((s) => s.reset)
-  const [section, setSection] = useState<Section>('recent')
   const [mode, setMode] = useState<ViewMode>(loadViewMode)
   const [query, setQuery] = useState('')
+  const [toolQuery, setToolQuery] = useState('')
+  const [navCollapsed, setNavCollapsed] = useState(loadNavCollapsed)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+
+  const inTools = section === 'tools' || section.startsWith('tools:')
+  const category = section.startsWith('tools:') ? (section.slice('tools:'.length) as ToolCategory) : undefined
+  const toolsTitle = category ? (TOOL_CATEGORIES.find((group) => group.id === category)?.title ?? 'Tools') : 'All tools'
+
+  const toggleNav = (): void => {
+    setNavCollapsed((current) => {
+      try {
+        localStorage.setItem('folio.home-nav', current ? 'expanded' : 'collapsed')
+      } catch {
+        // Not remembered.
+      }
+      return !current
+    })
+  }
+
+  /** One item of the navigation pane: icon, label, and the accent pill while it is the current section. */
+  const navItem = (target: HomeSection | null, label: string, Icon: FluentIcon, onClick?: () => void): React.JSX.Element => {
+    const active = target !== null && section === target
+    const item = (
+      <button
+        key={label}
+        type="button"
+        className={mergeClasses(styles.navItem, navCollapsed && styles.navItemCollapsed, active && styles.navActive)}
+        aria-current={active ? 'page' : undefined}
+        aria-label={navCollapsed ? label : undefined}
+        onClick={onClick ?? (() => target && setSection(target))}
+      >
+        <Icon />
+        {!navCollapsed && <span className={styles.navLabel}>{label}</span>}
+      </button>
+    )
+    return navCollapsed ? (
+      <Tooltip key={label} content={label} relationship="label" positioning="after">
+        {item}
+      </Tooltip>
+    ) : (
+      item
+    )
+  }
 
   const chooseMode = (next: ViewMode): void => {
     setMode(next)
@@ -276,32 +393,59 @@ export function HomePage(): React.JSX.Element {
         <Input
           className={styles.search}
           contentBefore={<Search20Regular />}
-          placeholder="Search recent files"
-          aria-label="Search recent files"
-          value={query}
-          onChange={(_event, data) => setQuery(data.value)}
+          placeholder={inTools ? 'Find any tool' : 'Search recent files'}
+          aria-label={inTools ? 'Find any tool' : 'Search recent files'}
+          value={inTools ? toolQuery : query}
+          onChange={(_event, data) => (inTools ? setToolQuery(data.value) : setQuery(data.value))}
         />
       </div>
 
       <div className={styles.body}>
-        <nav className={styles.nav} aria-label="Files">
-          <button className={mergeClasses(styles.navItem, section === 'recent' && styles.navActive)} onClick={() => setSection('recent')}>
-            Recent
-          </button>
-          <button className={mergeClasses(styles.navItem, section === 'starred' && styles.navActive)} onClick={() => setSection('starred')}>
-            Starred
-          </button>
-          <Text className={styles.navHeading} weight="semibold">
-            Other file storage
-          </Text>
-          <button className={styles.navItem} onClick={() => void openFileDialog()}>
-            <FolderOpen20Regular />
-            Your computer
-          </button>
+        <nav className={mergeClasses(styles.nav, navCollapsed && styles.navCollapsed)} aria-label="Home">
+          <Tooltip content={navCollapsed ? 'Expand navigation' : 'Collapse navigation'} relationship="label" positioning="after">
+            <Button
+              className={styles.navToggle}
+              appearance="subtle"
+              icon={<Navigation20Regular />}
+              aria-expanded={!navCollapsed}
+              aria-label={navCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+              onClick={toggleNav}
+            />
+          </Tooltip>
+          {navItem('recent', 'Recent', Clock20Regular)}
+          {navItem('starred', 'Starred', Star20Regular)}
+          {navCollapsed ? (
+            <div className={styles.navDivider} role="separator" />
+          ) : (
+            <Text className={styles.navHeading} weight="semibold" size={200}>
+              Tools
+            </Text>
+          )}
+          {navItem('tools', 'All tools', Apps20Regular)}
+          {TOOL_CATEGORIES.map((group) => navItem(`tools:${group.id}`, group.title, CATEGORY_ICONS[group.id]))}
+          {navCollapsed ? (
+            <div className={styles.navDivider} role="separator" />
+          ) : (
+            <Text className={styles.navHeading} weight="semibold" size={200}>
+              Other file storage
+            </Text>
+          )}
+          {navItem(null, 'Your computer', FolderOpen20Regular, () => void openFileDialog())}
         </nav>
 
         <div className={styles.main}>
           <div className={styles.scroll}>
+            {inTools ? (
+              <>
+                <div className={styles.sectionHeader} style={{ marginBottom: tokens.spacingVerticalXL }}>
+                  <Text as="h2" size={600} style={{ margin: 0 }}>
+                    {toolQuery.trim() ? 'Search results' : toolsTitle}
+                  </Text>
+                </div>
+                <AllToolsPage category={category} query={toolQuery} />
+              </>
+            ) : (
+              <>
             <div className={styles.quick} role="group" aria-label="Quick actions">
               {quickTools.map((tool) => (
                 <button key={tool.id} className={styles.quickAction} onClick={() => void startTool(tool.id)}>
@@ -312,7 +456,7 @@ export function HomePage(): React.JSX.Element {
                 </button>
               ))}
               <div className={styles.spacer} />
-              <Button appearance="transparent" icon={<Apps20Regular />} onClick={() => openToolsTab()}>
+              <Button appearance="transparent" icon={<Apps20Regular />} onClick={() => setSection('tools')}>
                 See all tools
               </Button>
               <Menu>
@@ -376,9 +520,14 @@ export function HomePage(): React.JSX.Element {
                 {shown.map((recent) => {
                   const isChosen = selected.has(recent.path)
                   return (
-                    <div key={recent.path} className={styles.card} role="button" tabIndex={0} aria-label={`Open ${recent.name}`} onClick={() => void openPaths([recent.path])} onKeyDown={activate(() => void openPaths([recent.path]))} title={recent.path}>
+                    <div key={recent.path} className={styles.card} role="button" tabIndex={0} aria-label={`Open ${recent.name}${recent.locked ? ', password protected' : ''}`} onClick={() => void openPaths([recent.path])} onKeyDown={activate(() => void openPaths([recent.path]))} title={recent.path}>
                       <div className={mergeClasses(styles.thumb, isChosen && styles.thumbSelected)}>
-                        {recent.thumbnail ? <img className={styles.thumbImg} src={recent.thumbnail} alt="" /> : <img src={pdfDocIcon48} alt="" width={48} height={48} style={{ objectFit: 'contain' }} />}
+                        {recent.thumbnail && !recent.locked ? <img className={styles.thumbImg} src={recent.thumbnail} alt="" /> : <img src={pdfDocIcon64} alt="" width={64} height={64} style={{ objectFit: 'contain' }} />}
+                        {recent.locked && (
+                          <span className={styles.lockBadge} role="img" aria-label="Password protected" title="Password protected">
+                            <LockClosed16Filled />
+                          </span>
+                        )}
                         <span
                           className={mergeClasses('home-card-extras', styles.extra, styles.cardCheck, isChosen && styles.extraOn)}
                           onClick={(event) => event.stopPropagation()}
@@ -428,7 +577,7 @@ export function HomePage(): React.JSX.Element {
                       key={recent.path}
                       role="row"
                       tabIndex={0}
-                      aria-label={`Open ${recent.name}`}
+                      aria-label={`Open ${recent.name}${recent.locked ? ', password protected' : ''}`}
                       className={mergeClasses(styles.row, isChosen && styles.rowSelected)}
                       onClick={() => void openPaths([recent.path])}
                       onKeyDown={activate(() => void openPaths([recent.path]))}
@@ -442,6 +591,11 @@ export function HomePage(): React.JSX.Element {
                         <Text className={styles.cell} style={{ color: tokens.colorNeutralForeground1 }}>
                           {recent.name}
                         </Text>
+                        {recent.locked && (
+                          <span className={styles.lockInline} role="img" aria-label="Password protected" title="Password protected">
+                            <LockClosed16Filled />
+                          </span>
+                        )}
                       </span>
                       <Text className={styles.cell} size={200} style={{ color: tokens.colorNeutralForeground3 }}>
                         {folderOf(recent.path)}
@@ -469,21 +623,25 @@ export function HomePage(): React.JSX.Element {
                 })}
               </div>
             )}
+              </>
+            )}
           </div>
-          <div className={styles.footer}>
-            <Button
-              appearance="transparent"
-              size="small"
-              disabled={!recents.some((recent) => !recent.pinned)}
-              title="Clears recent files except the ones you starred"
-              onClick={async () => {
-                setRecents(await window.api.clearRecents())
-                setSelected(new Set())
-              }}
-            >
-              Clear recent
-            </Button>
-          </div>
+          {!inTools && (
+            <div className={styles.footer}>
+              <Button
+                appearance="transparent"
+                size="small"
+                disabled={!recents.some((recent) => !recent.pinned)}
+                title="Clears recent files except the ones you starred"
+                onClick={async () => {
+                  setRecents(await window.api.clearRecents())
+                  setSelected(new Set())
+                }}
+              >
+                Clear recent
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>

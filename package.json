@@ -2,7 +2,44 @@
   "name": "folio",
   "productName": "Folio",
   "version": "0.1.0",
-  "description": "A Windows 11 styled PDF viewer and editor",
+  "description": "A modern Windows 11 Fluent styled PDF viewer and editor built with Electron, Vite, React, Fluent UI, and PDFium WebAssembly.",
+  "author": {
+    "name": "Ujjawal Gupta",
+    "email": "ujjawalgupta1999.ug@gmail.com",
+    "url": "https://github.com/ujjawal30"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/ujjawal30/folio#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ujjawal30/folio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ujjawal30/folio/issues"
+  },
+  "keywords": [
+    "pdf",
+    "pdf-viewer",
+    "pdf-editor",
+    "electron",
+    "electron-app",
+    "react",
+    "fluent-ui",
+    "windows-11",
+    "fluent-design",
+    "pdfium",
+    "pdfium-wasm",
+    "pdf-lib",
+    "prosemirror",
+    "digital-signatures",
+    "aatl",
+    "redaction",
+    "fill-and-sign",
+    "acroform",
+    "ocr",
+    "pdfa",
+    "desktop-app"
+  ],
   "private": true,
   "main": "./out/main/index.js",
   "scripts": {

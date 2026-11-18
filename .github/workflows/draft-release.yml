@@ -44,6 +44,8 @@ jobs:
           draft: true
           generate_release_notes: true
           files: |
-            dist/**/*.exe
-            dist/**/*.msi
-            dist/**/*.zip
+            dist/*-setup.exe
+            dist/*.zip
+            dist/*.msi
+            dist/*.blockmap
+            dist/latest.yml

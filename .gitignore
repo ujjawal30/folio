@@ -58,6 +58,7 @@ $RECYCLE.BIN/
 *.dmp
 *.tmp
 *.temp*
+*.bak
 
 # Agents artifact and document files
 .agents/

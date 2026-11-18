@@ -24,7 +24,7 @@ import {
   useWorkspace,
   type SearchState, type ZoomMode } from './workspace'
 
-const THUMBNAIL_WIDTH = 160
+const THUMBNAIL_WIDTH = 320
 
 function askPassword(name: string, retry: boolean): Promise<string | null> {
   return new Promise((resolve) => {

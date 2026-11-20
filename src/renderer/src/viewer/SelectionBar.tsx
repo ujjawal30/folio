@@ -1,8 +1,9 @@
 import { Button, makeStyles, Select, tokens, Tooltip } from '@fluentui/react-components'
-import { Comment20Regular, Delete20Regular } from '@fluentui/react-icons'
+import { Comment20Regular, Delete20Regular, PanelRight20Regular } from '@fluentui/react-icons'
 import { PdfAnnotationSubtype } from '@embedpdf/models'
 import type { PdfAnnotationObject } from '../engine/types'
 import { changeAnnotation, deleteAnnotation, editAnnotation } from '../store/edits'
+import { useWorkspace } from '../store/workspace'
 import { colorOf, hasFontSize, hasStrokeWidth, widthOf, withColor, withWidth } from './annotationStyle'
 import { PALETTE, REDACT_FILLS, useToolStyles, type ToolId } from './markupTools'
 
@@ -128,6 +129,9 @@ export function SelectionBar({ tabId, page, annotation, scale, tool }: Selection
           icon={<Comment20Regular />}
           onClick={() => editAnnotation(tabId, annotation.id)}
         />
+      </Tooltip>
+      <Tooltip content="Properties" relationship="label">
+        <Button size="small" appearance="subtle" icon={<PanelRight20Regular />} aria-label="Properties" onClick={() => useWorkspace.getState().patchView(tabId, { inspectorOpen: true })} />
       </Tooltip>
       <Tooltip content="Delete (Del)" relationship="label">
         <Button

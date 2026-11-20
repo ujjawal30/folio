@@ -17,6 +17,7 @@ import { ToolPanel } from './ToolPanel'
 import { ExportForm } from './ExportForm'
 import { FillSignTools } from './FillSignTools'
 import { SignatureList } from './SignatureList'
+import { PanelHeader } from '../../ui'
 
 const useStyles = makeStyles({
   left: {
@@ -142,7 +143,7 @@ export function LeftPanelHost({ tabId }: { tabId: string }): React.JSX.Element |
   )
 }
 
-const TITLES = { comments: 'Comments', bookmarks: 'Bookmarks', pages: 'Pages', fields: 'Fields' } as const
+const TITLES = { comments: 'Comments', bookmarks: 'Bookmarks', pages: 'Pages', fields: 'Fields', search: 'Search results', signatures: 'Signatures' } as const
 
 /** The right side of a document: Comments, Bookmarks or Pages, between the page and the rail. */
 export function RightPanelHost({ tabId }: { tabId: string }): React.JSX.Element | null {
@@ -154,34 +155,36 @@ export function RightPanelHost({ tabId }: { tabId: string }): React.JSX.Element 
   return (
     <aside className={styles.right} aria-label={TITLES[panel]}>
       {panel === 'pages' && (
-        <div className={styles.pagesHeader}>
-          <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close Pages" onClick={close} />
-          <Text weight="semibold" size={400} className={styles.grow}>
-            Pages
-          </Text>
-          <Tooltip content="Insert a blank page after this one" relationship="label">
-            <Button
-              appearance="subtle"
-              size="small"
-              icon={<DocumentAdd20Regular />}
-              aria-label="Insert a blank page"
-              onClick={() => void insertBlankPages(tabId, useWorkspace.getState().views[tabId]?.currentPage ?? 0)}
-            />
-          </Tooltip>
-          <Menu>
-            <MenuTrigger disableButtonEnhancement>
-              <Button appearance="subtle" size="small" icon={<MoreHorizontal20Regular />} aria-label="More page options" />
-            </MenuTrigger>
-            <MenuPopover>
-              <MenuList>
-                <MenuItem onClick={() => runCommand('pages.organize')}>Organize pages</MenuItem>
-                <MenuItem onClick={() => runCommand('pages.insertFromFile')}>Insert pages from a file…</MenuItem>
-                <MenuItem onClick={() => runCommand('pages.extract')}>Extract pages…</MenuItem>
-                <MenuItem onClick={() => runCommand('pages.split')}>Split document…</MenuItem>
-              </MenuList>
-            </MenuPopover>
-          </Menu>
-        </div>
+        <PanelHeader
+          title="Pages"
+          onClose={close}
+          actions={
+            <>
+            <Tooltip content="Insert a blank page after this one" relationship="label">
+              <Button
+                appearance="subtle"
+                size="small"
+                icon={<DocumentAdd20Regular />}
+                aria-label="Insert a blank page"
+                onClick={() => void insertBlankPages(tabId, useWorkspace.getState().views[tabId]?.currentPage ?? 0)}
+              />
+            </Tooltip>
+            <Menu>
+              <MenuTrigger disableButtonEnhancement>
+                <Button appearance="subtle" size="small" icon={<MoreHorizontal20Regular />} aria-label="More page options" />
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList>
+                  <MenuItem onClick={() => runCommand('pages.organize')}>Organize pages</MenuItem>
+                  <MenuItem onClick={() => runCommand('pages.insertFromFile')}>Insert pages from a file…</MenuItem>
+                  <MenuItem onClick={() => runCommand('pages.extract')}>Extract pages…</MenuItem>
+                  <MenuItem onClick={() => runCommand('pages.split')}>Split document…</MenuItem>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+            </>
+          }
+        />
       )}
       {panel === 'pages' && <ThumbnailPanel tabId={tabId} embedded />}
       {panel === 'comments' && <CommentsPanel tabId={tabId} embedded onClose={close} />}

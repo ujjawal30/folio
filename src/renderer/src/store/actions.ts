@@ -6,6 +6,7 @@ import { forgetDocumentText } from '../viewer/TextLayer'
 import { toolById } from '@shared/tools'
 import type { ToolId, ToolMode } from '../viewer/markupTools'
 import { guard, type Permission } from './permissions'
+import { failWithSheet } from './errors'
 import { recordLock } from './recentLock'
 import { startCombine } from './pages'
 import { openCompressDialog } from './compress'
@@ -74,8 +75,7 @@ async function openOne(file: OpenedFile): Promise<void> {
         retry = true
         continue
       }
-      const message = error instanceof PdfError ? error.message : String(error)
-      useWorkspace.getState().notify('error', `Could not open ${file.name}. ${message}`)
+      failWithSheet(`Could not open ${file.name}`, error, file.path ? [{ label: 'Try again', run: () => void openPaths([file.path]) }] : [])
       return
     }
   }
@@ -116,6 +116,14 @@ export async function openPaths(paths: string[]): Promise<void> {
     } else {
       useWorkspace.getState().notify('warning', `Could not read ${path}.`)
     }
+  }
+}
+
+/** Like openPaths, but a file that is gone is skipped without a notice (used when tabs are restored or reopened). */
+export async function openPathsQuietly(paths: string[]): Promise<void> {
+  for (const path of paths) {
+    const file = await window.api.readFile(path)
+    if (file) await openOne(file)
   }
 }
 
@@ -312,6 +320,14 @@ function revealMatch(tabId: string, index: number): void {
   scrollToPage(tabId, match.page, top)
 }
 
+/** Makes the nth search match the current one and brings it into view. */
+export function goToMatch(tabId: string, index: number): void {
+  const search = useWorkspace.getState().views[tabId]?.search
+  if (!search || index < 0 || index >= search.matches.length) return
+  patchSearch(tabId, { current: index })
+  revealMatch(tabId, index)
+}
+
 export function runSearch(tabId: string, query: string, matchCase: boolean): void {
   const { documents, views } = useWorkspace.getState()
   const info = documents[tabId]
@@ -394,6 +410,17 @@ export async function startTool(toolId: string): Promise<void> {
  */
 export async function chooseFileForToolPage(toolId: string, pageTabId: string): Promise<void> {
   await openFileDialog()
+  finishToolPage(toolId, pageTabId)
+}
+
+/** The same for files already chosen (dropped on the page, or picked from the recent list). */
+export async function openFilesForToolPage(toolId: string, pageTabId: string, paths: string[]): Promise<void> {
+  await openPaths(paths)
+  finishToolPage(toolId, pageTabId)
+}
+
+/** When a document is showing (the file was opened), runs the tool on it and closes the page it was chosen on. */
+function finishToolPage(toolId: string, pageTabId: string): void {
   const state = useWorkspace.getState()
   if (state.activeTabId !== pageTabId && state.documents[state.activeTabId]) {
     launchTool(toolId)

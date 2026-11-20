@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { getEngine } from '../engine/pdfiumEngine'
 import type { ExportReport } from '../engine/types'
+import { startJob } from './activity'
 import { parsePageRanges } from './pages'
 import { guard } from './permissions'
 import type { Outcome } from './security'
@@ -44,6 +45,28 @@ function bufferOf(bytes: Uint8Array): Uint8Array {
 
 /** Exports the tab's document (or some of its pages). Resolves with what was saved, or the reason it was not. */
 export async function exportTab(
+  tabId: string,
+  settings: ExportSettings,
+  progress: (fraction: number) => void
+): Promise<Outcome<{ summary: ExportSummary | null }>> {
+  const name = useWorkspace.getState().documents[tabId]?.name ?? 'the document'
+  const job = startJob(`Exporting ${name}`, { tabId })
+  try {
+    const outcome = await exportNow(tabId, settings, (fraction) => {
+      progress(fraction)
+      job.update(fraction)
+    })
+    if (outcome.ok && outcome.summary === null) job.cancelled('Not saved')
+    else if (outcome.ok && outcome.summary) job.finish({ ok: true, message: `Saved ${outcome.summary.what}` }, { path: outcome.summary.where })
+    else job.finish(outcome)
+    return outcome
+  } catch (error) {
+    job.fail(error instanceof Error ? error.message : String(error))
+    throw error
+  }
+}
+
+async function exportNow(
   tabId: string,
   settings: ExportSettings,
   progress: (fraction: number) => void

@@ -1,6 +1,7 @@
 import { PdfAnnotationSubtype } from '@embedpdf/models'
 import type { RecentFile } from '@shared/ipc'
 import { TOOLS } from '@shared/tools'
+import { APP_VERSION } from '../theme/brand'
 import { useMarkup, allAnnotations } from '../store/markup'
 import { openCompressDialog } from '../store/compress'
 import { createBlankPdf, openCreateDialog } from '../store/convert'
@@ -10,7 +11,7 @@ import { printDocument, setReadMode, toggleFullScreen } from '../store/frame'
 import { addPicture } from '../store/imageedit'
 import { openPdfaDialog } from '../store/pdfa'
 import { toggleReadAloud } from '../store/readAloud'
-import { openPreferences } from '../store/preferences'
+import { openSettings } from '../store/preferences'
 import { openApplyDialog, openFindDialog, openProtectDialog, openSanitizeDialog } from '../store/security'
 import { showSignatureDetails, openSignDialog } from '../store/signing'
 import {
@@ -37,6 +38,8 @@ import {
   stepMatch,
   zoomBy
 } from '../store/actions'
+import { openShortcuts, togglePalette } from '../store/palette'
+import { newTab, reopenClosedTab } from '../store/tabs'
 import { useWorkspace, type RightPanelId, type ViewState } from '../store/workspace'
 
 /**
@@ -106,6 +109,9 @@ function def(command: Command): void {
 
 export const getCommand = (id: string): Command | undefined => COMMANDS.get(id)
 
+/** Every command, in the order they were defined (for the command palette and the parity test). */
+export const allCommands = (): Command[] => [...COMMANDS.values()]
+
 export function isEnabled(command: Command, ctx: CommandContext): boolean {
   if (command.needsDocument && !ctx.hasDocument) return false
   return command.enabled ? command.enabled(ctx) : true
@@ -132,7 +138,7 @@ def({ id: 'file.saveAs', label: 'Save as…', shortcut: 'Ctrl+Shift+S', needsDoc
 def({ id: 'file.print', label: 'Print…', shortcut: 'Ctrl+P', needsDocument: true, run: (c) => void printDocument(c.tabId) })
 def({ id: 'file.close', label: 'Close', shortcut: 'Ctrl+W', run: () => requestCloseActiveTab() })
 def({ id: 'file.properties', label: 'Document properties…', shortcut: 'Ctrl+D', needsDocument: true, run: (c) => showProperties(c.tabId) })
-def({ id: 'file.preferences', label: 'Preferences…', shortcut: 'Ctrl+K', run: () => openPreferences() })
+def({ id: 'file.preferences', label: 'Preferences…', shortcut: 'Ctrl+,', run: () => openSettings() })
 def({ id: 'file.quit', label: 'Exit application', shortcut: 'Ctrl+Q', run: () => window.api.quit() })
 
 def({ id: 'create.fromFile', label: 'PDF from file…', run: () => openCreateDialog() })
@@ -191,10 +197,14 @@ def({ id: 'window.home', label: 'Home', run: () => useWorkspace.getState().setAc
 def({ id: 'window.allTools', label: 'All tools', run: () => useWorkspace.getState().showHome('tools') })
 def({ id: 'window.nextTab', label: 'Next tab', shortcut: 'Ctrl+Tab', run: () => cycleTab(1) })
 def({ id: 'window.previousTab', label: 'Previous tab', shortcut: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) })
+def({ id: 'window.commandPalette', label: 'Command palette', shortcut: 'Ctrl+K', run: () => togglePalette() })
+def({ id: 'window.newTab', label: 'New tab', shortcut: 'Ctrl+T', run: () => newTab() })
+def({ id: 'window.reopenClosedTab', label: 'Reopen closed tab', shortcut: 'Ctrl+Shift+T', enabled: () => useWorkspace.getState().closedTabs.length > 0, run: () => void reopenClosedTab() })
+def({ id: 'help.shortcuts', label: 'Keyboard shortcuts', shortcut: 'Ctrl+/', run: () => openShortcuts() })
 def({
   id: 'help.about',
   label: 'About Folio',
-  run: () => useWorkspace.getState().notify('info', 'Folio 0.1.0, a PDF viewer and editor for Windows.')
+  run: () => useWorkspace.getState().notify('info', `Folio ${APP_VERSION}, a PDF viewer and editor for Windows.`)
 })
 
 // --- Pages --------------------------------------------------------------------

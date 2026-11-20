@@ -50,3 +50,6 @@ export function brandRamp(accent: string): BrandVariants {
   const [a10, a20, a30, a40, a50, a60, a70, a80, a90, a100, a110, a120, a130, a140, a150, a160] = steps
   return { 10: a10, 20: a20, 30: a30, 40: a40, 50: a50, 60: a60, 70: a70, 80: a80, 90: a90, 100: a100, 110: a110, 120: a120, 130: a130, 140: a140, 150: a150, 160: a160 }
 }
+
+/** The version shown in About. Keep in step with package.json. */
+export const APP_VERSION = '0.1.0'

@@ -6,6 +6,7 @@ import { closeTab } from './actions'
 import { replaceDocument } from './documents'
 import { loadPageMarkup, refreshPage, useMarkup, type HistoryOp } from './markup'
 import { guard, isAllowed } from './permissions'
+import { failWithSheet } from './errors'
 import { needsPassword, recordLock } from './recentLock'
 import { forgetSignatures, useSignatures } from './signing'
 import { HOME_TAB_ID, useWorkspace } from './workspace'
@@ -323,7 +324,9 @@ export async function saveDocument(tabId: string, saveAs = false): Promise<boole
     workspace.notify('info', `Saved ${saved.name}.`)
     return true
   } catch (error) {
-    report(error, 'Could not save the file.')
+    // A failed save blocks the work, so it gets the error sheet with a way on, not a toast that fades.
+    const retry = (): void => void saveDocument(tabId, saveAs)
+    failWithSheet(`Could not save ${document.name}`, error, saveAs ? [{ label: 'Try again', run: retry }] : [{ label: 'Try again', run: retry }, { label: 'Save a copy…', run: () => void saveDocument(tabId, true) }])
     return false
   }
 }

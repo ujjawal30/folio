@@ -29,6 +29,7 @@ import { getEngine } from '../../engine/pdfiumEngine'
 import { PdfError } from '../../engine/types'
 import { combineIntoNewTab, countPages, parsePageRanges } from '../../store/pages'
 import { takeIntent } from '../../store/wizards'
+import { ProgressRow, readPaths } from '../TaskKit'
 import { useWorkspace } from '../../store/workspace'
 import { surfaces } from '../../theme/surfaces'
 import { Muted, WizardPage } from './WizardKit'
@@ -241,6 +242,7 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
     <WizardPage
       tabId={tabId}
       title="Combine files"
+      onDropPaths={(paths) => void readPaths(paths).then((files) => addEntries(files.map((file) => ({ name: file.name, data: file.data.slice().buffer, password: '' }))))}
       toolbar={toolbar}
       actions={
         <Button appearance="primary" disabled={!allReady || working} icon={working ? <Spinner size="tiny" /> : undefined} onClick={() => void combine()}>
@@ -303,6 +305,7 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
             </div>
           )}
           <div className={styles.summary}>
+            {working && <ProgressRow label="Combining the files…" />}
             <Muted>{allReady ? `The combined document will have ${total} pages. It opens in a new tab.` : entries.length < 2 ? 'Add at least two files.' : 'Fix the files marked above to continue.'}</Muted>
           </div>
         </div>

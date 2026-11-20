@@ -105,3 +105,37 @@ body {
 .pm-host .ProseMirror br.ProseMirror-trailingBreak {
   display: inline;
 }
+
+/* Folio design tokens that change with density and motion preferences (see theme/tokens.ts). */
+:root {
+  --folio-motion-fast: 100ms;
+  --folio-motion-normal: 200ms;
+  --folio-motion-slow: 300ms;
+  --folio-control-height: 32px;
+  --folio-row-height: 40px;
+  --folio-pad: 16px;
+}
+:root[data-density='compact'] {
+  --folio-control-height: 28px;
+  --folio-row-height: 32px;
+  --folio-pad: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --folio-motion-fast: 0ms;
+    --folio-motion-normal: 0ms;
+    --folio-motion-slow: 0ms;
+  }
+}
+/* The same, when the person asked for it in Settings whatever Windows says. */
+:root[data-motion='reduce'] {
+  --folio-motion-fast: 0ms;
+  --folio-motion-normal: 0ms;
+  --folio-motion-slow: 0ms;
+}
+
+/* An IconTile sizes whatever icon it holds to fill its inner box. */
+.folio-icon-tile > svg {
+  width: 100%;
+  height: 100%;
+}

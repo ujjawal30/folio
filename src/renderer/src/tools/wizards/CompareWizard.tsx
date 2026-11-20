@@ -3,6 +3,7 @@ import { Button, makeStyles, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger,
 import { ArrowSwap20Regular, MoreHorizontal20Regular } from '@fluentui/react-icons'
 import { getEngine } from '../../engine/pdfiumEngine'
 import { openFiles } from '../../store/actions'
+import { ProgressRow, readPaths } from '../TaskKit'
 import { compareWith, openCompareDialog } from '../../store/compare'
 import { useWorkspace } from '../../store/workspace'
 import { FileTile, Muted, WizardHeading, WizardPage } from './WizardKit'
@@ -34,6 +35,22 @@ export function CompareWizard({ tabId }: { tabId: string }): React.JSX.Element {
   const fromDisk = async (set: (file: Chosen) => void): Promise<void> => {
     const files = await window.api.openFileDialog()
     if (files[0]) set({ name: files[0].name, data: files[0].data.slice().buffer, password: '' })
+  }
+
+  // Dropped files fill the old file first, then the new one.
+  const dropFiles = async (paths: string[]): Promise<void> => {
+    let old = oldFile
+    let next = newFile
+    for (const file of await readPaths(paths)) {
+      const chosen: Chosen = { name: file.name, data: file.data.slice().buffer, password: '' }
+      if (!old) {
+        old = chosen
+        setOldFile(chosen)
+      } else if (!next) {
+        next = chosen
+        setNewFile(chosen)
+      } else break
+    }
   }
 
   const fromOpen = async (tab: string, set: (file: Chosen) => void): Promise<void> => {
@@ -92,7 +109,7 @@ export function CompareWizard({ tabId }: { tabId: string }): React.JSX.Element {
   )
 
   return (
-    <WizardPage tabId={tabId} title="Compare files">
+    <WizardPage tabId={tabId} title="Compare files" onDropPaths={(paths) => void dropFiles(paths)}>
       <WizardHeading>Select Files to Compare</WizardHeading>
       <div className={styles.row}>
         {side('Old File', oldFile, setOldFile)}
@@ -112,6 +129,7 @@ export function CompareWizard({ tabId }: { tabId: string }): React.JSX.Element {
         {side('New File', newFile, setNewFile)}
       </div>
       <div className={styles.after}>
+        {working && <ProgressRow label="Comparing the words…" />}
         <Muted>The words of the two files are compared in reading order. Pictures and layout are not compared.</Muted>
         <Button appearance="primary" size="large" disabled={!oldFile || !newFile || working} onClick={() => void compare()}>
           Compare

@@ -684,6 +684,21 @@ function registerIpc(): void {
       return false
     }
   })
+  ipcMain.handle(IPC.clipboardWriteText, (_event, text: unknown) => {
+    if (typeof text !== 'string' || text.length > 100_000) return false
+    try {
+      clipboard.writeText(text)
+      return true
+    } catch {
+      return false
+    }
+  })
+  ipcMain.handle(IPC.revealInFolder, (_event, path: unknown) => {
+    // Only a file that exists: this opens Explorer, so nothing else is passed along.
+    if (typeof path !== 'string' || !isAbsolute(path) || !existsSync(path)) return false
+    shell.showItemInFolder(path)
+    return true
+  })
   ipcMain.handle(IPC.printPages, async (_event, job: PrintJob) => {
     try {
       return await printPages(job)

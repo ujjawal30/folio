@@ -3,6 +3,7 @@ import { Button, makeStyles, mergeClasses, Text, tokens } from '@fluentui/react-
 import { DocumentText48Regular, ScanCamera48Regular } from '@fluentui/react-icons'
 import type { OpenedFile } from '@shared/ipc'
 import { openFiles } from '../../store/actions'
+import { readPaths } from '../TaskKit'
 import { openRecognizeDialog, openScanDialog } from '../../store/scan'
 import { useWorkspace } from '../../store/workspace'
 import { surfaces } from '../../theme/surfaces'
@@ -37,6 +38,11 @@ export function ScanWizard({ tabId }: { tabId: string }): React.JSX.Element {
     if (files[0]) setFile(files[0])
   }
 
+  const dropFile = async (paths: string[]): Promise<void> => {
+    const files = await readPaths(paths)
+    if (files[0]) setFile(files[0])
+  }
+
   const start = async (): Promise<void> => {
     if (!file) return
     const before = Object.keys(useWorkspace.getState().documents)
@@ -50,7 +56,7 @@ export function ScanWizard({ tabId }: { tabId: string }): React.JSX.Element {
   }
 
   return (
-    <WizardPage tabId={tabId} title="Scan & OCR">
+    <WizardPage tabId={tabId} title="Scan & OCR" onDropPaths={(paths) => void dropFile(paths)}>
       <WizardHeading>Select a file or scan a document to recognize text</WizardHeading>
       <div className={styles.tiles}>
         <div className={styles.choice}>

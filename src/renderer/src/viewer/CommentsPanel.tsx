@@ -38,6 +38,7 @@ import type { PdfAnnotationObject } from '../engine/types'
 import { addAnnotation, changeAnnotation, deleteAnnotation, editAnnotation, selectAnnotation } from '../store/edits'
 import { allAnnotations, loadAllMarkup, useMarkup } from '../store/markup'
 import { useWorkspace } from '../store/workspace'
+import { PanelHeader } from '../ui'
 import { surfaces } from '../theme/surfaces'
 import { annotationLabel, noteAnnotation } from './annotationFactory'
 import { colorOf, withContents } from './annotationStyle'
@@ -53,8 +54,7 @@ const useStyles = makeStyles({
     borderRight: `1px solid ${tokens.colorNeutralStroke2}`
   },
   embedded: { width: '100%', flex: 1, minHeight: 0, borderRight: 'none', backgroundColor: 'transparent' },
-  headerRow: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS, padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS} 0` },
-  title: { flex: 1, minWidth: 0 },
+  total: { color: tokens.colorNeutralForeground3, paddingRight: tokens.spacingHorizontalXS },
   header: { padding: tokens.spacingHorizontalM, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
   list: { flex: 1, overflowY: 'auto', padding: `0 ${tokens.spacingHorizontalS} ${tokens.spacingHorizontalM}` },
   group: {
@@ -202,11 +202,14 @@ export function CommentsPanel({ tabId, embedded, onClose }: { tabId: string; emb
 
   return (
     <aside className={mergeClasses(styles.panel, embedded && styles.embedded)} aria-label="Comments">
-      <div className={styles.headerRow}>
-        {onClose && <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close Comments" onClick={onClose} />}
-        <Text weight="semibold" size={400} className={styles.title}>
-          Comments {everything.length}
-        </Text>
+      <PanelHeader
+        title="Comments"
+        onClose={onClose}
+        actions={
+          <>
+            <Text size={200} className={styles.total} aria-label={`${everything.length} comments`}>
+              {everything.length}
+            </Text>
         <Tooltip content="Search comments" relationship="label">
           <Button appearance={searching ? 'secondary' : 'subtle'} size="small" icon={<Search20Regular />} aria-pressed={searching} onClick={() => setSearching(!searching)} />
         </Tooltip>
@@ -245,7 +248,9 @@ export function CommentsPanel({ tabId, embedded, onClose }: { tabId: string; emb
             </MenuList>
           </MenuPopover>
         </Menu>
-      </div>
+          </>
+        }
+      />
       <div className={styles.header}>
         {searching && (
           <Input

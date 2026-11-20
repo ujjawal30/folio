@@ -20,6 +20,7 @@ import { basename, extname, isAbsolute, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
   IPC,
+  type AccentSource,
   type Appearance,
   type ThemeSource,
   type ConvertOptions,
@@ -109,7 +110,7 @@ function accentColor(): string {
 }
 
 function appearance(): Appearance {
-  return { themeSource: nativeTheme.themeSource, dark: nativeTheme.shouldUseDarkColors, accent: accentColor() }
+  return { themeSource: nativeTheme.themeSource, dark: nativeTheme.shouldUseDarkColors, accent: accentColor(), accentSource: getSettings().accentSource }
 }
 
 function symbolColor(): string {
@@ -650,6 +651,11 @@ function registerIpc(): void {
     const themeSource: ThemeSource = source === 'light' || source === 'dark' ? source : 'system'
     nativeTheme.themeSource = themeSource
     await saveSettings({ themeSource })
+    return appearance()
+  })
+  ipcMain.handle(IPC.appearanceSetAccent, async (_event, source: unknown) => {
+    const accentSource: AccentSource = source === 'system' ? 'system' : 'folio'
+    await saveSettings({ accentSource })
     return appearance()
   })
   ipcMain.on(IPC.appQuit, () => mainWindow?.close())

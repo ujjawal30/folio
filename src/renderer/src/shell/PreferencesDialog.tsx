@@ -15,10 +15,11 @@ import {
   Text,
   tokens
 } from '@fluentui/react-components'
-import type { ThemeSource } from '@shared/ipc'
+import type { AccentSource, ThemeSource } from '@shared/ipc'
 import { PAGE_UNITS, useMeasure, type PageUnit } from '../store/measure'
 import { closePreferences, useSettings, usePreferencesDialog, type DefaultZoom } from '../store/preferences'
-import { chooseThemeSource, useAppearance } from '../theme/appearance'
+import { chooseAccentSource, chooseThemeSource, useAppearance } from '../theme/appearance'
+import { FOLIO_ACCENT } from '../theme/brand'
 
 const useStyles = makeStyles({
   content: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
@@ -34,7 +35,8 @@ const UNIT_NAMES: Record<PageUnit, string> = { in: 'Inches', cm: 'Centimetres', 
 export function PreferencesDialog(): React.JSX.Element {
   const styles = useStyles()
   const open = usePreferencesDialog((s) => s.open)
-  const { themeSource, accent } = useAppearance((s) => s.appearance)
+  const appearance = useAppearance((s) => s.appearance)
+  const { themeSource, accentSource } = appearance
   const settings = useSettings((s) => s.settings)
   const change = useSettings((s) => s.set)
   const reset = useSettings((s) => s.reset)
@@ -52,10 +54,29 @@ export function PreferencesDialog(): React.JSX.Element {
                 <Radio value="light" label="Light" />
                 <Radio value="dark" label="Dark" />
               </RadioGroup>
-              <div className={styles.accent}>
-                <span className={styles.swatch} style={{ backgroundColor: accent }} />
-                <Text size={200}>Buttons and highlights use your Windows accent colour.</Text>
-              </div>
+              <Text weight="semibold" style={{ marginTop: tokens.spacingVerticalS }}>
+                Accent colour
+              </Text>
+              <RadioGroup value={accentSource} onChange={(_event, data) => void chooseAccentSource(data.value as AccentSource)}>
+                <Radio
+                  value="folio"
+                  label={
+                    <span className={styles.accent}>
+                      <span className={styles.swatch} style={{ backgroundColor: FOLIO_ACCENT }} />
+                      Folio orange
+                    </span>
+                  }
+                />
+                <Radio
+                  value="system"
+                  label={
+                    <span className={styles.accent}>
+                      <span className={styles.swatch} style={{ backgroundColor: appearance.accent }} />
+                      Use my Windows accent colour
+                    </span>
+                  }
+                />
+              </RadioGroup>
             </div>
 
             <div className={styles.section}>

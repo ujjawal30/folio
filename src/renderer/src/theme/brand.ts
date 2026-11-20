@@ -25,8 +25,14 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${channel(0)}${channel(8)}${channel(4)}`
 }
 
-/** Fluent's default brand blue, used until Windows reports an accent colour. */
+/** Fluent's default brand blue, used only for the instant before the main process reports the appearance. */
 export const DEFAULT_ACCENT = '#0f6cbd'
+
+/**
+ * Folio orange, taken from the app icon: its page runs from red (about 355 degrees) to orange (about 28), so the
+ * brand sits near the middle at 10 degrees, kept deep enough that white text on a button stays readable.
+ */
+export const FOLIO_ACCENT = '#e4441a'
 
 /**
  * A 16-step brand ramp (10 darkest to 160 lightest) built around the Windows accent colour. Fluent uses

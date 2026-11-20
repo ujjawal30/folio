@@ -46,6 +46,7 @@ export const IPC = {
   pdfaProfile: 'pdfa:profile',
   appearanceGet: 'appearance:get',
   appearanceSetTheme: 'appearance:set-theme',
+  appearanceSetAccent: 'appearance:set-accent',
   appearanceChanged: 'appearance:changed',
   appQuit: 'app:quit',
   windowFullScreen: 'window:full-screen',
@@ -70,13 +71,18 @@ export interface SystemFont {
 /** Which light/dark setting the window follows. */
 export type ThemeSource = 'system' | 'light' | 'dark'
 
+/** Which accent colour the app uses: its own orange, or the one Windows is set to. */
+export type AccentSource = 'folio' | 'system'
+
 /** How Windows is set up for colour, which the app's theme is built from. */
 export interface Appearance {
   themeSource: ThemeSource
   /** True when the window is showing dark colours (the setting resolved against Windows). */
   dark: boolean
-  /** The Windows accent colour as #RRGGBB. */
+  /** The Windows accent colour as #RRGGBB (used when `accentSource` is 'system'). */
   accent: string
+  /** Whether the theme uses Folio's own orange or the Windows accent colour. */
+  accentSource: AccentSource
 }
 
 /** Page pictures to print through the system print dialog. */
@@ -398,6 +404,8 @@ export interface FolioApi {
   getAppearance(): Promise<Appearance>
   /** Chooses whether the window follows Windows, or is always light or dark. Resolves to the new appearance. */
   setThemeSource(source: ThemeSource): Promise<Appearance>
+  /** Chooses Folio's orange or the Windows accent colour for buttons and highlights. */
+  setAccentSource(source: AccentSource): Promise<Appearance>
   onAppearanceChanged(listener: (appearance: Appearance) => void): () => void
   /** Quits the app (asking about unsaved changes first). */
   quit(): void

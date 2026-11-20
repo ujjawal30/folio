@@ -37,6 +37,7 @@ import { openFileDialog, openPaths, startTool } from '../store/actions'
 import { useQuickActions } from '../store/quickActions'
 import { useWorkspace } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
+import appLogo from '@assets/folio.targetsize-256.png'
 import { FileGrid, FileList, FileThumb, type FileActions } from './FileViews'
 import { folderName, formatSize, formatSince, greeting, groupByDay } from './format'
 
@@ -48,6 +49,8 @@ const useStyles = makeStyles({
     backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${tokens.colorBrandBackground} 11%, transparent) 0%, transparent 100%)`
   },
   column: { maxWidth: '1120px', margin: '0 auto', width: '100%', boxSizing: 'border-box' },
+  brandRow: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalL },
+  logo: { display: 'block', flexShrink: 0, width: '64px', height: '64px', objectFit: 'contain', filter: 'drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22))' },
   greeting: { display: 'block', margin: 0, fontWeight: tokens.fontWeightSemibold, letterSpacing: '-0.01em' },
   sub: { display: 'block', marginTop: tokens.spacingVerticalXS, color: tokens.colorNeutralForeground3 },
   searchRow: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, marginTop: tokens.spacingVerticalXL },
@@ -411,12 +414,17 @@ export function HomePage(): React.JSX.Element {
     <div className={styles.scroller}>
       <div className={styles.hero}>
         <div className={styles.column}>
-          <Text as="h1" size={800} className={styles.greeting}>
-            {greeting()}
-          </Text>
-          <Text size={400} className={styles.sub}>
-            {last ? 'Pick up a file, or start something new.' : 'Open a PDF, or start something new.'}
-          </Text>
+          <div className={styles.brandRow}>
+            <img className={styles.logo} src={appLogo} alt="Folio" width={64} height={64} />
+            <div>
+              <Text as="h1" size={800} className={styles.greeting}>
+                {greeting()}
+              </Text>
+              <Text size={400} className={styles.sub}>
+                {last ? 'Pick up a file, or start something new.' : 'Open a PDF, or start something new.'}
+              </Text>
+            </div>
+          </div>
           <div className={styles.searchRow}>
             <Input
               className={styles.search}

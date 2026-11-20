@@ -66,6 +66,7 @@ const api: FolioApi = {
   exportFilesToFolder: (files) => ipcRenderer.invoke(IPC.exportFolder, files),
   getAppearance: () => ipcRenderer.invoke(IPC.appearanceGet),
   setThemeSource: (source) => ipcRenderer.invoke(IPC.appearanceSetTheme, source),
+  setAccentSource: (source) => ipcRenderer.invoke(IPC.appearanceSetAccent, source),
   onAppearanceChanged: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, appearance: Parameters<typeof listener>[0]): void => listener(appearance)
     ipcRenderer.on(IPC.appearanceChanged, handler)

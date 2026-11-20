@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { OpenedFile } from '@shared/ipc'
 import { getEngine } from '../engine/pdfiumEngine'
 import { PdfError, type MergeSource, type PageOperation } from '../engine/types'
+import { startJob } from './activity'
 import { openBytes, replaceDocument } from './documents'
 import { pushHistory } from './edits'
 import { openWizard } from './wizards'
@@ -178,7 +179,12 @@ export function deletePages(tabId: string, pages: number[]): Promise<boolean> {
     useWorkspace.getState().notify('warning', 'A document needs at least one page, so not every page can be deleted.')
     return Promise.resolve(false)
   }
-  return changePages(tabId, 'Delete pages', [{ type: 'delete', pages }], [])
+  return changePages(tabId, 'Delete pages', [{ type: 'delete', pages }], []).then((ok) => {
+    if (ok) {
+      useWorkspace.getState().notify('info', `Deleted ${pages.length} ${pages.length === 1 ? 'page' : 'pages'}.`, { label: 'Undo', run: () => void import('./edits').then((edits) => edits.undo(tabId)) })
+    }
+    return ok
+  })
 }
 
 /** Moves pages so they come just before page `before` (use the page count to move to the end). */
@@ -309,12 +315,15 @@ export async function countPages(data: ArrayBuffer, password: string): Promise<n
 
 /** Joins files into one new document that opens in its own tab. */
 export async function combineIntoNewTab(sources: MergeSource[]): Promise<boolean> {
+  const job = startJob(`Combining ${sources.length} files`)
   try {
     const merged = await getEngine().merge(sources)
-    await openBytes('Combined.pdf', merged)
+    const tabId = await openBytes('Combined.pdf', merged)
+    job.done('Opened in a new tab', { tabId })
     return true
   } catch (error) {
     failure(error, 'Could not combine the files.')
+    job.fail(error instanceof Error ? error.message : String(error))
     return false
   }
 }

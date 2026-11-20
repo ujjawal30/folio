@@ -54,6 +54,8 @@ export const IPC = {
   printPages: 'file:print',
   clipboardRead: 'clipboard:read',
   clipboardWriteImage: 'clipboard:write-image',
+  clipboardWriteText: 'clipboard:write-text',
+  revealInFolder: 'file:reveal',
   fontsList: 'fonts:list',
   fontsRead: 'fonts:read',
   defaultPdfCheck: 'app:default-pdf-check',
@@ -417,6 +419,10 @@ export interface FolioApi {
   readClipboard(): Promise<ClipboardContent>
   /** Puts a PNG picture on the clipboard. Resolves to false if that did not work. */
   writeClipboardImage(png: Uint8Array): Promise<boolean>
+  /** Puts text on the clipboard. Resolves to false if that did not work. */
+  writeClipboardText(text: string): Promise<boolean>
+  /** Shows a file in Windows Explorer, selected. Resolves to false if the file is not there. */
+  revealInFolder(path: string): Promise<boolean>
   /** The TrueType fonts installed in Windows. */
   listSystemFonts(): Promise<SystemFont[]>
   /** The bytes of one of the listed fonts, or null. */

@@ -35,8 +35,10 @@ import { ToolIcon } from '../tools/toolIcons'
 import { AllToolsPage } from '../tools/AllToolsPage'
 import { openFileDialog, openPaths, startTool } from '../store/actions'
 import { useQuickActions } from '../store/quickActions'
+import { openSettings } from '../store/preferences'
 import { useWorkspace } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
+import { Card, Chip, ChipGroup, EmptyState, Eyebrow, HeroBand, IconTile, PageColumn } from '../ui/index'
 import appLogo from '@assets/folio.targetsize-256.png'
 import { FileGrid, FileList, FileThumb, type FileActions } from './FileViews'
 import { folderName, formatSize, formatSince, greeting, groupByDay } from './format'
@@ -44,11 +46,6 @@ import { folderName, formatSize, formatSince, greeting, groupByDay } from './for
 const useStyles = makeStyles({
   scroller: { height: '100%', overflowY: 'auto', backgroundColor: surfaces.canvas },
   // A soft wash of the accent colour behind the greeting and the search box, fading into the canvas.
-  hero: {
-    padding: `${tokens.spacingVerticalXXXL} ${tokens.spacingHorizontalXXL} ${tokens.spacingVerticalXL}`,
-    backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${tokens.colorBrandBackground} 11%, transparent) 0%, transparent 100%)`
-  },
-  column: { maxWidth: '1120px', margin: '0 auto', width: '100%', boxSizing: 'border-box' },
   brandRow: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalL },
   logo: { display: 'block', flexShrink: 0, width: '64px', height: '64px', objectFit: 'contain', filter: 'drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22))' },
   greeting: { display: 'block', margin: 0, fontWeight: tokens.fontWeightSemibold, letterSpacing: '-0.01em' },
@@ -72,16 +69,7 @@ const useStyles = makeStyles({
     marginBottom: tokens.spacingVerticalXXL,
     '@media (max-width: 900px)': { gridTemplateColumns: 'minmax(0, 1fr)' }
   },
-  panel: {
-    display: 'flex',
-    flexDirection: 'column',
-    minWidth: 0,
-    borderRadius: '12px',
-    backgroundColor: surfaces.card,
-    border: `1px solid ${surfaces.stroke}`,
-    boxShadow: tokens.shadow2
-  },
-  eyebrow: { color: tokens.colorNeutralForeground3, textTransform: 'uppercase', letterSpacing: '0.06em' },
+  tasksCard: { display: 'flex', flexDirection: 'column', minWidth: 0 },
   resume: {
     flex: 1,
     display: 'flex',
@@ -123,15 +111,6 @@ const useStyles = makeStyles({
     border: `2px dashed ${tokens.colorNeutralStroke1}`,
     color: tokens.colorNeutralForeground2
   },
-  welcomeIcon: {
-    display: 'grid',
-    placeItems: 'center',
-    width: '56px',
-    height: '56px',
-    borderRadius: '50%',
-    color: tokens.colorBrandForeground1,
-    backgroundColor: `color-mix(in srgb, ${tokens.colorBrandBackground} 14%, transparent)`
-  },
   tasksHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalL} ${tokens.spacingVerticalXS}` },
   task: {
     display: 'flex',
@@ -149,7 +128,6 @@ const useStyles = makeStyles({
     ':hover': { backgroundColor: surfaces.hover },
     ':active': { backgroundColor: surfaces.pressed }
   },
-  taskIcon: { flexShrink: 0, display: 'grid', placeItems: 'center', width: '36px', height: '36px', borderRadius: tokens.borderRadiusLarge, '& svg': { width: '22px', height: '22px' } },
   taskText: { display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 },
   oneLine: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   taskDescription: { color: tokens.colorNeutralForeground3 },
@@ -159,35 +137,6 @@ const useStyles = makeStyles({
   bulk: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, marginBottom: tokens.spacingVerticalM, minHeight: '32px' },
   group: { marginBottom: tokens.spacingVerticalXXL },
   groupTitle: { display: 'block', marginBottom: tokens.spacingVerticalM, color: tokens.colorNeutralForeground3 },
-  chips: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalS, marginBottom: tokens.spacingVerticalXL },
-  chip: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalXS,
-    height: '32px',
-    padding: `0 ${tokens.spacingHorizontalM}`,
-    borderRadius: '16px',
-    border: `1px solid ${surfaces.stroke}`,
-    backgroundColor: surfaces.card,
-    color: tokens.colorNeutralForeground1,
-    fontFamily: 'inherit',
-    fontSize: tokens.fontSizeBase300,
-    cursor: 'pointer',
-    ':hover': { backgroundColor: surfaces.hover }
-  },
-  chipOn: {
-    backgroundColor: tokens.colorBrandBackground,
-    border: `1px solid ${tokens.colorBrandBackground}`,
-    color: tokens.colorNeutralForegroundOnBrand,
-    ':hover': { backgroundColor: tokens.colorBrandBackgroundHover }
-  },
-  empty: {
-    padding: tokens.spacingVerticalXXL,
-    borderRadius: tokens.borderRadiusXLarge,
-    border: `1px dashed ${tokens.colorNeutralStroke1}`,
-    textAlign: 'center',
-    color: tokens.colorNeutralForeground3
-  },
   footer: { display: 'flex', justifyContent: 'center', marginTop: tokens.spacingVerticalL }
 })
 
@@ -242,6 +191,15 @@ export function HomePage(): React.JSX.Element {
 
   const openFile = (file: RecentFile): void => void openPaths([file.path])
   const star = async (file: RecentFile): Promise<void> => setRecents(await window.api.pinRecent(file.path, !file.pinned))
+  /** Puts removed files back in the recent list (and starred again), for the Undo on the notice. */
+  const restore = async (files: RecentFile[]): Promise<void> => {
+    let latest = recents
+    for (const file of [...files].reverse()) {
+      latest = await window.api.addRecent(file.path)
+      if (file.pinned) latest = await window.api.pinRecent(file.path, true)
+    }
+    setRecents(latest)
+  }
   const removeOne = async (file: RecentFile): Promise<void> => {
     setRecents(await window.api.removeRecent(file.path))
     setSelected((current) => {
@@ -249,12 +207,15 @@ export function HomePage(): React.JSX.Element {
       next.delete(file.path)
       return next
     })
+    useWorkspace.getState().notify('info', `Removed ${file.name} from recent files.`, { label: 'Undo', run: () => void restore([file]) })
   }
   const removeChosen = async (): Promise<void> => {
+    const removed = chosen
     let latest = recents
-    for (const recent of chosen) latest = await window.api.removeRecent(recent.path)
+    for (const recent of removed) latest = await window.api.removeRecent(recent.path)
     setRecents(latest)
     setSelected(new Set())
+    useWorkspace.getState().notify('info', `Removed ${removed.length} ${removed.length === 1 ? 'file' : 'files'} from recent files.`, { label: 'Undo', run: () => void restore(removed) })
   }
 
   const actions: FileActions = {
@@ -298,8 +259,9 @@ export function HomePage(): React.JSX.Element {
     )
 
   const resume = last ? (
-    <div
-      className={mergeClasses(styles.panel, styles.resume)}
+    <Card
+      hero
+      className={styles.resume}
       role="button"
       tabIndex={0}
       aria-label={`Continue with ${last.name}`}
@@ -315,9 +277,7 @@ export function HomePage(): React.JSX.Element {
         <FileThumb file={last} className={styles.resumePaper} />
       </div>
       <div className={styles.resumeText}>
-        <Text size={200} weight="semibold" className={styles.eyebrow}>
-          Pick up where you left off
-        </Text>
+        <Eyebrow>Pick up where you left off</Eyebrow>
         <Text as="h2" size={600} weight="semibold" className={styles.resumeName}>
           {last.name}
         </Text>
@@ -344,12 +304,12 @@ export function HomePage(): React.JSX.Element {
           </Tooltip>
         </div>
       </div>
-    </div>
+    </Card>
   ) : (
-    <div className={mergeClasses(styles.panel, styles.welcomeCard)} style={{ borderStyle: 'dashed' }}>
-      <span className={styles.welcomeIcon}>
+    <Card hero className={styles.welcomeCard}>
+      <IconTile round size={48}>
         <ArrowDownload24Regular />
-      </span>
+      </IconTile>
       <Text as="h2" size={500} weight="semibold" style={{ margin: 0 }}>
         Drop a PDF anywhere in this window
       </Text>
@@ -364,15 +324,13 @@ export function HomePage(): React.JSX.Element {
           New PDF
         </Button>
       </div>
-    </div>
+    </Card>
   )
 
   const tasks = (
-    <div className={styles.panel} role="group" aria-label="Quick tasks">
+    <Card hero className={styles.tasksCard} role="group" aria-label="Quick tasks">
       <div className={styles.tasksHead}>
-        <Text size={200} weight="semibold" className={styles.eyebrow}>
-          Quick tasks
-        </Text>
+        <Eyebrow>Quick tasks</Eyebrow>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
             <Button size="small" appearance="subtle" icon={<MoreHorizontal20Regular />} aria-label="More quick task options" />
@@ -382,6 +340,7 @@ export function HomePage(): React.JSX.Element {
               <MenuItem icon={<FolderOpen20Regular />} onClick={() => void openFileDialog()}>
                 Open a file…
               </MenuItem>
+              <MenuItem onClick={() => openSettings('tools')}>Choose quick tasks…</MenuItem>
               <MenuItem onClick={resetQuick}>Reset quick tasks</MenuItem>
             </MenuList>
           </MenuPopover>
@@ -389,9 +348,9 @@ export function HomePage(): React.JSX.Element {
       </div>
       {quickTools.map((tool) => (
         <button key={tool.id} type="button" className={styles.task} onClick={() => void startTool(tool.id)}>
-          <span className={styles.taskIcon} style={{ color: tool.accent, backgroundColor: `color-mix(in srgb, ${tool.accent} 14%, transparent)` }}>
+          <IconTile color={tool.accent}>
             <ToolIcon id={tool.id} />
-          </span>
+          </IconTile>
           <span className={styles.taskText}>
             <Text weight="semibold" className={styles.oneLine}>
               {tool.title}
@@ -407,13 +366,12 @@ export function HomePage(): React.JSX.Element {
           Browse all tools
         </Button>
       </div>
-    </div>
+    </Card>
   )
 
   return (
     <div className={styles.scroller}>
-      <div className={styles.hero}>
-        <div className={styles.column}>
+      <HeroBand>
           <div className={styles.brandRow}>
             <img className={styles.logo} src={appLogo} alt="Folio" width={64} height={64} />
             <div>
@@ -449,14 +407,13 @@ export function HomePage(): React.JSX.Element {
               Open file
             </Button>
           </div>
-        </div>
-      </div>
+      </HeroBand>
 
       <div className={styles.body}>
-        <div className={styles.column}>
+        <PageColumn>
           {needle !== '' ? (
             <>
-              {fileMatches.length === 0 && toolMatches.length === 0 && <div className={styles.empty}>Nothing matches &ldquo;{query}&rdquo;. Try a file name, or a job like &ldquo;sign&rdquo; or &ldquo;compress&rdquo;.</div>}
+              {fileMatches.length === 0 && toolMatches.length === 0 && <EmptyState title={`Nothing matches “${query}”`} description="Try a file name, or a job like “sign” or “compress”." />}
               {fileMatches.length > 0 && (
                 <section className={styles.group} aria-label="Files">
                   <Text className={styles.groupTitle} size={200} weight="semibold">
@@ -513,21 +470,17 @@ export function HomePage(): React.JSX.Element {
 
               {pivot === 'tools' ? (
                 <>
-                  <div className={styles.chips} role="group" aria-label="Tool groups">
-                    <button type="button" className={mergeClasses(styles.chip, !category && styles.chipOn)} aria-pressed={!category} onClick={() => setSection('tools')}>
-                      All tools
-                    </button>
-                    {TOOL_CATEGORIES.map((group) => (
-                      <button
-                        key={group.id}
-                        type="button"
-                        className={mergeClasses(styles.chip, category === group.id && styles.chipOn)}
-                        aria-pressed={category === group.id}
-                        onClick={() => setSection(`tools:${group.id}`)}
-                      >
-                        {group.title}
-                      </button>
-                    ))}
+                  <div style={{ marginBottom: tokens.spacingVerticalXL }}>
+                    <ChipGroup label="Tool groups">
+                      <Chip selected={!category} onClick={() => setSection('tools')}>
+                        All tools
+                      </Chip>
+                      {TOOL_CATEGORIES.map((group) => (
+                        <Chip key={group.id} selected={category === group.id} onClick={() => setSection(`tools:${group.id}`)}>
+                          {group.title}
+                        </Chip>
+                      ))}
+                    </ChipGroup>
                   </div>
                   <AllToolsPage category={category} query="" />
                 </>
@@ -547,7 +500,7 @@ export function HomePage(): React.JSX.Element {
                   {shown.length === 0 ? (
                     // With no files at all, the welcome card above already says what to do.
                     pivot === 'starred' && (
-                      <div className={styles.empty}>Star a file to keep it here. Starred files stay in Files until you remove them.</div>
+                      <EmptyState title="No starred files yet" description="Star a file to keep it here. Starred files stay in Files until you remove them." />
                     )
                   ) : (
                     showFiles(shown, pivot === 'starred' || groups.length <= 1)
@@ -571,7 +524,7 @@ export function HomePage(): React.JSX.Element {
               )}
             </>
           )}
-        </div>
+        </PageColumn>
       </div>
     </div>
   )

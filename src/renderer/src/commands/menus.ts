@@ -78,8 +78,8 @@ export const MAIN_MENU: MenuNode[] = [
     item('pages.split')
   ]),
   divider,
-  submenu('Window', [item('window.home'), item('window.allTools'), divider, item('window.nextTab'), item('window.previousTab')]),
-  submenu('Help', [item('help.about')]),
+  submenu('Window', [item('window.home'), item('window.allTools'), divider, item('window.commandPalette'), divider, item('window.newTab'), item('window.reopenClosedTab'), divider, item('window.nextTab'), item('window.previousTab')]),
+  submenu('Help', [item('help.shortcuts'), item('help.about')]),
   item('file.preferences'),
   divider,
   submenu('Protection', [

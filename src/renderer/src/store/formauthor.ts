@@ -362,7 +362,10 @@ async function deleteFields(tabId: string, page: number, widgets: PdfWidgetAnnoO
     password: info.password
   }))
   if (error) report(error, 'Could not delete the field.')
-  else selectWidget(tabId, page, null)
+  else {
+    selectWidget(tabId, page, null)
+    useWorkspace.getState().notify('info', widgets.length === 1 ? 'Deleted the field.' : `Deleted ${widgets.length} fields.`, { label: 'Undo', run: () => void undo(tabId) })
+  }
 }
 
 export const deleteWidget = (tabId: string, page: number, widget: PdfWidgetAnnoObject): Promise<void> => deleteFields(tabId, page, [widget])

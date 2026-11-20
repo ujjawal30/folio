@@ -1,3 +1,5 @@
+// Start-up marks (read with performance.getEntriesByType('mark')): when this module started and when Home was on screen.
+performance.mark('folio:script-start')
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
@@ -28,14 +30,34 @@ import * as security from './store/security'
 import { useMarkup } from './store/markup'
 import * as signatureStore from './viewer/signatures'
 import { useWorkspace } from './store/workspace'
+import { initDensity } from './theme/tokens'
+import * as menus from './commands/menus'
+import * as modes from './commands/modes'
+import * as sharedTools from '@shared/tools'
+import * as annotationFactory from './viewer/annotationFactory'
+import * as markupFns from './store/markup'
+import * as tabsStore from './store/tabs'
+import * as sessionStore from './store/session'
+import * as paletteStore from './store/palette'
+import * as activityStore from './store/activity'
+import * as errorsStore from './store/errors'
+import * as preferencesStore from './store/preferences'
+import * as shortcutOverrides from './commands/shortcutOverrides'
+import * as quickActionsStore from './store/quickActions'
+import * as paletteItems from './palette/items'
+import * as paletteShortcuts from './palette/shortcuts'
 
 // Test harness hook: lets automated runs drive the engine and store (FOLIO_TEST=1 only).
 if (window.api.testMode) {
-  Object.assign(window, { __studio: { engine: getEngine(), workspace: useWorkspace, markup: useMarkup, actions, edits, pages, security, redaction, compress, ocr, scan, convert, exportStore, compare, pdfa, signing, textedit, imageedit, objectedit, content, formauthor, measure, outline, commands, signatureStore, frame } })
+  Object.assign(window, { __studio: { engine: getEngine(), workspace: useWorkspace, markup: useMarkup, actions, edits, pages, security, redaction, compress, ocr, scan, convert, exportStore, compare, pdfa, signing, textedit, imageedit, objectedit, content, formauthor, measure, outline, commands, signatureStore, frame, menus, modes, sharedTools, annotationFactory, markupFns, tabsStore, sessionStore, paletteStore, paletteItems, paletteShortcuts, activityStore, errorsStore, preferencesStore, shortcutOverrides, quickActionsStore } })
 }
 
+initDensity()
+
+performance.mark('folio:before-render')
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
   </StrictMode>
 )
+requestAnimationFrame(() => requestAnimationFrame(() => performance.mark('folio:first-frame')))

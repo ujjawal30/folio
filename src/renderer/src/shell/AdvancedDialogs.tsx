@@ -343,7 +343,7 @@ const CERTIFICATION: Record<number, string> = {
 }
 
 /** What is trusted for checking signatures, and the ways to add to it. */
-function TrustedCertificates(): React.JSX.Element {
+export function TrustedCertificates(): React.JSX.Element {
   const styles = useStyles()
   const { listing, busy, message } = useTrust()
   useEffect(() => {

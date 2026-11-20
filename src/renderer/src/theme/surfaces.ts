@@ -17,6 +17,23 @@ export const surfaces = {
   panel: tokens.colorNeutralBackground1,
   canvas: tokens.colorNeutralBackground2,
   card: tokens.colorNeutralBackground1,
+  // Roles for the window: the title and workbench bars, the Navigator and Inspector docks,
+  // the status bar, and the reading surface behind the pages (one step darker than `canvas`, so white pages read).
+  chrome: tokens.colorNeutralBackground1,
+  sidebar: tokens.colorNeutralBackground1,
+  inspector: tokens.colorNeutralBackground1,
+  statusBar: tokens.colorNeutralBackground3,
+  reading: tokens.colorNeutralBackground5,
+  // Banners: a tinted fill and the colour of its icon and edge, by intent.
+  // Neutral, not tinted with the accent: with an orange accent a tinted notice would look like an error.
+  bannerInfo: tokens.colorNeutralBackground3,
+  bannerInfoEdge: tokens.colorBrandForeground1,
+  bannerSuccess: tokens.colorStatusSuccessBackground1,
+  bannerSuccessEdge: tokens.colorStatusSuccessForeground1,
+  bannerWarning: tokens.colorStatusWarningBackground1,
+  bannerWarningEdge: tokens.colorStatusWarningForeground1,
+  bannerDanger: tokens.colorStatusDangerBackground1,
+  bannerDangerEdge: tokens.colorStatusDangerForeground1,
   stroke: tokens.colorNeutralStroke2,
   activeTab: tokens.colorNeutralBackground1,
   hover: tokens.colorSubtleBackgroundHover,

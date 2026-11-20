@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Input, makeStyles, mergeClasses, Menu, MenuDivider, MenuItem, MenuItemCheckbox, MenuList, MenuPopover, MenuTrigger, Text, tokens, Tooltip } from '@fluentui/react-components'
+import { PanelHeader } from '../ui'
 import {
   TextSortAscending20Regular,
   Button20Regular,
@@ -212,11 +213,11 @@ export function FieldsPanel({ tabId, onClose }: { tabId: string; onClose(): void
 
   return (
     <div className={styles.root}>
-      <div className={styles.header}>
-        <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close Fields" onClick={onClose} />
-        <Text className={styles.grow} weight="semibold" size={400}>
-          Fields
-        </Text>
+      <PanelHeader
+        title="Fields"
+        onClose={onClose}
+        actions={
+          <>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
             <Tooltip content="Show only some kinds of field" relationship="label">
@@ -260,7 +261,9 @@ export function FieldsPanel({ tabId, onClose }: { tabId: string; onClose(): void
             </MenuList>
           </MenuPopover>
         </Menu>
-      </div>
+          </>
+        }
+      />
       <div className={styles.tree} role="tree" aria-label="Fields">
         {!doc?.complete && total === 0 && (
           <Text className={styles.empty} size={200}>

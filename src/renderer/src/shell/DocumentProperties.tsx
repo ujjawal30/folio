@@ -1,17 +1,7 @@
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogSurface,
-  DialogTitle,
-  DialogTrigger,
-  makeStyles,
-  tokens
-} from '@fluentui/react-components'
+import { Button, makeStyles, tokens } from '@fluentui/react-components'
 import { isRestricted } from '../store/permissions'
 import { useWorkspace, type DocumentInfo } from '../store/workspace'
+import { Sheet } from '../ui/index'
 
 const useStyles = makeStyles({
   table: {
@@ -46,7 +36,7 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(value < 10 ? 2 : 1)} ${units[unit]}`
 }
 
-function pageSizeLabel(info: DocumentInfo): string {
+export function pageSizeLabel(info: DocumentInfo): string {
   const first = info.pages[0]
   if (!first) return '—'
   const inches = (points: number): string => (points / 72).toFixed(2)
@@ -81,29 +71,27 @@ export function DocumentProperties(): React.JSX.Element | null {
   ]
 
   return (
-    <Dialog open onOpenChange={(_event, data) => !data.open && setTab(null)}>
-      <DialogSurface>
-        <DialogBody>
-          <DialogTitle>Document properties</DialogTitle>
-          <DialogContent>
-            <dl className={styles.table}>
-              {rows
-                .filter(([, value]) => value)
-                .map(([label, value]) => (
-                  <div key={label} style={{ display: 'contents' }}>
-                    <dt className={styles.term}>{label}</dt>
-                    <dd className={styles.value}>{value}</dd>
-                  </div>
-                ))}
-            </dl>
-          </DialogContent>
-          <DialogActions>
-            <DialogTrigger disableButtonEnhancement>
-              <Button appearance="primary">Close</Button>
-            </DialogTrigger>
-          </DialogActions>
-        </DialogBody>
-      </DialogSurface>
-    </Dialog>
+    <Sheet
+      open
+      onClose={() => setTab(null)}
+      title="Document properties"
+      size="md"
+      actions={
+        <Button appearance="primary" onClick={() => setTab(null)}>
+          Close
+        </Button>
+      }
+    >
+      <dl className={styles.table}>
+        {rows
+          .filter(([, value]) => value)
+          .map(([label, value]) => (
+            <div key={label} style={{ display: 'contents' }}>
+              <dt className={styles.term}>{label}</dt>
+              <dd className={styles.value}>{value}</dd>
+            </div>
+          ))}
+      </dl>
+    </Sheet>
   )
 }

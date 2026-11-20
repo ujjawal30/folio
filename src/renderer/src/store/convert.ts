@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { SourceFile } from '@shared/ipc'
 import { getEngine } from '../engine/pdfiumEngine'
+import { startJob } from './activity'
 import { openBytes } from './documents'
 import { stageImage } from './scan'
 import { openWizard } from './wizards'
@@ -75,16 +76,21 @@ export async function createPdfs(settings: CreateSettings): Promise<void> {
   const { files } = useCreateDialog.getState()
   if (files.length === 0) return
   useCreateDialog.setState({ running: true, done: 0, current: files[0].name, errors: [], made: null })
+  const job = startJob(files.length === 1 ? `Creating a PDF from ${files[0].name}` : `Creating ${files.length} PDFs`)
   const made: { name: string; data: ArrayBuffer }[] = []
   const errors: string[] = []
   for (const [index, file] of files.entries()) {
     useCreateDialog.setState({ current: file.name, done: index })
+    job.update(index / files.length, file.name)
     try {
       made.push({ name: `${baseName(file.name)}.pdf`, data: await convertOne(file, settings) })
     } catch (error) {
       errors.push(`${file.name}: ${(error instanceof Error ? error.message : String(error)).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`)
     }
-    if (!useCreateDialog.getState().open) return
+    if (!useCreateDialog.getState().open) {
+      job.cancelled('The page was closed')
+      return
+    }
   }
 
   try {
@@ -98,6 +104,8 @@ export async function createPdfs(settings: CreateSettings): Promise<void> {
     errors.push(`Could not open the result: ${error instanceof Error ? error.message : String(error)}`)
   }
   const count = settings.combine && made.length > 1 ? 1 : made.length
+  if (count === 0) job.fail(errors[0] ?? 'Nothing was created.')
+  else job.done(`Created ${count} ${count === 1 ? 'PDF' : 'PDFs'}${errors.length > 0 ? `, ${errors.length} failed` : ''}`, { tabId: useWorkspace.getState().activeTabId })
   useCreateDialog.setState({ running: false, done: files.length, current: '', errors, made: count })
   if (count > 0) {
     useWorkspace.getState().notify('info', `Created ${count} ${count === 1 ? 'PDF' : 'PDFs'}. Save ${count === 1 ? 'it' : 'them'} to keep ${count === 1 ? 'it' : 'them'}.`)

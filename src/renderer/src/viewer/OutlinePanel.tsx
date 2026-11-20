@@ -16,6 +16,7 @@ import { getEngine } from '../engine/pdfiumEngine'
 import type { OutlineItem } from '../engine/types'
 import { changeOutline } from '../store/outline'
 import { useWorkspace } from '../store/workspace'
+import { PanelHeader } from '../ui'
 
 const useStyles = makeStyles({
   panel: {
@@ -281,12 +282,7 @@ export function OutlinePanel({ tabId, embedded, onClose }: { tabId: string; embe
 
   return (
     <aside className={mergeClasses(styles.panel, embedded && styles.embedded)} aria-label="Bookmarks">
-      <div className={styles.header} style={onClose ? { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS } : undefined}>
-        {onClose && <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close Bookmarks" onClick={onClose} />}
-        <Text weight="semibold" size={onClose ? 400 : undefined}>
-          Bookmarks
-        </Text>
-      </div>
+      <PanelHeader title="Bookmarks" onClose={onClose} />
       <Toolbar className={styles.tools} size="small" aria-label="Bookmark tools">
         {tool(selected ? 'Add a bookmark for this page, beside the selected one' : 'Add a bookmark for this page', <BookmarkAdd20Regular />, items !== null, add)}
         {tool('Rename', <Edit20Regular />, hasSelection, () => selected && setRenaming(idOf(selected)))}

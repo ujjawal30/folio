@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { PDF_FORM_FIELD_TYPE } from '@embedpdf/models'
 import { getEngine } from '../engine/pdfiumEngine'
 import { SignatureOverlay, sameField, verdictOf } from '../viewer/SignatureOverlay'
+import { startJob } from './activity'
 import { loadAllMarkup, useMarkup } from './markup'
 import { useSignatures } from './signing'
 import { useWorkspace } from './workspace'
@@ -92,11 +93,17 @@ export async function printDocument(tabId: string): Promise<void> {
   const info = documents[tabId]
   if (!info) return
   notify('info', 'Preparing pages to print…')
+  const job = startJob(`Printing ${info.name}`, { tabId })
   try {
     const pages = await renderPrintPages(tabId)
+    job.update(null, 'Waiting for the print dialog')
     const result = await window.api.printPages({ title: info.name, pages })
-    if (!result.ok) notify('error', `Printing failed. ${result.reason ?? ''}`.trim())
+    if (!result.ok) {
+      notify('error', `Printing failed. ${result.reason ?? ''}`.trim())
+      job.fail(result.reason ?? 'Printing failed.')
+    } else job.done('Sent to the printer')
   } catch (error) {
     notify('error', `Printing failed. ${String(error)}`)
+    job.fail(String(error))
   }
 }

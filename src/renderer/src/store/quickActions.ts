@@ -3,7 +3,7 @@ import { create } from 'zustand'
 /** The tools shown in Home's quick-actions card, by tool id. Kept in local storage like the other view choices. */
 const KEY = 'folio.quick-actions'
 export const DEFAULT_QUICK_ACTIONS = ['combine', 'comment', 'fill-sign']
-const MAX_QUICK_ACTIONS = 4
+export const MAX_QUICK_ACTIONS = 4
 
 function load(): string[] {
   try {
@@ -27,6 +27,8 @@ interface QuickActionStore {
   ids: string[]
   /** Adds the tool if it is not shown, removes it if it is. Returns false when the card is full. */
   toggle(id: string): boolean
+  /** Moves a tool one place up (-1) or down (1) in the card. */
+  move(id: string, step: -1 | 1): void
   reset(): void
 }
 
@@ -45,6 +47,16 @@ export const useQuickActions = create<QuickActionStore>((set, get) => ({
     save(next)
     set({ ids: next })
     return true
+  },
+  move: (id, step) => {
+    const { ids } = get()
+    const from = ids.indexOf(id)
+    const to = from + step
+    if (from < 0 || to < 0 || to >= ids.length) return
+    const next = [...ids]
+    ;[next[from], next[to]] = [next[to], next[from]]
+    save(next)
+    set({ ids: next })
   },
   reset: () => {
     save(DEFAULT_QUICK_ACTIONS)

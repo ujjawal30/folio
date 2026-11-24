@@ -25,20 +25,7 @@ import { selectedTextRects } from './selectionMarkup'
 import { SelectionPopup } from './SelectionPopup'
 import { surfaces } from '../theme/surfaces'
 import { DocumentFrame } from './DocumentFrame'
-import {
-  computeLayout,
-  CSS_PX_PER_POINT,
-  fromShown,
-  pageAt,
-  PAGE_GAP,
-  PAGE_PADDING,
-  rowExtent,
-  shown,
-  toShown,
-  turnTransform,
-  visibleRange,
-  type LayoutOptions
-} from './layout'
+import { computeLayout, CSS_PX_PER_POINT, fromShown, pageAt, PAGE_GAP, PAGE_PADDING, rowExtent, toShown, turnTransform, visibleRange, type LayoutOptions } from './layout'
 import { AreaOverlay, type Area } from './AreaOverlay'
 import { measureContent, type ContentBox } from './contentBox'
 import { getEngine } from '../engine/pdfiumEngine'

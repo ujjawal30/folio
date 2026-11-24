@@ -7,7 +7,7 @@ import { dismissSignatureBar, showSignatureDetails, useSignatures } from '../sto
 import { useWorkspace } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
 import { InfoBar, type InfoIntent } from '../ui/index'
-import { describeSignatures, type SignatureKind } from './SignatureBar'
+import { describeSignatures, type SignatureKind } from './signatureSummary'
 
 const useStyles = makeStyles({
   stack: {

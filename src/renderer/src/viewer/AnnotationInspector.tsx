@@ -1,22 +1,15 @@
 import { useState } from 'react'
 import { PdfAnnotationSubtype } from '@embedpdf/models'
-import { Button, makeStyles, mergeClasses, Select, Slider, Text, Textarea, tokens } from '@fluentui/react-components'
+import { Button, makeStyles, Text, Textarea, tokens } from '@fluentui/react-components'
 import { Delete20Regular } from '@fluentui/react-icons'
 import type { PdfAnnotationObject } from '../engine/types'
 import { changeAnnotation, deleteAnnotation } from '../store/edits'
 import { isMeasurement, colorOf, hasFontSize, hasStrokeWidth, widthOf, withColor, withContents, withWidth } from './annotationStyle'
 import { PALETTE, REDACT_FILLS, useToolStyles, type ToolId } from './markupTools'
-import { FONT_SIZES, WIDTHS } from './toolOptions'
-import { FormSection, PanelHeader } from '../ui/index'
+import { ColorSwatches, FormSection, OpacityField, PanelHeader, PropertyGrid, PropertyRow, SizeField } from '../ui/index'
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' },
-  swatches: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalS },
-  swatch: { width: '24px', height: '24px', padding: 0, borderRadius: '50%', border: `1px solid ${tokens.colorNeutralStroke1}`, cursor: 'pointer' },
-  swatchOn: { outline: `2px solid ${tokens.colorBrandStroke1}`, outlineOffset: '1px' },
-  row: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM },
-  label: { color: tokens.colorNeutralForeground3, minWidth: '64px' },
-  grow: { flex: 1, minWidth: 0 },
   muted: { color: tokens.colorNeutralForeground3 },
   rows: { display: 'grid', gridTemplateColumns: 'minmax(64px, max-content) minmax(0, 1fr)', columnGap: tokens.spacingHorizontalM, rowGap: tokens.spacingVerticalXS, margin: 0 },
   term: { color: tokens.colorNeutralForeground3 },
@@ -74,7 +67,7 @@ export function AnnotationInspector({ tabId, annotation, onClose }: { tabId: str
   const color = colorOf(annotation)
   const fill = typeof loose.color === 'string' ? loose.color : '#000000'
   const opacity = typeof loose.opacity === 'number' ? loose.opacity : undefined
-  const sizes = hasFontSize(annotation) ? FONT_SIZES : WIDTHS
+  const showOpacity = opacity !== undefined && OPACITY_TYPES.has(annotation.type)
   const tool = TOOL_OF_TYPE[annotation.type]
   const [comment, setComment] = useState(typeof annotation.contents === 'string' ? annotation.contents : '')
   const name = NAMES.get(annotation.type) ?? 'Annotation'
@@ -88,69 +81,48 @@ export function AnnotationInspector({ tabId, annotation, onClose }: { tabId: str
   return (
     <div className={styles.root} role="region" aria-label={`${name} properties`} data-inspector="annotation">
       <PanelHeader title={name} onClose={onClose} />
-      {(isMark || color !== undefined) && (
-        <FormSection title="Colour">
-          <div className={styles.swatches} role="group" aria-label="Colour">
-            {isMark
-              ? REDACT_FILLS.map((swatch) => (
-                  <button
-                    key={swatch}
-                    type="button"
-                    aria-label={`Fill ${swatch}`}
-                    aria-pressed={fill.toLowerCase() === swatch.toLowerCase()}
-                    className={mergeClasses(styles.swatch, fill.toLowerCase() === swatch.toLowerCase() && styles.swatchOn)}
-                    style={{ backgroundColor: swatch, borderRadius: '4px' }}
-                    onClick={() => {
+      {(isMark || color !== undefined || showOpacity || hasStrokeWidth(annotation) || hasFontSize(annotation)) && (
+        <FormSection title="Appearance">
+          <PropertyGrid>
+            {(isMark || color !== undefined) && (
+              <PropertyRow label={isMark ? 'Fill' : 'Colour'} stacked>
+                {isMark ? (
+                  <ColorSwatches
+                    colors={REDACT_FILLS}
+                    value={fill}
+                    label="Colour"
+                    itemLabel="Fill"
+                    onChange={(swatch) => {
                       const value = Number.parseInt(swatch.slice(1), 16)
                       const luminance = 0.299 * ((value >> 16) & 255) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255)
                       change({ ...annotation, color: swatch, overlayColor: luminance < 140 ? '#FFFFFF' : '#000000' } as PdfAnnotationObject)
                     }}
                   />
-                ))
-              : PALETTE.map((swatch) => (
-                  <button
-                    key={swatch}
-                    type="button"
-                    aria-label={`Colour ${swatch}`}
-                    aria-pressed={(color ?? '').toLowerCase() === swatch.toLowerCase()}
-                    className={mergeClasses(styles.swatch, (color ?? '').toLowerCase() === swatch.toLowerCase() && styles.swatchOn)}
-                    style={{ backgroundColor: swatch }}
-                    onClick={() => {
+                ) : (
+                  <ColorSwatches
+                    colors={PALETTE}
+                    value={color}
+                    onChange={(swatch) => {
                       change(withColor(annotation, swatch))
                       if (tool) setStyle(tool, { color: swatch })
                     }}
                   />
-                ))}
-          </div>
+                )}
+              </PropertyRow>
+            )}
+            {showOpacity && (
+              <PropertyRow label="Opacity">
+                <OpacityField value={opacity ?? 1} onChange={(value) => change({ ...annotation, opacity: value } as PdfAnnotationObject)} />
+              </PropertyRow>
+            )}
+            {(hasStrokeWidth(annotation) || hasFontSize(annotation)) && (
+              <PropertyRow label={hasFontSize(annotation) ? 'Text size' : 'Line width'}>
+                <SizeField kind={hasFontSize(annotation) ? 'text' : 'line'} value={Math.round(widthOf(annotation))} onChange={(size) => change(withWidth(annotation, size))} />
+              </PropertyRow>
+            )}
+          </PropertyGrid>
         </FormSection>
       )}
-      {(opacity !== undefined && OPACITY_TYPES.has(annotation.type)) || hasStrokeWidth(annotation) || hasFontSize(annotation) ? (
-        <FormSection title="Style">
-          {opacity !== undefined && OPACITY_TYPES.has(annotation.type) && (
-            <div className={styles.row}>
-              <Text size={200} className={styles.label}>
-                Opacity
-              </Text>
-              <Slider className={styles.grow} size="small" min={10} max={100} step={5} value={Math.round(opacity * 100)} aria-label="Opacity" onChange={(_event, data) => change({ ...annotation, opacity: data.value / 100 } as PdfAnnotationObject)} />
-              <Text size={200}>{Math.round(opacity * 100)}%</Text>
-            </div>
-          )}
-          {(hasStrokeWidth(annotation) || hasFontSize(annotation)) && (
-            <div className={styles.row}>
-              <Text size={200} className={styles.label}>
-                {hasFontSize(annotation) ? 'Text size' : 'Thickness'}
-              </Text>
-              <Select className={styles.grow} size="small" aria-label={hasFontSize(annotation) ? 'Font size' : 'Line width'} value={String(Math.round(widthOf(annotation)))} onChange={(_event, data) => change(withWidth(annotation, Number(data.value)))}>
-                {sizes.map((size) => (
-                  <option key={size} value={size}>
-                    {size} pt
-                  </option>
-                ))}
-              </Select>
-            </div>
-          )}
-        </FormSection>
-      ) : null}
       {!isMark && (
         <FormSection title={annotation.type === PdfAnnotationSubtype.FREETEXT ? 'Text' : 'Comment'}>
           {measurement ? (

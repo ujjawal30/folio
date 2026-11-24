@@ -122,7 +122,8 @@ export function ApplyBar({
   applyLabel = 'Apply',
   cancelLabel = 'Cancel',
   disabled,
-  busy
+  busy,
+  extra
 }: {
   onApply: () => void
   onCancel?: () => void
@@ -130,10 +131,13 @@ export function ApplyBar({
   cancelLabel?: string
   disabled?: boolean
   busy?: boolean
+  /** A secondary action at the left of the bar (for example Remove protection). */
+  extra?: React.ReactNode
 }): React.JSX.Element {
   const styles = useStyles()
   return (
     <div className={styles.apply}>
+      {extra && <div style={{ marginRight: 'auto' }}>{extra}</div>}
       {busy && <Spinner size="tiny" />}
       {onCancel && (
         <Button onClick={onCancel} disabled={busy}>

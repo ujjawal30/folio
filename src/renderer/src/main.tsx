@@ -33,6 +33,7 @@ import { useWorkspace } from './store/workspace'
 import { initDensity } from './theme/tokens'
 import * as menus from './commands/menus'
 import * as modes from './commands/modes'
+import * as commandIcons from './commands/icons'
 import * as sharedTools from '@shared/tools'
 import * as annotationFactory from './viewer/annotationFactory'
 import * as markupFns from './store/markup'
@@ -44,12 +45,13 @@ import * as errorsStore from './store/errors'
 import * as preferencesStore from './store/preferences'
 import * as shortcutOverrides from './commands/shortcutOverrides'
 import * as quickActionsStore from './store/quickActions'
+import * as uiSpecimen from './ui/Specimen'
 import * as paletteItems from './palette/items'
 import * as paletteShortcuts from './palette/shortcuts'
 
 // Test harness hook: lets automated runs drive the engine and store (FOLIO_TEST=1 only).
 if (window.api.testMode) {
-  Object.assign(window, { __studio: { engine: getEngine(), workspace: useWorkspace, markup: useMarkup, actions, edits, pages, security, redaction, compress, ocr, scan, convert, exportStore, compare, pdfa, signing, textedit, imageedit, objectedit, content, formauthor, measure, outline, commands, signatureStore, frame, menus, modes, sharedTools, annotationFactory, markupFns, tabsStore, sessionStore, paletteStore, paletteItems, paletteShortcuts, activityStore, errorsStore, preferencesStore, shortcutOverrides, quickActionsStore } })
+  Object.assign(window, { __studio: { engine: getEngine(), workspace: useWorkspace, markup: useMarkup, actions, edits, pages, security, redaction, compress, ocr, scan, convert, exportStore, compare, pdfa, signing, textedit, imageedit, objectedit, content, formauthor, measure, outline, commands, signatureStore, frame, menus, modes, commandIcons, sharedTools, annotationFactory, markupFns, tabsStore, sessionStore, paletteStore, paletteItems, paletteShortcuts, activityStore, errorsStore, preferencesStore, shortcutOverrides, quickActionsStore, uiSpecimen } })
 }
 
 initDensity()

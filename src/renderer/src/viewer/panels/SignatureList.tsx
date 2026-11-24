@@ -1,13 +1,13 @@
 import { Button, makeStyles, mergeClasses, Text, tokens, Tooltip } from '@fluentui/react-components'
 import { Add20Regular, Dismiss20Regular } from '@fluentui/react-icons'
 import { enterTool } from '../../store/actions'
-import { useWorkspace } from '../../store/workspace'
 import { surfaces } from '../../theme/surfaces'
+import { FormSection } from '../../ui/index'
 import { MAX_PER_KIND, signaturesOf, useSignatures, type SignatureKind } from '../signatures'
 
 const useStyles = makeStyles({
-  root: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalM} ${tokens.spacingVerticalM}` },
-  title: { color: tokens.colorNeutralForeground3, letterSpacing: '0.04em' },
+  root: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
+  note: { color: tokens.colorNeutralForeground3 },
   card: {
     position: 'relative',
     display: 'flex',
@@ -103,12 +103,14 @@ export function SignatureList({ tabId, hasDocument }: { tabId: string; hasDocume
   }
 
   return (
-    <div className={styles.root} role="group" aria-label="Signatures and initials">
-      {section('signature', 'signature')}
-      {section('initials', 'initials')}
-      <Text size={200} className={styles.title}>
-        Kept on this computer only. They are pictures, not certified digital signatures.
-      </Text>
-    </div>
+    <FormSection title="Signatures and initials" last>
+      <div className={styles.root} role="group" aria-label="Signatures and initials">
+        {section('signature', 'signature')}
+        {section('initials', 'initials')}
+        <Text size={200} className={styles.note}>
+          Kept on this computer only. They are pictures, not certified digital signatures.
+        </Text>
+      </div>
+    </FormSection>
   )
 }

@@ -19,6 +19,7 @@ import { docFromBlock, type RunStyle } from '../../store/richtext'
 import { type Align, baseStyle, useActiveSession, useTextEdit } from '../../store/textedit'
 import { currentEditor, listKindAtSelection, selectionStyle, setStyle, toggleList, watchEditor, type Mixed } from '../richEditor'
 import { familyList, resolveFont, useFonts } from '../textFonts'
+import { ColorSwatches } from '../../ui/index'
 
 const SWATCHES = ['#000000', '#7A7574', '#E81123', '#E3008C', '#8764B8', '#0078D4', '#107C10', '#FFFFFF']
 const SIZES = [6, 7, 8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72, 96]
@@ -29,9 +30,6 @@ const useStyles = makeStyles({
   size: { width: '72px' },
   field: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS, width: '116px' },
   fieldInput: { width: '64px' },
-  swatch: { width: '20px', height: '20px', padding: 0, border: `1px solid ${tokens.colorNeutralStroke1}`, borderRadius: tokens.borderRadiusSmall, cursor: 'pointer' },
-  swatchActive: { outline: `2px solid ${tokens.colorBrandStroke1}`, outlineOffset: '1px' },
-  custom: { width: '26px', height: '24px', padding: 0, border: `1px solid ${tokens.colorNeutralStroke1}`, borderRadius: tokens.borderRadiusSmall, backgroundColor: 'transparent', cursor: 'pointer' },
   muted: { color: tokens.colorNeutralForeground3 },
   gap: { flex: 1 }
 })
@@ -264,21 +262,15 @@ export function FormatText(): React.JSX.Element {
         </Tooltip>
       </div>
 
-      <div className={styles.row} role="group" aria-label="Text colour">
-        {SWATCHES.map((swatch) => (
-          <button
-            key={swatch}
-            type="button"
-            aria-label={`Colour ${swatch}`}
-            disabled={off}
-            className={`${styles.swatch} ${s?.color != null && hex(s.color).toLowerCase() === swatch.toLowerCase() ? styles.swatchActive : ''}`}
-            style={{ backgroundColor: swatch }}
-            onMouseDown={keep}
-            onClick={() => target?.apply({ color: parseInt(swatch.slice(1), 16) })}
-          />
-        ))}
-        <input type="color" className={styles.custom} aria-label="Other colour" disabled={off} value={s?.color != null ? hex(s.color) : '#000000'} onChange={(event) => target?.apply({ color: parseInt(event.target.value.slice(1), 16) })} />
-      </div>
+      <ColorSwatches
+        colors={SWATCHES}
+        value={s?.color != null ? hex(s.color) : null}
+        label="Text colour"
+        itemLabel="Colour"
+        custom
+        disabled={off}
+        onChange={(color) => target?.apply({ color: parseInt(color.slice(1), 16) })}
+      />
 
       {typing?.artifact && (
         <>

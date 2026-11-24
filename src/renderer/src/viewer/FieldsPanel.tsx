@@ -1,22 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Input, makeStyles, mergeClasses, Menu, MenuDivider, MenuItem, MenuItemCheckbox, MenuList, MenuPopover, MenuTrigger, Text, tokens, Tooltip } from '@fluentui/react-components'
 import { PanelHeader } from '../ui'
-import {
-  TextSortAscending20Regular,
-  Button20Regular,
-  CheckboxChecked20Regular,
-  ChevronDown20Regular,
-  ChevronRight20Regular,
-  ChevronUpDown20Regular,
-  DocumentOnePage20Regular,
-  Dismiss20Regular,
-  Filter20Regular,
-  MoreHorizontal20Regular,
-  RadioButton20Regular,
-  Signature20Regular,
-  TextBulletListSquare20Regular,
-  TextField20Regular
-} from '@fluentui/react-icons'
+import { TextSortAscending20Regular, Button20Regular, CheckboxChecked20Regular, ChevronDown20Regular, ChevronRight20Regular, ChevronUpDown20Regular, DocumentOnePage20Regular, Filter20Regular, MoreHorizontal20Regular, RadioButton20Regular, Signature20Regular, TextBulletListSquare20Regular, TextField20Regular } from '@fluentui/react-icons'
 import { PDF_FORM_FIELD_TYPE } from '@embedpdf/models'
 import type { PdfWidgetAnnoObject } from '../engine/types'
 import { changeWidget, deleteWidget, selectWidget, useFormAuthor } from '../store/formauthor'
@@ -26,8 +11,6 @@ import { surfaces } from '../theme/surfaces'
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 },
-  header: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS, padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}` },
-  grow: { flex: 1, minWidth: 0 },
   tree: { flex: 1, overflowY: 'auto', padding: `0 ${tokens.spacingHorizontalS} ${tokens.spacingVerticalM}` },
   row: {
     display: 'flex',

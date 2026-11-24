@@ -134,6 +134,28 @@ export async function addAnnotations(
   return done.length
 }
 
+/** Deletes several annotations as one undoable step. Resolves to how many were deleted. */
+export async function deleteAnnotations(tabId: string, items: { page: number; annotation: PdfAnnotationObject }[], label: string): Promise<number> {
+  if (items.length === 0 || !mayChange(tabId, items[0].annotation)) return 0
+  const done: HistoryOp[] = []
+  try {
+    for (const { page, annotation } of items) {
+      await engineRemove(tabId, page, annotation)
+      done.push({ kind: 'remove', page, annotation, undoable: true })
+    }
+  } catch (error) {
+    report(error, 'Could not delete every annotation.')
+  }
+  if (done.length === 0) return 0
+  for (const page of new Set(done.map((op) => op.page))) await refreshPage(tabId, page)
+  const doc = useMarkup.getState().docs[tabId]
+  if (done.some((op) => op.kind === 'remove' && (doc?.selectedId === op.annotation.id || doc?.editingId === op.annotation.id))) {
+    useMarkup.getState().patch(tabId, { selectedId: null, editingId: null })
+  }
+  pushHistory(tabId, { kind: 'group', page: done[0].page, label, ops: done })
+  return done.length
+}
+
 /** Replaces an annotation with a changed copy, for undo as one step. */
 export async function changeAnnotation(tabId: string, page: number, after: PdfAnnotationObject): Promise<void> {
   if (!mayChange(tabId, after)) return

@@ -7,7 +7,7 @@ import { useReadAloud } from '../store/readAloud'
 import { useWorkspace, type ViewState } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
 import { motion, radius } from '../theme/tokens'
-import { STAMPS, useStampChoice, type ToolMode } from './markupTools'
+import { STAMPS, useStampChoice } from './markupTools'
 import { entryIcon, entryKey, entryLabel } from './modeEntries'
 import { hotkeyOf, isPageToolActive, isViewToolActive, pickPageTool, pickViewTool } from './toolActions'
 
@@ -81,9 +81,7 @@ const useStyles = makeStyles({
     ':disabled': { color: tokens.colorNeutralForegroundDisabled, cursor: 'default', backgroundColor: 'transparent' },
     '& svg': { width: '20px', height: '20px' }
   },
-  // A tool that is armed (the one the next click on the page uses).
-  armed: { backgroundColor: tokens.colorBrandBackground, color: tokens.colorNeutralForegroundOnBrand, ':hover': { backgroundColor: tokens.colorBrandBackgroundHover } },
-  // A command whose mode or panel is open.
+  // On: the tool the next click on the page uses, or the mode, panel or form a command opened. One look for all of them.
   pressed: { backgroundColor: surfaces.selected, color: tokens.colorBrandForeground1 },
   split: { display: 'flex', alignItems: 'center', flexShrink: 0 },
   chevron: { width: '18px', borderRadius: `0 ${radius.control} ${radius.control} 0`, '& svg': { width: '12px', height: '12px' } },
@@ -91,18 +89,22 @@ const useStyles = makeStyles({
   divider: { flexShrink: 0, width: '1px', height: '22px', margin: '0 5px', backgroundColor: surfaces.stroke }
 })
 
-/** A tool that draws or places something on the page: armed while it is the tool in use. */
-const ARMED_KINDS = new Set(['page-tool', 'view-tool'])
-
-/** A command that starts a mode or tool shows as pressed while that mode or tool is on. */
-const COMMAND_TOOL: Record<string, { mode: ToolMode; tool?: string }> = {
-  'redact.mark': { mode: 'redact' },
-  'edit.text': { mode: 'edit', tool: 'edit-text' },
-  'edit.addText': { mode: 'edit', tool: 'edit-add-text' },
-  'measure.distance': { mode: 'measure', tool: 'measure-distance' },
-  'measure.perimeter': { mode: 'measure', tool: 'measure-perimeter' },
-  'measure.area': { mode: 'measure', tool: 'measure-area' },
-  'esign.fill': { mode: 'fillsign' }
+/**
+ * When a command's button shows as pressed: while the mode, tool, panel or form it started is the one in use. Exactly one
+ * button of a strip answers for what is open; a Redact form, for one, is not also "Redact text and images".
+ */
+const COMMAND_ON: Record<string, (view: ViewState) => boolean> = {
+  'redact.find': (v) => v.mode === 'redact' && v.openForm === 'redact-find',
+  'redact.apply': (v) => v.mode === 'redact' && v.openForm === 'redact-apply',
+  'edit.text': (v) => v.mode === 'edit' && v.tool === 'edit-text',
+  'edit.addText': (v) => v.mode === 'edit' && v.tool === 'edit-add-text',
+  'measure.distance': (v) => v.mode === 'measure' && v.tool === 'measure-distance',
+  'measure.perimeter': (v) => v.mode === 'measure' && v.tool === 'measure-perimeter',
+  'measure.area': (v) => v.mode === 'measure' && v.tool === 'measure-area',
+  'protect.password': (v) => v.leftPanel === 'protect' && v.openForm !== 'sanitize',
+  'protect.sanitize': (v) => v.leftPanel === 'protect' && v.openForm === 'sanitize',
+  'save.reduced': (v) => v.leftPanel === 'compress',
+  'pages.organize': (v) => v.organize
 }
 
 /** The panel a `tool.<id>` command opens, where it is not named after the tool. */
@@ -119,13 +121,11 @@ export function isEntryOn(entry: ModeEntry, view: ViewState, reading: boolean): 
       return view.leftPanel === 'edit' && view.openForm === entry.form
     case 'command': {
       if (entry.id === 'view.readAloud') return reading
-      if (entry.id === 'pages.organize') return view.organize
       if (entry.id.startsWith('tool.')) {
         const tool = entry.id.slice(5)
         return view.leftPanel === (TOOL_PANEL[tool] ?? tool)
       }
-      const on = COMMAND_TOOL[entry.id]
-      return !!on && on.mode === view.mode && (on.tool === undefined || on.tool === view.tool)
+      return COMMAND_ON[entry.id]?.(view) ?? false
     }
   }
 }
@@ -202,7 +202,7 @@ export function ModeStrip({ tabId, mode }: { tabId: string; mode: WorkbenchMode 
       <Tooltip key={entryKey(entry)} content={tooltipOf(entry)} relationship="label">
         <button
           type="button"
-          className={mergeClasses(styles.button, on && (ARMED_KINDS.has(entry.kind) ? styles.armed : styles.pressed))}
+          className={mergeClasses(styles.button, on && styles.pressed)}
           data-entry={entryKey(entry)}
           aria-label={entryLabel(entry)}
           aria-pressed={on}
@@ -251,7 +251,7 @@ export function ModeStrip({ tabId, mode }: { tabId: string; mode: WorkbenchMode 
         <Tooltip content={tooltipOf(shown)} relationship="label">
           <button
             type="button"
-            className={mergeClasses(styles.button, styles.splitMain, !!active && styles.armed)}
+            className={mergeClasses(styles.button, styles.splitMain, !!active && styles.pressed)}
             data-entry={entryKey(shown)}
             aria-label={entryLabel(shown)}
             aria-pressed={!!active}
@@ -266,7 +266,7 @@ export function ModeStrip({ tabId, mode }: { tabId: string; mode: WorkbenchMode 
         </Tooltip>
         <Menu positioning={{ position: 'below', align: 'start' }}>
           <MenuTrigger disableButtonEnhancement>
-            <button type="button" className={mergeClasses(styles.button, styles.chevron, !!active && styles.armed)} aria-label={`${item.label}: more tools`} onMouseDown={keepFocus}>
+            <button type="button" className={mergeClasses(styles.button, styles.chevron, !!active && styles.pressed)} aria-label={`${item.label}: more tools`} onMouseDown={keepFocus}>
               <ChevronDown16Regular />
             </button>
           </MenuTrigger>

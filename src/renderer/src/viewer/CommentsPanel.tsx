@@ -18,21 +18,7 @@ import {
   tokens,
   Tooltip
 } from '@fluentui/react-components'
-import {
-  ChevronDown20Regular,
-  ChevronRight20Regular,
-  Comment20Regular,
-  Delete20Regular,
-  Dismiss20Regular,
-  Filter20Regular,
-  Highlight20Regular,
-  MoreHorizontal20Regular,
-  Pen20Regular,
-  Search20Regular,
-  Square20Regular,
-  Tag20Regular,
-  TextT20Regular
-} from '@fluentui/react-icons'
+import { ChevronDown20Regular, ChevronRight20Regular, Comment20Regular, Delete20Regular, Filter20Regular, Highlight20Regular, MoreHorizontal20Regular, Pen20Regular, Search20Regular, Square20Regular, Tag20Regular, TextT20Regular } from '@fluentui/react-icons'
 import { PdfAnnotationSubtype } from '@embedpdf/models'
 import type { PdfAnnotationObject } from '../engine/types'
 import { addAnnotation, changeAnnotation, deleteAnnotation, editAnnotation, selectAnnotation } from '../store/edits'

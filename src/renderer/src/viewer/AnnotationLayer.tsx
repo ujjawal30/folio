@@ -13,24 +13,7 @@ import {
 } from '../store/edits'
 import { useMarkup } from '../store/markup'
 import { useWorkspace } from '../store/workspace'
-import {
-  boxMark,
-  dotMark,
-  freeText,
-  ink,
-  lineAnnotation,
-  measurementAnnotations,
-  lineBounds,
-  noteAnnotation,
-  rect,
-  redactMark,
-  renderStamp,
-  ruleMark,
-  reshapeAnnotation,
-  shape,
-  stampAnnotation,
-  symbol
-} from './annotationFactory'
+import { freeText, ink, lineAnnotation, measurementAnnotations, lineBounds, noteAnnotation, rect, redactMark, renderStamp, reshapeAnnotation, shape, stampAnnotation } from './annotationFactory'
 import { isMeasurement, isMovable, isResizable, keepsAspect, measurementLabels, withContents } from './annotationStyle'
 import { HANDLES, MIN_SIZE, handleCursor, handlePosition, layerPoint, normalise, ortho, resized, type Handle as HandleName } from './geometry'
 import { Handle, HANDLE_SIZE } from './Handle'

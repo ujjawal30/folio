@@ -51,7 +51,7 @@ export const MODES: WorkbenchMode[] = [
     id: 'annotate',
     label: 'Annotate',
     groups: [
-      { id: 'comment', label: 'Comment', entries: [pageTool('note', 'Add a comment'), pageTool('textbox', 'Add text comment'), cmd('tool.comment')] },
+      { id: 'comment', label: 'Comment', entries: [pageTool('note', 'Add a comment'), pageTool('textbox', 'Add text comment')] },
       {
         id: 'markup',
         label: 'Mark up text',
@@ -62,7 +62,7 @@ export const MODES: WorkbenchMode[] = [
         label: 'Draw',
         entries: [pageTool('pen', 'Draw'), pageTool('line', 'Line'), pageTool('arrow', 'Arrow'), pageTool('rectangle', 'Rectangle'), pageTool('ellipse', 'Circle'), pageTool('stamp', 'Stamps palette'), cmd('tool.stamp')]
       },
-      { id: 'measure', label: 'Measure', entries: [cmd('tool.measure'), cmd('measure.distance'), cmd('measure.perimeter'), cmd('measure.area')] },
+      { id: 'measure', label: 'Measure', entries: [cmd('measure.distance'), cmd('measure.perimeter'), cmd('measure.area')] },
       { id: 'review', label: 'Review', entries: [cmd('tool.compare')] }
     ]
   },
@@ -70,7 +70,7 @@ export const MODES: WorkbenchMode[] = [
     id: 'edit',
     label: 'Edit',
     groups: [
-      { id: 'content', label: 'Content', entries: [cmd('tool.edit'), cmd('edit.text'), cmd('edit.addText'), cmd('edit.image')] },
+      { id: 'content', label: 'Content', entries: [cmd('edit.text'), cmd('edit.addText'), cmd('edit.image')] },
       {
         id: 'page-content',
         label: 'Page content',
@@ -95,7 +95,6 @@ export const MODES: WorkbenchMode[] = [
         label: 'Fill',
         entries: [
           cmd('tool.fill-sign'),
-          cmd('esign.fill'),
           pageTool('fs-text', 'Type text', 'fillsign'),
           pageTool('fs-check', 'Checkmark', 'fillsign'),
           pageTool('fs-cross', 'Crossmark', 'fillsign'),
@@ -105,7 +104,7 @@ export const MODES: WorkbenchMode[] = [
           pageTool('fs-date', 'Date', 'fillsign')
         ]
       },
-      { id: 'sign', label: 'Sign', entries: [pageTool('fs-signature', 'Sign', 'fillsign'), pageTool('fs-initials', 'Initials', 'fillsign'), cmd('sign.digital'), cmd('sign.validate'), cmd('tool.certificates')] },
+      { id: 'sign', label: 'Sign', entries: [pageTool('fs-signature', 'Sign', 'fillsign'), pageTool('fs-initials', 'Initials', 'fillsign'), cmd('sign.digital'), cmd('sign.validate')] },
       { id: 'prepare', label: 'Prepare', entries: [cmd('tool.prepare-form')] }
     ]
   },
@@ -113,17 +112,17 @@ export const MODES: WorkbenchMode[] = [
     id: 'pages',
     label: 'Pages',
     groups: [
-      { id: 'organize', label: 'Organize', entries: [cmd('tool.organize'), cmd('pages.organize'), cmd('pages.rotateCw'), cmd('pages.rotateCcw'), cmd('pages.delete')] },
-      { id: 'insert', label: 'Insert and split', entries: [cmd('pages.insertFromFile'), cmd('pages.insertBlank'), cmd('pages.extract'), cmd('pages.split'), cmd('tool.combine')] }
+      { id: 'organize', label: 'Organize', entries: [cmd('pages.organize'), cmd('pages.rotateCw'), cmd('pages.rotateCcw'), cmd('pages.delete')] },
+      { id: 'insert', label: 'Insert and split', entries: [cmd('pages.insertFromFile'), cmd('pages.replace'), cmd('pages.insertBlank'), cmd('pages.extract'), cmd('pages.split'), cmd('tool.combine')] }
     ]
   },
   {
     id: 'protect',
     label: 'Protect',
     groups: [
-      { id: 'secure', label: 'Secure', entries: [cmd('tool.protect'), cmd('protect.password'), cmd('tool.sanitize'), cmd('protect.sanitize')] },
-      { id: 'redact', label: 'Redact', entries: [cmd('tool.redact'), cmd('redact.mark'), cmd('redact.find'), cmd('redact.apply')] },
-      { id: 'standards', label: 'Standards', entries: [cmd('tool.standards'), cmd('save.pdfa')] }
+      { id: 'secure', label: 'Secure', entries: [cmd('protect.password'), cmd('protect.sanitize')] },
+      { id: 'redact', label: 'Redact', entries: [pageTool('redact-text', 'Mark text', 'redact'), pageTool('redact-area', 'Mark area', 'redact'), cmd('redact.find'), cmd('redact.apply')] },
+      { id: 'standards', label: 'Standards', entries: [cmd('save.pdfa')] }
     ]
   },
   {
@@ -131,11 +130,32 @@ export const MODES: WorkbenchMode[] = [
     label: 'Convert',
     groups: [
       { id: 'export', label: 'Export', entries: [cmd('tool.export'), cmd('export.word'), cmd('export.powerpoint'), cmd('export.excel'), cmd('export.images'), cmd('export.text')] },
-      { id: 'optimise', label: 'Optimise', entries: [cmd('tool.compress'), cmd('save.reduced'), cmd('tool.scan-ocr')] },
-      { id: 'create', label: 'Create', entries: [cmd('tool.create-pdf'), cmd('tool.convert-to-pdf'), cmd('create.fromFile'), cmd('create.blank'), cmd('create.scan')] }
+      { id: 'optimise', label: 'Optimise', entries: [cmd('save.reduced'), cmd('tool.scan-ocr')] },
+      { id: 'create', label: 'Create', entries: [cmd('tool.convert-to-pdf'), cmd('create.fromFile'), cmd('create.blank'), cmd('create.scan')] }
     ]
   }
 ]
+
+/**
+ * Tools that have no button of their own, because a button of the strip already does what the tool's launcher does: the
+ * launcher (`tool.<id>`) and the button start the same mode, open the same panel or open the same form, so showing both
+ * would be two buttons for one job (and both would light up together). Each tool names the entry that stands in for it
+ * (an entry key, as `data-entry` writes it). The launcher stays in the registry, on the All tools page, in the palette and
+ * in the app menu, and the mode the stand-in is in is the mode that tool belongs to.
+ */
+export const TOOL_VIA: Record<string, string> = {
+  comment: 'tool:note',
+  measure: 'command:measure.distance',
+  edit: 'command:edit.text',
+  organize: 'command:pages.organize',
+  protect: 'command:protect.password',
+  sanitize: 'command:protect.sanitize',
+  redact: 'tool:redact-text',
+  standards: 'command:save.pdfa',
+  certificates: 'command:sign.digital',
+  compress: 'command:save.reduced',
+  'create-pdf': 'command:create.fromFile'
+}
 
 /**
  * Commands that live in the window's fixed chrome rather than in a mode: the title bar and app menu, the
@@ -163,22 +183,48 @@ export const CHROME: Record<'appMenu' | 'workbench' | 'navigator' | 'statusBar',
   ]
 }
 
-/** Commands that are reached only through the command palette (none today; a reviewed list so none appears by accident). */
-export const PALETTE_ONLY: string[] = []
+/**
+ * Commands that are reached through the command palette and the tool's own page, not through a button: a reviewed list so
+ * none appears by accident. `esign.fill` starts Fill & Sign with nothing chosen; the Forms & Sign toolbar starts it by picking a mark.
+ * `redact.mark` starts Redact with Mark text armed; the Protect toolbar offers Mark text and Mark area as the tools themselves. `view.marqueeZoom` and `view.snapshot` are the view tools in the Read strip; their commands are for the palette.
+ */
+export const PALETTE_ONLY: string[] = ['esign.fill', 'redact.mark', 'view.marqueeZoom', 'view.snapshot']
 
-/** The mode that shows a command or tool, or undefined for chrome-only and palette-only commands. */
-export function modeOf(commandId: string): WorkbenchModeId | undefined {
+/** A stable key for an entry; the same one `data-entry` carries (`viewer/modeEntries.tsx`). */
+export function entryKeyOf(entry: ModeEntry): string {
+  switch (entry.kind) {
+    case 'command':
+      return `command:${entry.id}`
+    case 'page-tool':
+      return `tool:${entry.tool}`
+    case 'view-tool':
+      return `view:${entry.action}`
+    case 'form':
+      return `form:${entry.form}`
+  }
+}
+
+/** The mode that shows an entry, by its key. */
+function modeOfKey(key: string): WorkbenchModeId | undefined {
   for (const mode of MODES) {
     for (const group of mode.groups) {
-      if (group.entries.some((entry) => entry.kind === 'command' && entry.id === commandId)) return mode.id
+      if (group.entries.some((entry) => entryKeyOf(entry) === key)) return mode.id
     }
   }
   return undefined
 }
 
+/** The mode that shows a command or tool (a tool launcher with no button is in the mode of its stand-in), or undefined for chrome-only and palette-only commands. */
+export function modeOf(commandId: string): WorkbenchModeId | undefined {
+  const own = modeOfKey(`command:${commandId}`)
+  if (own) return own
+  const via = commandId.startsWith('tool.') ? TOOL_VIA[commandId.slice(5)] : undefined
+  return via ? modeOfKey(via) : undefined
+}
+
 /** Every registry command id that this file places, in a mode or in the chrome. */
 export function placedCommandIds(): Set<string> {
-  const ids = new Set<string>([...PALETTE_ONLY, ...Object.values(CHROME).flat()])
+  const ids = new Set<string>([...PALETTE_ONLY, ...Object.values(CHROME).flat(), ...Object.keys(TOOL_VIA).map((id) => `tool.${id}`)])
   for (const mode of MODES) {
     for (const group of mode.groups) {
       for (const entry of group.entries) if (entry.kind === 'command') ids.add(entry.id)

@@ -1,21 +1,27 @@
 import {
+  ArrowSwap20Regular,
   ArrowRotateClockwise20Regular,
   ArrowRotateCounterclockwise20Regular,
   Delete20Regular,
   Archive20Regular,
   Certificate20Regular,
+  BookOpen20Regular,
   Eraser20Regular,
+  FolderZip20Regular,
+  FullScreenMaximize20Regular,
   Grid20Regular,
+  Headphones20Regular,
+  Hexagon20Filled,
   Image20Regular,
-  Pentagon20Filled,
   Pentagon20Regular,
   SlideText20Regular,
   Table20Regular,
   Document20Regular,
   DocumentAdd20Regular,
+  DocumentArrowRight20Regular,
   DocumentOnePage20Regular,
+  DocumentOnePageAdd20Regular,
   DocumentArrowUp20Regular,
-  DocumentCheckmark20Regular,
   DocumentEdit20Regular,
   DocumentSignature20Regular,
   DocumentSplitHint20Regular,
@@ -23,13 +29,14 @@ import {
   Broom20Regular,
   LockClosed20Regular,
   Ruler20Regular,
+  Scan20Regular,
   Search20Regular,
   ShieldCheckmark20Regular,
   TextAddT20Regular,
   TextT20Regular,
 } from '@fluentui/react-icons'
 import { toolById } from '@shared/tools'
-import { ToolIcon } from '../tools/toolIcons'
+import { hasToolIcon, ToolIcon } from '../tools/toolIcons'
 
 const ICONS: Record<string, React.ComponentType> = {
   'pages.rotateCw': ArrowRotateClockwise20Regular,
@@ -37,6 +44,7 @@ const ICONS: Record<string, React.ComponentType> = {
   'pages.delete': Delete20Regular,
   'pages.extract': DocumentArrowUp20Regular,
   'pages.insertFromFile': DocumentAdd20Regular,
+  'pages.replace': ArrowSwap20Regular,
   'pages.insertBlank': DocumentOnePage20Regular,
   'pages.split': DocumentSplitHint20Regular,
   'pages.organize': Grid20Regular,
@@ -49,7 +57,7 @@ const ICONS: Record<string, React.ComponentType> = {
   'export.excel': Table20Regular,
   'export.images': Image20Regular,
   'export.text': TextT20Regular,
-  'save.reduced': DocumentCheckmark20Regular,
+  'save.reduced': FolderZip20Regular,
   'save.pdfa': Archive20Regular,
   'protect.password': LockClosed20Regular,
   'protect.sanitize': Broom20Regular,
@@ -61,7 +69,19 @@ const ICONS: Record<string, React.ComponentType> = {
   'esign.fill': DocumentSignature20Regular,
   'measure.distance': Ruler20Regular,
   'measure.perimeter': Pentagon20Regular,
-  'measure.area': Pentagon20Filled
+  'measure.area': Hexagon20Filled,
+  'create.fromFile': DocumentArrowRight20Regular,
+  'create.blank': DocumentOnePageAdd20Regular,
+  'create.scan': Scan20Regular,
+  'view.readAloud': Headphones20Regular,
+  'view.readMode': BookOpen20Regular,
+  'view.fullScreen': FullScreenMaximize20Regular
+}
+
+/** Whether a command has an icon of its own (or, for `tool.<id>`, its tool does): the fallback page does not count. */
+export function hasCommandIcon(command: string): boolean {
+  if (command.startsWith('tool.')) return hasToolIcon(command.slice(5))
+  return command in ICONS
 }
 
 /** The icon for a command: its own, or its tool's for a `tool.<id>` command. */

@@ -219,6 +219,14 @@ def({ id: 'pages.rotateCw', label: 'Rotate clockwise', needsDocument: true, run:
 def({ id: 'pages.rotateCcw', label: 'Rotate counter-clockwise', needsDocument: true, run: (c) => void rotatePages(c.tabId, targetPages(c), 3) })
 def({ id: 'pages.delete', label: 'Delete pages', needsDocument: true, run: (c) => void deletePages(c.tabId, targetPages(c)) })
 def({ id: 'pages.insertFromFile', label: 'Insert pages from a file…', needsDocument: true, run: (c) => void chooseFileToInsert(c.tabId) })
+def({
+  id: 'pages.replace',
+  label: 'Replace pages from a file…',
+  needsDocument: true,
+  // Replacing works on pages chosen in Organize pages.
+  enabled: (c) => !!c.view?.organize && c.view.pageSelection.length > 0,
+  run: (c) => void chooseFileToInsert(c.tabId, targetPages(c))
+})
 def({ id: 'pages.insertBlank', label: 'Insert a blank page', needsDocument: true, run: (c) => void insertBlankPages(c.tabId, Math.max(...targetPages(c))) })
 def({
   id: 'pages.extract',
@@ -236,7 +244,7 @@ def({ id: 'pages.split', label: 'Split document…', needsDocument: true, run: (
 
 def({ id: 'protect.password', label: 'Protect with password…', needsDocument: true, run: (c) => openProtectDialog(c.tabId) })
 def({ id: 'protect.sanitize', label: 'Remove hidden information…', needsDocument: true, run: (c) => openSanitizeDialog(c.tabId) })
-def({ id: 'redact.mark', label: 'Redact text and images', needsDocument: true, run: (c) => enterMode(c.tabId, 'redact') })
+def({ id: 'redact.mark', label: 'Redact text and images', needsDocument: true, run: (c) => enterMode(c.tabId, 'redact', 'redact-text') })
 def({
   id: 'redact.find',
   label: 'Find text and redact…',

@@ -3,7 +3,7 @@ import { Button, makeStyles, mergeClasses, Text, tokens } from '@fluentui/react-
 import { DocumentText48Regular } from '@fluentui/react-icons'
 import { requestCloseTab } from '../../store/edits'
 import { useWorkspace } from '../../store/workspace'
-import { layout, surfaces } from '../../theme/surfaces'
+import { surfaces } from '../../theme/surfaces'
 import { radius } from '../../theme/tokens'
 import { Card } from '../../ui/index'
 import { dropProps, TaskHeader } from '../TaskKit'

@@ -1,4 +1,3 @@
-import { create } from 'zustand'
 import { getEngine } from '../engine/pdfiumEngine'
 import type { CompressOptions, CompressReport } from '../engine/types'
 import { trackOutcome } from './activity'

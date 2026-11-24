@@ -1,4 +1,4 @@
-import { Button, makeStyles, Select, tokens, Tooltip } from '@fluentui/react-components'
+import { Button, makeStyles, tokens, Tooltip } from '@fluentui/react-components'
 import { Comment20Regular, Delete20Regular, PanelRight20Regular } from '@fluentui/react-icons'
 import { PdfAnnotationSubtype } from '@embedpdf/models'
 import type { PdfAnnotationObject } from '../engine/types'
@@ -6,6 +6,7 @@ import { changeAnnotation, deleteAnnotation, editAnnotation } from '../store/edi
 import { useWorkspace } from '../store/workspace'
 import { colorOf, hasFontSize, hasStrokeWidth, widthOf, withColor, withWidth } from './annotationStyle'
 import { PALETTE, REDACT_FILLS, useToolStyles, type ToolId } from './markupTools'
+import { ColorSwatches, SizeField } from '../ui/index'
 
 const useStyles = makeStyles({
   bar: {
@@ -23,20 +24,8 @@ const useStyles = makeStyles({
     boxShadow: tokens.shadow16,
     whiteSpace: 'nowrap'
   },
-  swatch: {
-    width: '18px',
-    height: '18px',
-    padding: 0,
-    borderRadius: '50%',
-    border: `1px solid ${tokens.colorNeutralStroke1}`,
-    cursor: 'pointer'
-  },
-  swatchActive: { outline: `2px solid ${tokens.colorBrandStroke1}`, outlineOffset: '1px' },
   divider: { width: '1px', alignSelf: 'stretch', backgroundColor: tokens.colorNeutralStroke2 }
 })
-
-const WIDTHS = [1, 2, 3, 4, 6, 8, 12]
-const FONT_SIZES = [8, 10, 12, 14, 16, 18, 24, 32, 48]
 
 interface SelectionBarProps {
   tabId: string
@@ -54,7 +43,6 @@ export function SelectionBar({ tabId, page, annotation, scale, tool }: Selection
   const setStyle = useToolStyles((s) => s.setStyle)
   const color = colorOf(annotation)
   const sizeValue = widthOf(annotation)
-  const sizes = hasFontSize(annotation) ? FONT_SIZES : WIDTHS
   const top = annotation.rect.origin.y * scale
   const placeAbove = top > 48
   const isMark = annotation.type === PdfAnnotationSubtype.REDACT
@@ -70,55 +58,32 @@ export function SelectionBar({ tabId, page, annotation, scale, tool }: Selection
       }}
       onPointerDown={(event) => event.stopPropagation()}
     >
-      {isMark &&
-        REDACT_FILLS.map((swatch) => (
-          <button
-            key={swatch}
-            type="button"
-            aria-label={`Fill ${swatch}`}
-            className={`${styles.swatch} ${fill.toLowerCase() === swatch.toLowerCase() ? styles.swatchActive : ''}`}
-            style={{ backgroundColor: swatch, borderRadius: '2px' }}
-            onClick={() => {
-              const dark = Number.parseInt(swatch.slice(1), 16)
-              const luminance = 0.299 * ((dark >> 16) & 255) + 0.587 * ((dark >> 8) & 255) + 0.114 * (dark & 255)
-              void changeAnnotation(tabId, page, {
-                ...annotation,
-                color: swatch,
-                overlayColor: luminance < 140 ? '#FFFFFF' : '#000000'
-              } as PdfAnnotationObject)
-            }}
-          />
-        ))}
-      {!isMark &&
-        color !== undefined &&
-        PALETTE.map((swatch) => (
-          <button
-            key={swatch}
-            type="button"
-            aria-label={`Colour ${swatch}`}
-            className={`${styles.swatch} ${color.toLowerCase() === swatch.toLowerCase() ? styles.swatchActive : ''}`}
-            style={{ backgroundColor: swatch }}
-            onClick={() => {
-              void changeAnnotation(tabId, page, withColor(annotation, swatch))
-              setStyle(tool, { color: swatch })
-            }}
-          />
-        ))}
+      {isMark && (
+        <ColorSwatches
+          colors={REDACT_FILLS}
+          value={fill}
+          label="Fill"
+          onChange={(swatch) => {
+            const dark = Number.parseInt(swatch.slice(1), 16)
+            const luminance = 0.299 * ((dark >> 16) & 255) + 0.587 * ((dark >> 8) & 255) + 0.114 * (dark & 255)
+            void changeAnnotation(tabId, page, { ...annotation, color: swatch, overlayColor: luminance < 140 ? '#FFFFFF' : '#000000' } as PdfAnnotationObject)
+          }}
+        />
+      )}
+      {!isMark && color !== undefined && (
+        <ColorSwatches
+          colors={PALETTE}
+          value={color}
+          onChange={(swatch) => {
+            void changeAnnotation(tabId, page, withColor(annotation, swatch))
+            setStyle(tool, { color: swatch })
+          }}
+        />
+      )}
       {(hasStrokeWidth(annotation) || hasFontSize(annotation)) && (
         <>
           <div className={styles.divider} />
-          <Select
-            size="small"
-            aria-label={hasFontSize(annotation) ? 'Font size' : 'Line width'}
-            value={String(Math.round(sizeValue))}
-            onChange={(_event, data) => void changeAnnotation(tabId, page, withWidth(annotation, Number(data.value)))}
-          >
-            {sizes.map((size) => (
-              <option key={size} value={size}>
-                {size} pt
-              </option>
-            ))}
-          </Select>
+          <SizeField kind={hasFontSize(annotation) ? 'text' : 'line'} value={Math.round(sizeValue)} onChange={(size) => void changeAnnotation(tabId, page, withWidth(annotation, size))} />
         </>
       )}
       <div className={styles.divider} />

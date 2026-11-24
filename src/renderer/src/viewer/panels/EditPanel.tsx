@@ -12,13 +12,12 @@ import {
 } from '@fluentui/react-icons'
 import { arrangeSelection, deleteSelection, orderObjects, reshapeSelection, replaceImage, useActiveSelection, useObjectEdit } from '../../store/objectedit'
 import { useActiveSession } from '../../store/textedit'
-import { surfaces } from '../../theme/surfaces'
+import { FormSection } from '../../ui/index'
 import { FormatText } from './FormatText'
 import { ArrangeGrid } from './FormPanel'
 
 const useStyles = makeStyles({
-  section: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS} ${tokens.spacingVerticalM}`, borderBottom: `1px solid ${surfaces.stroke}` },
-  title: { color: tokens.colorNeutralForeground3, letterSpacing: '0.04em' },
+  rows: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
   row: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS, flexWrap: 'wrap' },
   muted: { color: tokens.colorNeutralForeground3 }
 })
@@ -40,38 +39,37 @@ function AdjustObjects(): React.JSX.Element | null {
     </Tooltip>
   )
   return (
-    <div className={styles.section} data-edit-panel role="group" aria-label="Adjust objects">
-      <Text className={styles.title} size={200} weight="semibold">
-        ADJUST OBJECTS
-      </Text>
-      <div className={styles.row}>
-        {button('Flip vertical', <FlipVertical20Regular />, () => void reshapeSelection(tabId, 'flip-vertical'), !shapesOnly)}
-        {button('Flip horizontal', <FlipHorizontal20Regular />, () => void reshapeSelection(tabId, 'flip-horizontal'), !shapesOnly)}
-        {button('Rotate counterclockwise', <ArrowRotateCounterclockwise20Regular />, () => void reshapeSelection(tabId, 'turn-left'), !shapesOnly)}
-        {button('Rotate clockwise', <ArrowRotateClockwise20Regular />, () => void reshapeSelection(tabId, 'turn-right'), !shapesOnly)}
+    <FormSection title="Adjust objects">
+      <div className={styles.rows} data-edit-panel role="group" aria-label="Adjust objects">
+        <div className={styles.row}>
+          {button('Flip vertical', <FlipVertical20Regular />, () => void reshapeSelection(tabId, 'flip-vertical'), !shapesOnly)}
+          {button('Flip horizontal', <FlipHorizontal20Regular />, () => void reshapeSelection(tabId, 'flip-horizontal'), !shapesOnly)}
+          {button('Rotate counterclockwise', <ArrowRotateCounterclockwise20Regular />, () => void reshapeSelection(tabId, 'turn-left'), !shapesOnly)}
+          {button('Rotate clockwise', <ArrowRotateClockwise20Regular />, () => void reshapeSelection(tabId, 'turn-right'), !shapesOnly)}
+        </div>
+        <div className={styles.row}>
+          {button('Replace image', <ImageArrowCounterclockwise20Regular />, () => void replaceImage(tabId), !onePicture)}
+          {button('Align and size', <AlignLeft20Regular />, () => setAligning((on) => !on), count < 2)}
+          <Menu>
+            <MenuTrigger disableButtonEnhancement>
+              <Tooltip content="Arrange: bring forward or send back" relationship="label">
+                <Button appearance="subtle" size="small" icon={<ReOrder20Regular />} aria-label="Arrange order" disabled={busy || !shapesOnly} />
+              </Tooltip>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                <MenuItem onClick={() => void orderObjects(tabId, selection.page, objects, 'front')}>Bring to front</MenuItem>
+                <MenuItem onClick={() => void orderObjects(tabId, selection.page, objects, 'forward')}>Bring forward</MenuItem>
+                <MenuItem onClick={() => void orderObjects(tabId, selection.page, objects, 'backward')}>Send backward</MenuItem>
+                <MenuItem onClick={() => void orderObjects(tabId, selection.page, objects, 'back')}>Send to back</MenuItem>
+              </MenuList>
+            </MenuPopover>
+          </Menu>
+          {button('Delete', <Delete20Regular />, () => void deleteSelection(tabId, selection.page, objects, blocks), false)}
+        </div>
+        {aligning && count >= 2 && <ArrangeGrid count={count} onArrange={(how) => void arrangeSelection(tabId, how)} />}
       </div>
-      <div className={styles.row}>
-        {button('Replace image', <ImageArrowCounterclockwise20Regular />, () => void replaceImage(tabId), !onePicture)}
-        {button('Align and size', <AlignLeft20Regular />, () => setAligning((on) => !on), count < 2)}
-        <Menu>
-          <MenuTrigger disableButtonEnhancement>
-            <Tooltip content="Arrange: bring forward or send back" relationship="label">
-              <Button appearance="subtle" size="small" icon={<ReOrder20Regular />} aria-label="Arrange order" disabled={busy || !shapesOnly} />
-            </Tooltip>
-          </MenuTrigger>
-          <MenuPopover>
-            <MenuList>
-              <MenuItem onClick={() => void orderObjects(tabId, selection.page, objects, 'front')}>Bring to front</MenuItem>
-              <MenuItem onClick={() => void orderObjects(tabId, selection.page, objects, 'forward')}>Bring forward</MenuItem>
-              <MenuItem onClick={() => void orderObjects(tabId, selection.page, objects, 'backward')}>Send backward</MenuItem>
-              <MenuItem onClick={() => void orderObjects(tabId, selection.page, objects, 'back')}>Send to back</MenuItem>
-            </MenuList>
-          </MenuPopover>
-        </Menu>
-        {button('Delete', <Delete20Regular />, () => void deleteSelection(tabId, selection.page, objects, blocks), false)}
-      </div>
-      {aligning && count >= 2 && <ArrangeGrid count={count} onArrange={(how) => void arrangeSelection(tabId, how)} />}
-    </div>
+    </FormSection>
   )
 }
 
@@ -88,20 +86,19 @@ export function EditContext(): React.JSX.Element {
   return (
     <div data-edit-panel>
       {textSelected && (
-        <div className={styles.section} role="group" aria-label="Format text">
-          <Text className={styles.title} size={200} weight="semibold">
-            FORMAT TEXT
-          </Text>
-          <FormatText />
-        </div>
+        <FormSection title="Format text">
+          <div role="group" aria-label="Format text">
+            <FormatText />
+          </div>
+        </FormSection>
       )}
       {objectsSelected && <AdjustObjects />}
       {!textSelected && !objectsSelected && (
-        <div className={styles.section}>
+        <FormSection last>
           <Text className={styles.muted} size={200}>
             Click text or an object on the page to edit it. Shift-click or drag a rectangle to select several.
           </Text>
-        </div>
+        </FormSection>
       )}
     </div>
   )

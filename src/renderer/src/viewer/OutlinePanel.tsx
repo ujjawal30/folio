@@ -1,17 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Input, makeStyles, mergeClasses, Spinner, Text, Toolbar, ToolbarButton, tokens, Tooltip } from '@fluentui/react-components'
-import {
-  ArrowDown20Regular,
-  ArrowUp20Regular,
-  BookmarkAdd20Regular,
-  ChevronDown16Regular,
-  ChevronRight16Regular,
-  Delete20Regular,
-  Dismiss20Regular,
-  Edit20Regular,
-  TextIndentDecrease20Regular,
-  TextIndentIncrease20Regular
-} from '@fluentui/react-icons'
+import { Input, makeStyles, mergeClasses, Spinner, Text, Toolbar, ToolbarButton, tokens, Tooltip } from '@fluentui/react-components'
+import { ArrowDown20Regular, ArrowUp20Regular, BookmarkAdd20Regular, ChevronDown16Regular, ChevronRight16Regular, Delete20Regular, Edit20Regular, TextIndentDecrease20Regular, TextIndentIncrease20Regular } from '@fluentui/react-icons'
 import { getEngine } from '../engine/pdfiumEngine'
 import type { OutlineItem } from '../engine/types'
 import { changeOutline } from '../store/outline'
@@ -28,7 +17,6 @@ const useStyles = makeStyles({
     borderRight: `1px solid ${tokens.colorNeutralStroke2}`
   },
   embedded: { width: '100%', flex: 1, minHeight: 0, borderRight: 'none', backgroundColor: 'transparent' },
-  header: { padding: `${tokens.spacingHorizontalM} ${tokens.spacingHorizontalM} 0` },
   tools: { padding: `${tokens.spacingVerticalXXS} ${tokens.spacingHorizontalS}`, flexWrap: 'wrap' },
   list: { flex: 1, overflowY: 'auto', padding: `0 ${tokens.spacingHorizontalS} ${tokens.spacingHorizontalM}` },
   row: {

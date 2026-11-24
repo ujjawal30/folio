@@ -1,12 +1,9 @@
-import { useState } from 'react'
-import { Button, makeStyles, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Radio, RadioGroup, Text, tokens, Tooltip } from '@fluentui/react-components'
-import { DocumentAdd20Regular, Dismiss20Regular, MoreHorizontal20Regular } from '@fluentui/react-icons'
+import { Button, makeStyles, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip } from '@fluentui/react-components'
+import { DocumentAdd20Regular, MoreHorizontal20Regular } from '@fluentui/react-icons'
 import { runCommand } from '../../commands/registry'
 import { insertBlankPages } from '../../store/pages'
 import { commitText } from '../../store/textedit'
-import { toolById, visibleTools, type ToolDefinition } from '@shared/tools'
-import { ToolIcon } from '../../tools/toolIcons'
-import { launchTool } from '../../store/actions'
+import { toolById, type ToolDefinition } from '@shared/tools'
 import { useWorkspace } from '../../store/workspace'
 import { layout, surfaces } from '../../theme/surfaces'
 import { CommentsPanel } from '../CommentsPanel'
@@ -15,41 +12,10 @@ import { OutlinePanel } from '../OutlinePanel'
 import { ThumbnailPanel } from '../ThumbnailPanel'
 import { ToolPanel } from './ToolPanel'
 import { ExportForm } from './ExportForm'
-import { FillSignTools } from './FillSignTools'
 import { SignatureList } from './SignatureList'
 import { PanelHeader } from '../../ui'
 
 const useStyles = makeStyles({
-  left: {
-    width: `${layout.leftPanelWidth}px`,
-    flexShrink: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    overflowY: 'auto',
-    backgroundColor: surfaces.panel,
-    borderRight: `1px solid ${surfaces.stroke}`
-  },
-  // The heading stays at the top of the panel while the list under it scrolls.
-  header: { position: 'sticky', top: 0, zIndex: 2, backgroundColor: surfaces.panel, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalM} ${tokens.spacingVerticalS}` },
-  tool: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalM,
-    width: '100%',
-    boxSizing: 'border-box',
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
-    border: 'none',
-    backgroundColor: 'transparent',
-    color: tokens.colorNeutralForeground1,
-    fontFamily: 'inherit',
-    fontSize: tokens.fontSizeBase300,
-    textAlign: 'left',
-    cursor: 'pointer',
-    ':hover': { backgroundColor: surfaces.hover }
-  },
-  toolIcon: { width: '24px', height: '24px', display: 'grid', placeItems: 'center', '& svg': { width: '24px', height: '24px' } },
-  convert: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM, padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM} ${tokens.spacingVerticalM}` },
-  sectionTitle: { color: tokens.colorNeutralForeground3, letterSpacing: '0.04em' },
   right: {
     position: 'relative',
     width: `${layout.rightPanelWidth}px`,
@@ -59,45 +25,20 @@ const useStyles = makeStyles({
     minHeight: 0,
     backgroundColor: surfaces.panel,
     borderLeft: `1px solid ${surfaces.stroke}`
-  },
-  pagesHeader: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS, padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}` },
-  grow: { flex: 1 }
+  }
 })
-
-/** R15: the whole tool list; the panel scrolls. */
-function AllToolsPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
-  const styles = useStyles()
-  const tools = visibleTools()
-  return (
-    <aside className={styles.left} aria-label="All tools">
-      <div className={styles.header}>
-        <Text weight="semibold" size={400}>
-          All tools
-        </Text>
-        <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close panel" onClick={onClose} />
-      </div>
-      {tools.map((tool) => (
-        <button key={tool.id} className={styles.tool} onClick={() => launchTool(tool.id)}>
-          <span className={styles.toolIcon} style={{ color: tool.accent }}>
-            <ToolIcon id={tool.id} />
-          </span>
-          {tool.title}
-        </button>
-      ))}
-    </aside>
-  )
-}
 
 const asPanel = (id: string, title: string, patch?: Partial<ToolDefinition>): ToolDefinition => ({ ...(toolById(id) as ToolDefinition), title, ...patch })
 
-/** The left side of a document: whichever tool panel the command bar's tabs opened. */
+/** The left side of a document: whichever tool panel the toolbar opened. */
 export function LeftPanelHost({ tabId }: { tabId: string }): React.JSX.Element | null {
   const panel = useWorkspace((s) => s.views[tabId]?.leftPanel)
   const patchView = useWorkspace((s) => s.patchView)
   if (!panel) return null
-  const close = (): void => patchView(tabId, { leftPanel: null })
+  // Closing a panel forgets the form it had open, so the next time it opens on the tool's usual one. (Closing the panel of a mode
+  // that has no Done button also ends the mode: the workspace store does that.)
+  const close = (): void => patchView(tabId, { leftPanel: null, openForm: null })
 
-  if (panel === 'alltools') return <AllToolsPanel onClose={close} />
   if (panel === 'edit') {
     // Closing the Edit panel ends editing: what is being typed is written first.
     const closeEdit = (): void => {
@@ -109,38 +50,20 @@ export function LeftPanelHost({ tabId }: { tabId: string }): React.JSX.Element |
     }
     return <ToolPanel key="edit" tool={asPanel('edit', 'Edit')} onClose={closeEdit} />
   }
-  if (panel === 'convert') {
+  if (panel === 'convert') return <ToolPanel key="convert" tool={asPanel('export', 'Convert', { panel: [] })} onClose={close} intro={<ExportForm tabId={tabId} />} />
+  if (panel === 'esign') {
     return (
       <ToolPanel
-        key="convert"
-        tool={asPanel('export', 'Convert', { panel: [{ title: 'OTHER OPTIONS', items: toolById('export')?.panel?.[1]?.items ?? [] }] })}
+        key="esign"
+        tool={asPanel('fill-sign', 'E-Sign', { panel: [] })}
         onClose={close}
-        intro={<ExportForm tabId={tabId} />}
+        intro={<SignatureList tabId={tabId} hasDocument />}
       />
     )
   }
-  if (panel !== 'esign') {
-    const tool = toolById(panel)
-    if (!tool?.panel) return null
-    return <ToolPanel key={tool.id} tool={tool} onClose={close} onBack={() => patchView(tabId, { leftPanel: 'alltools' })} />
-  }
-  return (
-    <ToolPanel
-      key="esign"
-      tool={asPanel('fill-sign', 'E-Sign', {
-        panel: [
-          { title: 'OTHER OPTIONS', items: [{ command: 'sign.digital' }, { command: 'sign.validate' }, { command: 'tool.prepare-form' }] }
-        ]
-      })}
-      onClose={close}
-      intro={
-        <>
-          <FillSignTools tabId={tabId} />
-          <SignatureList tabId={tabId} hasDocument />
-        </>
-      }
-    />
-  )
+  const tool = toolById(panel)
+  if (!tool) return null
+  return <ToolPanel key={tool.id} tool={tool} onClose={close} />
 }
 
 const TITLES = { comments: 'Comments', bookmarks: 'Bookmarks', pages: 'Pages', fields: 'Fields', search: 'Search results', signatures: 'Signatures' } as const

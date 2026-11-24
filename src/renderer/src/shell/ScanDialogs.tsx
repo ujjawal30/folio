@@ -33,7 +33,6 @@ import {
   useScanDialog
 } from '../store/scan'
 import { HOME_TAB_ID, useWorkspace } from '../store/workspace'
-import { formatBytes } from './DocumentProperties'
 
 const useStyles = makeStyles({
   content: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
@@ -47,8 +46,6 @@ const useStyles = makeStyles({
   },
   row: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap', alignItems: 'center' },
   muted: { color: tokens.colorNeutralForeground3 },
-  preset: { display: 'flex', flexDirection: 'column' },
-  presetText: { paddingLeft: '28px', marginTop: '-4px', marginBottom: tokens.spacingVerticalXS },
   thumbs: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap', maxHeight: '220px', overflowY: 'auto' },
   thumb: {
     position: 'relative',
@@ -68,8 +65,7 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase100,
     color: 'white',
     backgroundColor: 'rgba(0, 0, 0, 0.6)'
-  },
-  result: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS }
+  }
 })
 
 const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`

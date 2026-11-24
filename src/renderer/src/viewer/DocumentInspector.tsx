@@ -9,7 +9,7 @@ import { copyTabPath, revealTabFile } from '../store/tabs'
 import { showSignatureDetails, useSignatures } from '../store/signing'
 import { useWorkspace } from '../store/workspace'
 import { FormSection, PanelHeader } from '../ui/index'
-import { describeSignatures } from './SignatureBar'
+import { describeSignatures } from './signatureSummary'
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' },
@@ -21,7 +21,6 @@ const useStyles = makeStyles({
   yes: { color: tokens.colorStatusSuccessForeground1, display: 'inline-grid' },
   no: { color: tokens.colorNeutralForeground3, display: 'inline-grid' },
   actions: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalS },
-  status: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS },
   ok: { color: tokens.colorStatusSuccessForeground1 },
   warn: { color: tokens.colorStatusWarningForeground1 },
   bad: { color: tokens.colorStatusDangerForeground1 },

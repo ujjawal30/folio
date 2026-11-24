@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Field, Input, makeStyles, mergeClasses, Select, Text, tokens, Tooltip } from '@fluentui/react-components'
+import { Button, Input, makeStyles, Select, Text, tokens, Tooltip } from '@fluentui/react-components'
 import { Delete20Regular, Save20Regular } from '@fluentui/react-icons'
 import {
   applyBackground,
@@ -18,18 +18,18 @@ import type { LinkStyle } from '../../engine/types'
 import { preparePicture } from '../../store/imageedit'
 import { useWorkspace } from '../../store/workspace'
 import { formatBytes } from '../../shell/DocumentProperties'
+import { ColorSwatches, FormSection, OpacityField, PropertyGrid, PropertyRow } from '../../ui/index'
 import { usePageScope } from './ToolForms'
+import { TaskForm } from './TaskForm'
 
 const useStyles = makeStyles({
-  form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalM} ${tokens.spacingVerticalM} ${tokens.spacingHorizontalXXL}` },
-  two: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: tokens.spacingHorizontalS },
+  // Inputs and selects have a width of their own; in a narrow panel they give way to the column.
+  fill: { '& .fui-Input, & .fui-Select': { width: '100%', minWidth: 0 } },
   muted: { color: tokens.colorNeutralForeground3 },
-  swatches: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacingHorizontalXS },
-  swatch: { width: '22px', height: '22px', padding: 0, border: `1px solid ${tokens.colorNeutralStroke1}`, borderRadius: tokens.borderRadiusSmall, cursor: 'pointer' },
-  swatchActive: { outline: `2px solid ${tokens.colorBrandStroke1}`, outlineOffset: '1px' },
-  custom: { width: '28px', height: '26px', padding: 0, border: `1px solid ${tokens.colorNeutralStroke1}`, borderRadius: tokens.borderRadiusSmall, backgroundColor: 'transparent', cursor: 'pointer' },
+  placing: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacingHorizontalS },
   file: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto auto', alignItems: 'center', gap: tokens.spacingHorizontalXXS },
-  name: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
+  name: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  pick: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: tokens.spacingHorizontalS }
 })
 
 type TargetKind = AddressKind | 'page'
@@ -53,6 +53,7 @@ function startingTarget(existing: { url?: string; targetPage?: number }): { kind
 
 /** Where a link or button goes: a web address, an email address, a phone or mobile number, or a page of this document. */
 export function useTarget(pageCount: number, existing?: { url?: string; targetPage?: number }): { field: React.JSX.Element; resolve(): { url?: string; targetPage?: number } | string } {
+  const styles = useStyles()
   // Starting from a link that exists: its kind and what was typed for it.
   const start = existing ? startingTarget(existing) : null
   const [kind, setKind] = useState<TargetKind>(start?.kind ?? 'web')
@@ -60,10 +61,12 @@ export function useTarget(pageCount: number, existing?: { url?: string; targetPa
   const [page, setPage] = useState(start?.page ?? '1')
   const address = kind === 'page' ? null : ADDRESS_FIELDS[kind]
   const field = (
-    <>
-      <Field label="Goes to">
+    <PropertyGrid>
+      <PropertyRow label="Goes to">
         <Select
           size="small"
+          className={styles.fill}
+          aria-label="Goes to"
           value={kind}
           onChange={(_event, data) => {
             setKind(data.value as TargetKind)
@@ -76,17 +79,17 @@ export function useTarget(pageCount: number, existing?: { url?: string; targetPa
           <option value="sms">A text message (mobile)</option>
           <option value="page">A page in this document</option>
         </Select>
-      </Field>
+      </PropertyRow>
       {address ? (
-        <Field label={address.label} hint={address.hint}>
-          <Input size="small" value={text} placeholder={address.placeholder} onChange={(_event, data) => setText(data.value)} />
-        </Field>
+        <PropertyRow label={address.label} hint={address.hint}>
+          <Input size="small" className={styles.fill} aria-label={address.label} value={text} placeholder={address.placeholder} onChange={(_event, data) => setText(data.value)} />
+        </PropertyRow>
       ) : (
-        <Field label={`Page (1 to ${pageCount})`}>
-          <Input size="small" type="number" min={1} max={pageCount} value={page} onChange={(_event, data) => setPage(data.value)} />
-        </Field>
+        <PropertyRow label={`Page (1 to ${pageCount})`}>
+          <Input size="small" className={styles.fill} aria-label="Page" type="number" min={1} max={pageCount} value={page} onChange={(_event, data) => setPage(data.value)} />
+        </PropertyRow>
       )}
-    </>
+    </PropertyGrid>
   )
   const resolve = (): { url?: string; targetPage?: number } | string => {
     if (kind !== 'page') {
@@ -107,32 +110,20 @@ export function useLinkStyle(existing?: LinkStyle): { field: React.JSX.Element; 
   const [kind, setKind] = useState<'none' | LinkStyle['kind']>(existing?.kind ?? 'none')
   const [colour, setColour] = useState(existing ? `#${existing.color.toString(16).padStart(6, '0')}` : LINK_COLOURS[0])
   const field = (
-    <>
-      <Field label="Appearance">
-        <Select size="small" value={kind} onChange={(_event, data) => setKind(data.value as typeof kind)}>
+    <PropertyGrid>
+      <PropertyRow label="Appearance">
+        <Select size="small" className={styles.fill} aria-label="Appearance" value={kind} onChange={(_event, data) => setKind(data.value as typeof kind)}>
           <option value="none">Invisible rectangle</option>
           <option value="underline">Underline</option>
           <option value="box">Box around it</option>
         </Select>
-      </Field>
+      </PropertyRow>
       {kind !== 'none' && (
-        <Field label="Colour">
-          <div className={styles.swatches} role="group" aria-label="Link colour">
-            {LINK_COLOURS.map((swatch) => (
-              <button
-                key={swatch}
-                type="button"
-                aria-label={`Colour ${swatch}`}
-                className={mergeClasses(styles.swatch, colour.toLowerCase() === swatch.toLowerCase() && styles.swatchActive)}
-                style={{ backgroundColor: swatch }}
-                onClick={() => setColour(swatch)}
-              />
-            ))}
-            <input type="color" className={styles.custom} aria-label="Other colour" value={colour} onChange={(event) => setColour(event.target.value)} />
-          </div>
-        </Field>
+        <PropertyRow label="Colour" stacked>
+          <ColorSwatches colors={LINK_COLOURS} value={colour} onChange={setColour} label="Link colour" itemLabel="Colour" custom />
+        </PropertyRow>
       )}
-    </>
+    </PropertyGrid>
   )
   return { field, value: kind === 'none' ? undefined : { kind, color: parseInt(colour.slice(1), 16) } }
 }
@@ -143,41 +134,40 @@ function PlacingNote({ kind }: { kind: 'link' | 'button' }): React.JSX.Element |
   const placing = usePlacement((s) => s.placing?.kind === kind)
   if (!placing) return null
   return (
-    <div className={styles.two}>
-      <Text className={styles.muted} size={200}>
-        {kind === 'link' ? 'Drag a rectangle on the page.' : 'Drag a rectangle, or click, on the page.'} Esc cancels.
-      </Text>
-      <Button size="small" appearance="subtle" onClick={stopPlacement}>
-        Cancel
-      </Button>
-    </div>
+    <FormSection last>
+      <div className={styles.placing}>
+        <Text className={styles.muted} size={200}>
+          {kind === 'link' ? 'Drag a rectangle on the page.' : 'Drag a rectangle, or click, on the page.'} Esc cancels.
+        </Text>
+        <Button size="small" appearance="subtle" onClick={stopPlacement}>
+          Cancel
+        </Button>
+      </div>
+    </FormSection>
   )
 }
 
 export function LinkForm({ tabId, pageCount }: { tabId: string; pageCount: number }): React.JSX.Element {
-  const styles = useStyles()
   const target = useTarget(pageCount)
   const appearance = useLinkStyle()
   const [error, setError] = useState<string | null>(null)
   return (
-    <div className={styles.form}>
-      {target.field}
-      {appearance.field}
-      {error && <Text style={{ color: tokens.colorPaletteRedForeground1 }} size={200}>{error}</Text>}
-      <Button
-        size="small"
-        appearance="primary"
-        onClick={() => {
-          const resolved = target.resolve()
-          if (typeof resolved === 'string') return setError(resolved)
-          setError(null)
-          startPlacement({ tabId, kind: 'link', style: appearance.value, ...resolved })
-        }}
-      >
-        Draw the link on the page
-      </Button>
+    <TaskForm
+      applyLabel="Draw the link on the page"
+      onApply={() => {
+        const resolved = target.resolve()
+        if (typeof resolved === 'string') return setError(resolved)
+        setError(null)
+        startPlacement({ tabId, kind: 'link', style: appearance.value, ...resolved })
+      }}
+      notices={[error ? { intent: 'danger', text: error } : null]}
+    >
+      <FormSection title="Destination">{target.field}</FormSection>
+      <FormSection title="Look" last>
+        {appearance.field}
+      </FormSection>
       <PlacingNote kind="link" />
-    </div>
+    </TaskForm>
   )
 }
 
@@ -187,27 +177,25 @@ export function ButtonForm({ tabId, pageCount }: { tabId: string; pageCount: num
   const [caption, setCaption] = useState('Click here')
   const [error, setError] = useState<string | null>(null)
   return (
-    <div className={styles.form}>
-      <Field label="Caption">
-        <Input size="small" value={caption} onChange={(_event, data) => setCaption(data.value)} />
-      </Field>
-      {target.field}
-      {error && <Text style={{ color: tokens.colorPaletteRedForeground1 }} size={200}>{error}</Text>}
-      <Button
-        size="small"
-        appearance="primary"
-        onClick={() => {
-          const resolved = target.resolve()
-          if (typeof resolved === 'string') return setError(resolved)
-          if (caption.trim() === '') return setError('Give the button a caption.')
-          setError(null)
-          startPlacement({ tabId, kind: 'button', caption: caption.trim(), ...resolved })
-        }}
-      >
-        Draw the button on the page
-      </Button>
+    <TaskForm
+      applyLabel="Draw the button on the page"
+      onApply={() => {
+        const resolved = target.resolve()
+        if (typeof resolved === 'string') return setError(resolved)
+        if (caption.trim() === '') return setError('Give the button a caption.')
+        setError(null)
+        startPlacement({ tabId, kind: 'button', caption: caption.trim(), ...resolved })
+      }}
+      notices={[error ? { intent: 'danger', text: error } : null]}
+    >
+      <FormSection title="Caption">
+        <Input size="small" className={styles.fill} aria-label="Caption" value={caption} onChange={(_event, data) => setCaption(data.value)} />
+      </FormSection>
+      <FormSection title="Destination" last>
+        {target.field}
+      </FormSection>
       <PlacingNote kind="button" />
-    </div>
+    </TaskForm>
   )
 }
 
@@ -249,52 +237,40 @@ export function BackgroundForm({ tabId, pageCount }: { tabId: string; pageCount:
   }
 
   return (
-    <div className={styles.form}>
-      <Field label="Fill with">
-        <Select size="small" value={source} onChange={(_event, data) => setSource(data.value as 'colour' | 'picture')}>
-          <option value="colour">A colour</option>
-          <option value="picture">A picture</option>
-        </Select>
-      </Field>
-      {source === 'colour' ? (
-        <div className={styles.swatches} role="group" aria-label="Background colour">
-          {BACKGROUND_COLOURS.map((swatch) => (
-            <button
-              key={swatch}
-              type="button"
-              aria-label={`Colour ${swatch}`}
-              className={mergeClasses(styles.swatch, colour.toLowerCase() === swatch.toLowerCase() && styles.swatchActive)}
-              style={{ backgroundColor: swatch }}
-              onClick={() => setColour(swatch)}
-            />
-          ))}
-          <input type="color" className={styles.custom} aria-label="Other colour" value={colour} onChange={(event) => setColour(event.target.value)} />
-        </div>
-      ) : (
-        <div className={styles.two}>
-          <Text className={styles.name} size={200} title={picture?.name}>
-            {picture ? picture.name : 'No picture chosen'}
-          </Text>
-          <Button size="small" onClick={() => void choose()}>
-            Choose…
-          </Button>
-        </div>
-      )}
-      <Field label="Opacity">
-        <Select size="small" value={String(opacity)} onChange={(_event, data) => setOpacity(Number(data.value))}>
-          {[0.1, 0.25, 0.5, 0.75, 1].map((value) => (
-            <option key={value} value={value}>
-              {Math.round(value * 100)}%
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {scope.field}
-      {error && <Text style={{ color: tokens.colorPaletteRedForeground1 }} size={200}>{error}</Text>}
-      <Button size="small" appearance="primary" disabled={busy || !!scope.error} onClick={() => void apply()}>
-        Add background
-      </Button>
-    </div>
+    <TaskForm applyLabel="Add background" onApply={() => void apply()} disabled={!!scope.error} busy={busy} notices={[error ? { intent: 'danger', text: error } : null]}>
+      <FormSection title="Fill">
+        <PropertyGrid>
+          <PropertyRow label="Fill with">
+            <Select size="small" className={styles.fill} aria-label="Fill with" value={source} onChange={(_event, data) => setSource(data.value as 'colour' | 'picture')}>
+              <option value="colour">A colour</option>
+              <option value="picture">A picture</option>
+            </Select>
+          </PropertyRow>
+          {source === 'colour' ? (
+            <PropertyRow label="Colour" stacked>
+              <ColorSwatches colors={BACKGROUND_COLOURS} value={colour} onChange={setColour} label="Background colour" itemLabel="Colour" custom />
+            </PropertyRow>
+          ) : (
+            <PropertyRow label="Picture" stacked>
+              <div className={styles.pick}>
+                <Text className={styles.name} size={200} title={picture?.name}>
+                  {picture ? picture.name : 'No picture chosen'}
+                </Text>
+                <Button size="small" onClick={() => void choose()}>
+                  Choose…
+                </Button>
+              </div>
+            </PropertyRow>
+          )}
+          <PropertyRow label="Opacity">
+            <OpacityField value={opacity} onChange={setOpacity} />
+          </PropertyRow>
+        </PropertyGrid>
+      </FormSection>
+      <FormSection title="Pages" last>
+        {scope.field}
+      </FormSection>
+    </TaskForm>
   )
 }
 
@@ -306,40 +282,38 @@ export function AttachForm({ tabId }: { tabId: string }): React.JSX.Element {
   useEffect(() => void refreshAttachments(tabId), [tabId, engineId])
 
   return (
-    <div className={styles.form}>
-      <Button
-        size="small"
-        appearance="primary"
-        disabled={busy}
-        onClick={async () => {
-          const files = await window.api.chooseAttachments()
-          if (files.length === 0) return
-          setBusy(true)
-          await attachFiles(tabId, files)
-          setBusy(false)
-        }}
-      >
-        Attach files…
-      </Button>
-      {items.length === 0 ? (
-        <Text className={styles.muted} size={200}>
-          No files are attached to this document.
-        </Text>
-      ) : (
-        items.map((item, index) => (
-          <div key={`${item.name}:${index}`} className={styles.file}>
-            <Text className={styles.name} size={200} title={item.name}>
-              {item.name} ({formatBytes(item.size)})
-            </Text>
-            <Tooltip content="Save a copy" relationship="label">
-              <Button size="small" appearance="subtle" icon={<Save20Regular />} aria-label={`Save ${item.name}`} onClick={() => void saveAttachment(tabId, index, item.name)} />
-            </Tooltip>
-            <Tooltip content="Remove from the document" relationship="label">
-              <Button size="small" appearance="subtle" icon={<Delete20Regular />} aria-label={`Remove ${item.name}`} disabled={busy} onClick={() => void removeAttachment(tabId, index)} />
-            </Tooltip>
-          </div>
-        ))
-      )}
-    </div>
+    <TaskForm
+      applyLabel="Attach files…"
+      busy={busy}
+      onApply={async () => {
+        const files = await window.api.chooseAttachments()
+        if (files.length === 0) return
+        setBusy(true)
+        await attachFiles(tabId, files)
+        setBusy(false)
+      }}
+    >
+      <FormSection title="Attached files" last>
+        {items.length === 0 ? (
+          <Text className={styles.muted} size={200}>
+            No files are attached to this document.
+          </Text>
+        ) : (
+          items.map((item, index) => (
+            <div key={`${item.name}:${index}`} className={styles.file}>
+              <Text className={styles.name} size={200} title={item.name}>
+                {item.name} ({formatBytes(item.size)})
+              </Text>
+              <Tooltip content="Save a copy" relationship="label">
+                <Button size="small" appearance="subtle" icon={<Save20Regular />} aria-label={`Save ${item.name}`} onClick={() => void saveAttachment(tabId, index, item.name)} />
+              </Tooltip>
+              <Tooltip content="Remove from the document" relationship="label">
+                <Button size="small" appearance="subtle" icon={<Delete20Regular />} aria-label={`Remove ${item.name}`} disabled={busy} onClick={() => void removeAttachment(tabId, index)} />
+              </Tooltip>
+            </div>
+          ))
+        )}
+      </FormSection>
+    </TaskForm>
   )
 }

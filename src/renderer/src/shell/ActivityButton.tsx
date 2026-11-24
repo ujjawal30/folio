@@ -37,8 +37,7 @@ const useStyles = makeStyles({
   muted: { color: tokens.colorNeutralForeground3 },
   actions: { display: 'flex', gap: tokens.spacingHorizontalXS, flexWrap: 'wrap' },
   ok: { color: tokens.colorStatusSuccessForeground1 },
-  bad: { color: tokens.colorStatusDangerForeground1 },
-  spin: { '& svg': { color: tokens.colorBrandForeground1 } }
+  bad: { color: tokens.colorStatusDangerForeground1 }
 })
 
 function JobRow({ job }: { job: Job }): React.JSX.Element {

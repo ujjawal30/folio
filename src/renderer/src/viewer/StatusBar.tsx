@@ -36,7 +36,7 @@ import { showSignatureDetails, useSignatures } from '../store/signing'
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEPS, useWorkspace } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
 import { radius } from '../theme/tokens'
-import { describeSignatures } from './SignatureBar'
+import { describeSignatures } from './signatureSummary'
 import { shown } from './layout'
 
 const STATUS_HEIGHT = 28

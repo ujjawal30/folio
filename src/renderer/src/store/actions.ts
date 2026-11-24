@@ -160,7 +160,7 @@ export function launchTool(toolId: string): void {
   if (!tool) return
   const tabId = workspace.activeTabId
   const hasDocument = !!workspace.documents[tabId]
-  // With a document open, most panel tools show their panel on the left (Edit, Convert and E-Sign are the command bar's own tabs).
+  // With a document open, most panel tools show their panel in the Inspector. Digital signing and PDF/A are dialogs, so they open straight away.
   const panelOf: Record<string, string> = {
     edit: 'edit',
     organize: 'organize',
@@ -169,15 +169,13 @@ export function launchTool(toolId: string): void {
     'fill-sign': 'esign',
     protect: 'protect',
     redact: 'redact',
-    certificates: 'certificates',
     stamp: 'stamp',
-    measure: 'measure',
-    standards: 'standards'
+    measure: 'measure'
   }
   if (hasDocument && panelOf[toolId]) {
-    workspace.patchView(tabId, { leftPanel: panelOf[toolId], readMode: false })
+    workspace.patchView(tabId, { leftPanel: panelOf[toolId], openForm: null, readMode: false })
     if (toolId === 'organize') workspace.patchView(tabId, { organize: true, pageSelection: [workspace.views[tabId]?.currentPage ?? 0] })
-    else if (toolId === 'redact') enterMode(tabId, 'redact')
+    else if (toolId === 'redact') enterMode(tabId, 'redact', 'redact-text')
     else if (toolId === 'measure') enterMode(tabId, 'measure', 'measure-distance')
     return
   }
@@ -196,7 +194,7 @@ export function launchTool(toolId: string): void {
   else if (toolId === 'comment') enterMode(tabId, 'comment')
   else if (toolId === 'fill-sign') enterMode(tabId, 'fillsign')
   else if (toolId === 'stamp') enterMode(tabId, 'comment', 'stamp')
-  else if (toolId === 'redact') enterMode(tabId, 'redact')
+  else if (toolId === 'redact') enterMode(tabId, 'redact', 'redact-text')
   else if (toolId === 'protect') openProtectDialog(tabId)
   else if (toolId === 'sanitize') openSanitizeDialog(tabId)
   else if (toolId === 'compress') openCompressDialog(tabId)

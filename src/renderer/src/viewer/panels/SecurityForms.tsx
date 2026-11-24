@@ -1,19 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Button,
-  Checkbox,
-  Field,
-  Input,
-  makeStyles,
-  MessageBar,
-  MessageBarBody,
-  ProgressBar,
-  Radio,
-  RadioGroup,
-  Spinner,
-  Text,
-  tokens
-} from '@fluentui/react-components'
+import { Button, Input, makeStyles, Spinner, Text, tokens } from '@fluentui/react-components'
 import { PdfPermissionFlag } from '@embedpdf/models'
 import type { HiddenInspection, HiddenOptions } from '../../engine/types'
 import { useMarkup } from '../../store/markup'
@@ -30,16 +16,17 @@ import {
 } from '../../store/security'
 import { useWorkspace } from '../../store/workspace'
 import { ALL_ALLOWED, DEFAULT_HIDDEN, HIDDEN_ROWS } from './securityRows'
+import { CheckOption, ChoiceList, FormSection, PropertyGrid, PropertyRow } from '../../ui/index'
+import { TaskForm } from './TaskForm'
 
 const useStyles = makeStyles({
-  form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalM} ${tokens.spacingVerticalM} ${tokens.spacingHorizontalXXL}` },
-  indented: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS, paddingLeft: tokens.spacingHorizontalL },
+  // Inputs have a width of their own; in a narrow panel they give way to the column.
+  fill: { '& .fui-Input': { width: '100%', minWidth: 0 } },
   permissions: { display: 'flex', flexDirection: 'column' },
   muted: { color: tokens.colorNeutralForeground3 },
   list: { maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' },
   hit: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: tokens.spacingHorizontalS, padding: `2px ${tokens.spacingHorizontalXS}` },
-  hitText: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  hiddenRow: { display: 'flex', flexDirection: 'column' }
+  hitText: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
 })
 
 const useBusy = (tabId: string): boolean => useWorkspace((s) => s.views[tabId]?.busy ?? false)
@@ -91,29 +78,27 @@ function ProtectBody({ tabId }: { tabId: string }): React.JSX.Element {
     report(await protectTab(tabId, { userPassword: needOpen ? userPassword : '', ownerPassword: owner, permissions }))
   }
 
-  return (
-    <div className={styles.form}>
-      {error && (
-        <MessageBar intent="error">
-          <MessageBarBody>{error}</MessageBarBody>
-        </MessageBar>
-      )}
-      {restricted ? (
-        <>
-          <Text weight="semibold">This document is protected by its owner</Text>
-          <Text size={200} className={styles.muted}>
-            Some actions are not allowed. Enter the owner password to lift the restrictions, change the protection or remove it.
-          </Text>
-          <Field label="Owner password">
-            <Input
-              type="password"
-              value={unlockPassword}
-              onChange={(_event, data) => setUnlockPassword(data.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && unlockPassword) void unlockTab(tabId, unlockPassword).then(report)
-              }}
-            />
-          </Field>
+  if (restricted) {
+    return (
+      <TaskForm applyLabel="Unlock" onApply={() => void unlockTab(tabId, unlockPassword).then(report)} disabled={unlockPassword.length === 0} busy={busy} notices={[error ? { intent: 'danger', text: error } : null]}>
+        <FormSection title="This document is protected by its owner" description="Some actions are not allowed. Enter the owner password to lift the restrictions, change the protection or remove it.">
+          <PropertyGrid>
+            <PropertyRow label="Owner password">
+              <Input
+                size="small"
+                className={styles.fill}
+                aria-label="Owner password"
+                type="password"
+                value={unlockPassword}
+                onChange={(_event, data) => setUnlockPassword(data.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && unlockPassword) void unlockTab(tabId, unlockPassword).then(report)
+                }}
+              />
+            </PropertyRow>
+          </PropertyGrid>
+        </FormSection>
+        <FormSection last>
           <Text size={200} className={styles.muted}>
             Allowed now:{' '}
             {PERMISSION_CHOICES.filter((choice) => security.permissions & choice.flag)
@@ -121,71 +106,73 @@ function ProtectBody({ tabId }: { tabId: string }): React.JSX.Element {
               .join(', ') || 'nothing beyond viewing'}
             .
           </Text>
-          <Button appearance="primary" disabled={busy || unlockPassword.length === 0} onClick={() => void unlockTab(tabId, unlockPassword).then(report)}>
-            Unlock
+        </FormSection>
+      </TaskForm>
+    )
+  }
+
+  return (
+    <TaskForm
+      applyLabel="Apply protection"
+      onApply={() => void apply()}
+      disabled={problem !== null}
+      busy={busy}
+      extra={
+        security.encrypted && (
+          <Button appearance="subtle" disabled={busy} onClick={() => void removeProtectionTab(tabId).then(report)}>
+            Remove protection
           </Button>
-        </>
-      ) : (
-        <>
-          {security.encrypted && (
-            <MessageBar intent="info">
-              <MessageBarBody>This document is protected. Choose new settings and enter the passwords again to change them, or remove the protection.</MessageBarBody>
-            </MessageBar>
-          )}
-          <Checkbox checked={needOpen} label="Require a password to open the document" onChange={(_event, data) => setNeedOpen(data.checked === true)} />
-          {needOpen && (
-            <div className={styles.indented}>
-              <Field label="Open password">
-                <Input size="small" type="password" value={userPassword} onChange={(_event, data) => setUserPassword(data.value)} />
-              </Field>
-              <Field label="Confirm open password">
-                <Input size="small" type="password" value={userConfirm} onChange={(_event, data) => setUserConfirm(data.value)} />
-              </Field>
+        )
+      }
+      notices={[error ? { intent: 'danger', text: error } : null, security.encrypted ? { intent: 'info', text: 'This document is protected. Choose new settings and enter the passwords again to change them, or remove the protection.' } : null]}
+    >
+      <FormSection title="Open password">
+        <CheckOption label="Require a password to open the document" checked={needOpen} onChange={setNeedOpen} />
+        {needOpen && (
+          <PropertyGrid>
+            <PropertyRow label="Password">
+              <Input size="small" className={styles.fill} aria-label="Open password" type="password" value={userPassword} onChange={(_event, data) => setUserPassword(data.value)} />
+            </PropertyRow>
+            <PropertyRow label="Confirm">
+              <Input size="small" className={styles.fill} aria-label="Confirm open password" type="password" value={userConfirm} onChange={(_event, data) => setUserConfirm(data.value)} />
+            </PropertyRow>
+          </PropertyGrid>
+        )}
+      </FormSection>
+      <FormSection title="Permissions">
+        <CheckOption label="Restrict what people can do" checked={restrict} onChange={setRestrict} />
+        {restrict && (
+          <>
+            <PropertyGrid>
+              <PropertyRow label="Owner password">
+                <Input size="small" className={styles.fill} aria-label="Owner password" type="password" value={ownerPassword} onChange={(_event, data) => setOwnerPassword(data.value)} />
+              </PropertyRow>
+              <PropertyRow label="Confirm">
+                <Input size="small" className={styles.fill} aria-label="Confirm owner password" type="password" value={ownerConfirm} onChange={(_event, data) => setOwnerConfirm(data.value)} />
+              </PropertyRow>
+            </PropertyGrid>
+            <Text weight="semibold">Allow</Text>
+            <div className={styles.permissions}>
+              {PERMISSION_CHOICES.map((choice) => (
+                <CheckOption key={choice.flag} label={choice.label} checked={(allowed & choice.flag) !== 0} onChange={(on) => toggle(choice.flag, on)} />
+              ))}
             </div>
-          )}
-          <Checkbox checked={restrict} label="Restrict what people can do" onChange={(_event, data) => setRestrict(data.checked === true)} />
-          {restrict && (
-            <div className={styles.indented}>
-              <Field label="Owner password">
-                <Input size="small" type="password" value={ownerPassword} onChange={(_event, data) => setOwnerPassword(data.value)} />
-              </Field>
-              <Field label="Confirm owner password">
-                <Input size="small" type="password" value={ownerConfirm} onChange={(_event, data) => setOwnerConfirm(data.value)} />
-              </Field>
-              <Text weight="semibold">Allow</Text>
-              <div className={styles.permissions}>
-                {PERMISSION_CHOICES.map((choice) => (
-                  <Checkbox key={choice.flag} checked={(allowed & choice.flag) !== 0} label={choice.label} onChange={(_event, data) => toggle(choice.flag, data.checked === true)} />
-                ))}
-              </div>
-            </div>
-          )}
-          <Text size={200} className={styles.muted}>
-            Uses 256-bit AES encryption. Passwords cannot be recovered, so keep them somewhere safe. The protection is written when you save.
-          </Text>
-          {problem && (needOpen || restrict) && (
-            <Text size={200} className={styles.muted}>
-              {problem}
-            </Text>
-          )}
-          <Button appearance="primary" disabled={busy || problem !== null} icon={busy ? <Spinner size="tiny" /> : undefined} onClick={() => void apply()}>
-            Apply protection
-          </Button>
-          {security.encrypted && (
-            <Button appearance="subtle" disabled={busy} onClick={() => void removeProtectionTab(tabId).then(report)}>
-              Remove protection
-            </Button>
-          )}
-        </>
-      )}
-    </div>
+          </>
+        )}
+      </FormSection>
+      <FormSection
+        last
+        description={`Uses 256-bit AES encryption. Passwords cannot be recovered, so keep them somewhere safe. The protection is written when you save.${problem && (needOpen || restrict) ? ` ${problem}` : ''}`}
+      >
+        {null}
+      </FormSection>
+    </TaskForm>
   )
 }
 
 // --- Remove hidden information ------------------------------------------------
 
 export function SanitizeForm({ tabId }: { tabId: string }): React.JSX.Element {
-  const styles = useStyles()
   const busy = useBusy(tabId)
   const engineId = useWorkspace((s) => s.documents[tabId]?.engineId)
   const [found, setFound] = useState<HiddenInspection | null>(null)
@@ -217,42 +204,31 @@ export function SanitizeForm({ tabId }: { tabId: string }): React.JSX.Element {
   }
 
   return (
-    <div className={styles.form}>
-      {error && (
-        <MessageBar intent="error">
-          <MessageBarBody>{error}</MessageBarBody>
-        </MessageBar>
-      )}
-      {nothing && (
-        <MessageBar intent="info">
-          <MessageBarBody>Nothing of the chosen kinds was found.</MessageBarBody>
-        </MessageBar>
-      )}
-      {!found && !error && <Spinner size="tiny" label="Looking through the file…" />}
-      {found &&
-        HIDDEN_ROWS.map((row) => {
-          const count = row.count(found)
-          return (
-            <div key={row.key} className={styles.hiddenRow}>
-              <Checkbox
+    <TaskForm
+      applyLabel="Remove selected"
+      onApply={() => void remove()}
+      disabled={!anything}
+      busy={busy}
+      notices={[error ? { intent: 'danger', text: error } : null, nothing ? { intent: 'info', text: 'Nothing of the chosen kinds was found.' } : null]}
+    >
+      <FormSection title="Hidden information" description="Form fields and links stay. Unused objects left behind in the file are dropped as well. If the file is password protected, the protection is removed from the result." last>
+        {!found && !error && <Spinner size="tiny" label="Looking through the file…" />}
+        {found &&
+          HIDDEN_ROWS.map((row) => {
+            const count = row.count(found)
+            return (
+              <CheckOption
+                key={row.key}
+                label={row.label}
+                description={count === 0 ? 'None found' : row.detail(found)}
                 checked={options[row.key] && count > 0}
                 disabled={count === 0}
-                label={row.label}
-                onChange={(_event, data) => setOptions((current) => ({ ...current, [row.key]: data.checked === true }))}
+                onChange={(on) => setOptions((current) => ({ ...current, [row.key]: on }))}
               />
-              <Text size={200} className={styles.muted} style={{ paddingLeft: '28px' }}>
-                {count === 0 ? 'None found' : row.detail(found)}
-              </Text>
-            </div>
-          )
-        })}
-      <Text size={200} className={styles.muted}>
-        Form fields and links stay. Unused objects left behind in the file are dropped as well. If the file is password protected, the protection is removed from the result.
-      </Text>
-      <Button appearance="primary" disabled={!anything || busy} icon={busy ? <Spinner size="tiny" /> : undefined} onClick={() => void remove()}>
-        Remove selected
-      </Button>
-    </div>
+            )
+          })}
+      </FormSection>
+    </TaskForm>
   )
 }
 
@@ -310,50 +286,63 @@ export function RedactFindForm({ tabId }: { tabId: string }): React.JSX.Element 
     if (added > 0) useWorkspace.getState().patchView(tabId, { mode: 'redact', tool: 'select' })
   }
 
+  const hasHits = !!result && result.targets.length > 0
   return (
-    <div className={styles.form}>
-      <RadioGroup value={kind} onChange={(_event, data) => setKind(data.value as 'text' | 'patterns')}>
-        <Radio value="text" label="A word or phrase" />
-        {kind === 'text' && (
-          <div className={styles.indented}>
-            <Input
-              size="small"
-              aria-label="Text to find"
-              value={text}
-              onChange={(_event, data) => {
-                setText(data.value)
-                setResult(null)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && ready && !running) void find()
-              }}
-            />
-            <Checkbox checked={matchCase} label="Match case" onChange={(_event, data) => setMatchCase(data.checked === true)} />
-          </div>
-        )}
-        <Radio value="patterns" label="Kinds of personal information" />
-        {kind === 'patterns' && (
-          <div className={styles.indented}>
-            {(Object.keys(PATTERNS) as PatternId[]).map((id) => (
-              <Checkbox
-                key={id}
-                checked={chosen.includes(id)}
-                label={`${PATTERNS[id].label} (${PATTERNS[id].example})`}
-                onChange={(_event, data) => {
-                  setResult(null)
-                  setChosen((list) => (data.checked === true ? [...list, id] : list.filter((item) => item !== id)))
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </RadioGroup>
-      {running && <ProgressBar value={progress} />}
+    <TaskForm
+      applyLabel={hasHits ? `Mark all ${result.targets.length}` : 'Find'}
+      onApply={() => void (hasHits ? mark() : find())}
+      disabled={hasHits ? false : !ready}
+      busy={hasHits ? marking : running}
+      progress={running ? progress : null}
+    >
+      <FormSection title="Find" last={!result}>
+        <ChoiceList
+          label="What to find"
+          value={kind}
+          onChange={(id) => setKind(id as 'text' | 'patterns')}
+          choices={[
+            {
+              id: 'text',
+              title: 'A word or phrase',
+              children: (
+                <>
+                  <Input
+                    size="small"
+                    className={styles.fill}
+                    aria-label="Text to find"
+                    value={text}
+                    onChange={(_event, data) => {
+                      setText(data.value)
+                      setResult(null)
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && ready && !running) void find()
+                    }}
+                  />
+                  <CheckOption label="Match case" checked={matchCase} onChange={setMatchCase} />
+                </>
+              )
+            },
+            {
+              id: 'patterns',
+              title: 'Kinds of personal information',
+              children: (Object.keys(PATTERNS) as PatternId[]).map((id) => (
+                <CheckOption
+                  key={id}
+                  label={`${PATTERNS[id].label} (${PATTERNS[id].example})`}
+                  checked={chosen.includes(id)}
+                  onChange={(on) => {
+                    setResult(null)
+                    setChosen((list) => (on ? [...list, id] : list.filter((item) => item !== id)))
+                  }}
+                />
+              ))
+            }
+          ]}
+        />
+      </FormSection>
       {result && (
-        <>
-          <Text weight="semibold">
-            {result.targets.length === 0 ? 'Nothing was found.' : `Found ${result.targets.length}${result.truncated ? ' or more' : ''} ${result.targets.length === 1 ? 'place' : 'places'}.`}
-          </Text>
+        <FormSection title={result.targets.length === 0 ? 'Nothing was found' : `Found ${result.targets.length}${result.truncated ? ' or more' : ''} ${result.targets.length === 1 ? 'place' : 'places'}`} last>
           <div className={styles.list}>
             {result.targets.slice(0, 200).map((target, index) => (
               <div key={index} className={styles.hit}>
@@ -368,18 +357,9 @@ export function RedactFindForm({ tabId }: { tabId: string }): React.JSX.Element 
               {result.unlocated} {result.unlocated === 1 ? 'item was' : 'items were'} seen in the text but could not be located on the page, so {result.unlocated === 1 ? 'it was' : 'they were'} not marked. Mark {result.unlocated === 1 ? 'it' : 'them'} by hand.
             </Text>
           )}
-        </>
+        </FormSection>
       )}
-      {result && result.targets.length > 0 ? (
-        <Button appearance="primary" disabled={marking} icon={marking ? <Spinner size="tiny" /> : undefined} onClick={() => void mark()}>
-          Mark all {result.targets.length}
-        </Button>
-      ) : (
-        <Button appearance="primary" disabled={!ready || running} icon={running ? <Spinner size="tiny" /> : undefined} onClick={() => void find()}>
-          Find
-        </Button>
-      )}
-    </div>
+    </TaskForm>
   )
 }
 
@@ -402,24 +382,22 @@ export function RedactApplyForm({ tabId }: { tabId: string }): React.JSX.Element
   }
 
   return (
-    <div className={styles.form}>
-      {error && (
-        <MessageBar intent="error">
-          <MessageBarBody>{error}</MessageBarBody>
-        </MessageBar>
-      )}
-      <Text>
-        {marks.length === 0
-          ? 'No marks yet. Mark text or areas with the redact tools, or find text to mark.'
-          : `${marks.length} ${marks.length === 1 ? 'mark' : 'marks'} on ${pages} ${pages === 1 ? 'page' : 'pages'} will be applied. The text, image pixels and shapes under them are permanently removed, and so are any comments, links and form fields they cover.`}
-      </Text>
-      <Text size={200} className={styles.muted}>
-        You can undo this until you close the document. Once the file is saved and closed, the content cannot be recovered.
-      </Text>
-      <Checkbox checked={hidden} label="Also remove hidden information: document information, metadata, attachments, comments and scripts" onChange={(_event, data) => setHidden(data.checked === true)} />
-      <Button appearance="primary" disabled={busy || marks.length === 0} icon={busy ? <Spinner size="tiny" /> : undefined} onClick={() => void apply()}>
-        Apply redactions
-      </Button>
-    </div>
+    <TaskForm applyLabel="Apply redactions" onApply={() => void apply()} disabled={marks.length === 0} busy={busy} notices={[error ? { intent: 'danger', text: error } : null]}>
+      <FormSection
+        title="Marks to apply"
+        description={
+          marks.length === 0
+            ? 'No marks yet. Mark text or areas with the redact tools, or find text to mark.'
+            : `${marks.length} ${marks.length === 1 ? 'mark' : 'marks'} on ${pages} ${pages === 1 ? 'page' : 'pages'} will be applied. The text, image pixels and shapes under them are permanently removed, and so are any comments, links and form fields they cover.`
+        }
+      >
+        <Text size={200} className={styles.muted}>
+          You can undo this until you close the document. Once the file is saved and closed, the content cannot be recovered.
+        </Text>
+      </FormSection>
+      <FormSection last>
+        <CheckOption label="Also remove hidden information" description="Document information, metadata, attachments, comments and scripts." checked={hidden} onChange={setHidden} />
+      </FormSection>
+    </TaskForm>
   )
 }

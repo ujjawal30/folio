@@ -24,7 +24,7 @@ export interface ViewSpot {
   zoom: number
 }
 /** The tool panels that open on the left from the command bar. */
-export type LeftPanelId = 'alltools' | 'edit' | 'convert' | 'esign' | (string & {})
+export type LeftPanelId = 'edit' | 'convert' | 'esign' | (string & {})
 /** The left panel that holds each mode's options (modes the quick palette handles have none). */
 export const MODE_PANEL: Partial<Record<ToolMode, LeftPanelId>> = {
   redact: 'redact',

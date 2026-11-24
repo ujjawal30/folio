@@ -43,6 +43,13 @@ export function pickPageTool(tabId: string, tool: ToolId, mode: Exclude<ToolMode
     useSignatures.getState().openDialog(true, tool === 'fs-signature' ? 'signature' : 'initials')
     return
   }
+  const view = useWorkspace.getState().views[tabId]
+  // Choosing the tool that is already armed puts it away (there is no Done); with text selected it marks that text instead.
+  const selecting = !(window.getSelection()?.isCollapsed ?? true)
+  if (view && view.tool === tool && !view.panTool && !view.areaTool && view.mode !== 'form' && !(isTextMarkupTool(tool) && selecting)) {
+    pickViewTool(tabId, 'select')
+    return
+  }
   useWorkspace.getState().patchView(tabId, { panTool: false, areaTool: null })
   enterTool(tabId, mode, tool)
   // Choosing a text tool with text already selected marks it straight away.

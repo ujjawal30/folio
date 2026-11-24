@@ -14,7 +14,7 @@ import {
   DocumentHeaderFooter20Regular,
   Drop20Regular,
   Eraser20Regular,
-  Headphones20Regular,
+  EyeOff20Regular,
   HandLeft20Regular,
   Highlight20Regular,
   Line20Regular,
@@ -23,15 +23,16 @@ import {
   NumberSymbol20Regular,
   PaintBucket20Regular,
   Pen20Regular,
-  BookOpen20Regular,
   RectangleLandscape20Regular,
   ScreenCut20Regular,
+  SelectObject20Regular,
   Search20Regular,
   Signature20Regular,
   Square20Regular,
-  FullScreenMaximize20Regular,
   Subtract20Regular,
   Tag20Regular,
+  Ribbon20Regular,
+  TextCaseTitle20Regular,
   TextEditStyle20Regular,
   TextStrikethrough20Regular,
   TextT20Regular,
@@ -40,7 +41,7 @@ import {
 } from '@fluentui/react-icons'
 import type { PanelFormId } from '@shared/tools'
 import { getCommand } from '../commands/registry'
-import type { ModeEntry } from '../commands/modes'
+import { entryKeyOf, type ModeEntry } from '../commands/modes'
 import { CommandIcon } from '../commands/icons'
 import type { ToolId } from './markupTools'
 import type { ViewToolAction } from './toolActions'
@@ -57,7 +58,9 @@ const TOOL_ICONS: Partial<Record<ToolId, React.ReactElement>> = {
   arrow: <ArrowRight20Regular />,
   rectangle: <Square20Regular />,
   ellipse: <Circle20Regular />,
-  stamp: <Tag20Regular />,
+  stamp: <Ribbon20Regular />,
+  'redact-text': <EyeOff20Regular />,
+  'redact-area': <SelectObject20Regular />,
   'fs-text': <TextT20Regular />,
   'fs-cross': <Dismiss20Regular />,
   'fs-check': <Checkmark20Regular />,
@@ -66,7 +69,7 @@ const TOOL_ICONS: Partial<Record<ToolId, React.ReactElement>> = {
   'fs-line': <Subtract20Regular />,
   'fs-date': <Calendar20Regular />,
   'fs-signature': <Signature20Regular />,
-  'fs-initials': <TextT20Regular />
+  'fs-initials': <TextCaseTitle20Regular />
 }
 
 const VIEW_ICONS: Record<ViewToolAction, React.ReactElement> = {
@@ -92,18 +95,11 @@ const FORM_ICONS: Record<PanelFormId, React.ReactElement> = {
   'redact-apply': <Eraser20Regular />
 }
 
-/** Icons for the commands that `commands/icons.tsx` has none for. */
-const EXTRA_COMMAND_ICONS: Record<string, React.ReactElement> = {
-  'view.readAloud': <Headphones20Regular />,
-  'view.readMode': <BookOpen20Regular />,
-  'view.fullScreen': <FullScreenMaximize20Regular />
-}
-
 /** The icon of an entry of a mode's toolbar. */
 export function entryIcon(entry: ModeEntry): React.ReactElement {
   switch (entry.kind) {
     case 'command':
-      return EXTRA_COMMAND_ICONS[entry.id] ?? <CommandIcon command={entry.id} />
+      return <CommandIcon command={entry.id} />
     case 'page-tool':
       return TOOL_ICONS[entry.tool] ?? <Square20Regular />
     case 'view-tool':
@@ -120,15 +116,4 @@ export function entryLabel(entry: ModeEntry): string {
 }
 
 /** A stable key for an entry, also written on its button as `data-entry` (the tests use it to find every entry of a mode). */
-export function entryKey(entry: ModeEntry): string {
-  switch (entry.kind) {
-    case 'command':
-      return `command:${entry.id}`
-    case 'page-tool':
-      return `tool:${entry.tool}`
-    case 'view-tool':
-      return `view:${entry.action}`
-    case 'form':
-      return `form:${entry.form}`
-  }
-}
+export const entryKey = entryKeyOf

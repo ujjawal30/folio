@@ -39,7 +39,7 @@ import { openShortcuts } from './store/palette'
 import { setWorkbenchByNumber } from './store/workbench'
 import { TOOL_HOTKEYS } from './viewer/toolActions'
 import { restoreSession, startSessionSaving } from './store/session'
-import { HOME_TAB_ID, useWorkspace } from './store/workspace'
+import { useWorkspace } from './store/workspace'
 import { useAppearanceSync, useFluentTheme } from './theme/appearance'
 import { runCommand } from './commands/registry'
 import { handleRebound, startShortcuts } from './commands/shortcutOverrides'
@@ -50,6 +50,7 @@ const PageDialogs = lazyNamed(() => import('./shell/PageDialogs'), 'PageDialogs'
 const AdvancedDialogs = lazyNamed(() => import('./shell/AdvancedDialogs'), 'AdvancedDialogs')
 const ScanDialog = lazyNamed(() => import('./shell/ScanDialogs'), 'ScanDialog')
 const SignatureDialog = lazyNamed(() => import('./shell/SignatureDialog'), 'SignatureDialog')
+const Specimen = lazyNamed(() => import('./ui/Specimen').then((m) => ({ Specimen: m.Specimen })), 'Specimen')
 const CommandPalette = lazyNamed(() => import('./palette/CommandPalette'), 'CommandPalette')
 const ShortcutsOverlay = lazyNamed(() => import('./palette/ShortcutsOverlay'), 'ShortcutsOverlay')
 
@@ -340,6 +341,7 @@ export default function App(): React.JSX.Element {
         <PasswordDialog />
         <ErrorSheet />
         <Later>
+          {window.api.testMode && <Specimen />}
           <CommandPalette />
           <ShortcutsOverlay />
         </Later>

@@ -16,13 +16,14 @@ const useStyles = makeStyles({
     flexShrink: 0,
     boxSizing: 'border-box',
     // Keep clear of the native minimise / maximise / close buttons: whatever the window reports as outside its title bar area.
-    paddingRight: 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)))',
+    // Plus a little air, so the app's own buttons do not touch the window's minimise button.
+    paddingRight: 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 8px)',
     paddingLeft: tokens.spacingHorizontalXS,
-    gap: tokens.spacingHorizontalXXS,
+    gap: tokens.spacingHorizontalS,
     userSelect: 'none',
     backgroundColor: surfaces.titleBar
   },
-  centred: { alignSelf: 'center', flexShrink: 0, display: 'flex', alignItems: 'center' },
+  centred: { alignSelf: 'center', flexShrink: 0, display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
   grow: { flex: 1, minWidth: '24px', height: '100%' }
 })
 
@@ -66,7 +67,7 @@ export function TitleBar(): React.JSX.Element {
         <Menu>
           <MenuTrigger disableButtonEnhancement>
             <Tooltip content="Menu" relationship="label">
-              <Button className="no-drag" appearance="subtle" size="small" icon={<Navigation20Regular />} aria-label="Menu" />
+              <Button className="no-drag" appearance="subtle" size="medium" icon={<Navigation20Regular />} aria-label="Menu" />
             </Tooltip>
           </MenuTrigger>
           <MenuPopover>

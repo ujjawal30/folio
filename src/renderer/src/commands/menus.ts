@@ -15,7 +15,7 @@ const divider: MenuNode = { kind: 'divider' }
 /**
  * The app menu at the right of the title bar. Short on purpose: everything else has a better home (Create under "+", zoom and
  * layout in the status bar, pages/protect/convert in their modes, Window in the tabs, and all of it in the Ctrl+K palette).
- * What stays is what has no other obvious place: file basics, settings, help and quit.
+ * What stays is what has no other obvious place: file basics, settings, shortcuts and quit (About is in Settings).
  */
 export const MAIN_MENU: MenuNode[] = [
   item('file.open'),
@@ -29,7 +29,6 @@ export const MAIN_MENU: MenuNode[] = [
   item('file.preferences', 'Settings'),
   item('window.commandPalette'),
   item('help.shortcuts'),
-  item('help.about'),
   divider,
   item('file.quit')
 ]

@@ -29,6 +29,7 @@ export const MAIN_MENU: MenuNode[] = [
   item('file.preferences', 'Settings'),
   item('window.commandPalette'),
   item('help.shortcuts'),
+  item('help.checkForUpdates', 'Check for updates…'),
   divider,
   item('file.quit')
 ]

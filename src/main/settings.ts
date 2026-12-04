@@ -7,9 +7,11 @@ import type { AccentSource, ThemeSource } from '@shared/ipc'
 interface Settings {
   themeSource: ThemeSource
   accentSource: AccentSource
+  /** Look for a new version when the app starts. */
+  autoUpdate: boolean
 }
 
-const DEFAULTS: Settings = { themeSource: 'system', accentSource: 'folio' }
+const DEFAULTS: Settings = { themeSource: 'system', accentSource: 'folio', autoUpdate: true }
 
 let cache: Settings | null = null
 
@@ -22,7 +24,7 @@ export function getSettings(): Settings {
     const parsed = JSON.parse(readFileSync(settingsPath(), 'utf8')) as Partial<Settings>
     const themeSource = parsed.themeSource === 'light' || parsed.themeSource === 'dark' ? parsed.themeSource : 'system'
     const accentSource: AccentSource = parsed.accentSource === 'system' ? 'system' : 'folio'
-    cache = { themeSource, accentSource }
+    cache = { themeSource, accentSource, autoUpdate: parsed.autoUpdate !== false }
   } catch {
     cache = { ...DEFAULTS }
   }

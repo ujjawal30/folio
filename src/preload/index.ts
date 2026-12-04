@@ -87,7 +87,19 @@ const api: FolioApi = {
   listSystemFonts: () => ipcRenderer.invoke(IPC.fontsList),
   readSystemFont: (id) => ipcRenderer.invoke(IPC.fontsRead, id),
   isDefaultPdfViewer: () => ipcRenderer.invoke(IPC.defaultPdfCheck),
-  openDefaultAppsSettings: () => ipcRenderer.invoke(IPC.defaultPdfOpenSettings)
+  openDefaultAppsSettings: () => ipcRenderer.invoke(IPC.defaultPdfOpenSettings),
+  appVersion: process.argv.find((arg) => arg.startsWith('--folio-version='))?.slice('--folio-version='.length) ?? '',
+  getUpdateStatus: () => ipcRenderer.invoke(IPC.updateGet),
+  checkForUpdates: () => ipcRenderer.invoke(IPC.updateCheck),
+  installUpdate: () => ipcRenderer.send(IPC.updateInstall),
+  setAutoUpdate: (on) => ipcRenderer.invoke(IPC.updateSetAuto, on),
+  onUpdateStatus: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, status: Parameters<typeof listener>[0]): void => listener(status)
+    ipcRenderer.on(IPC.updateChanged, handler)
+    return () => ipcRenderer.removeListener(IPC.updateChanged, handler)
+  },
+  testSetUpdateStatus: (status) => ipcRenderer.invoke(IPC.updateTestSet, status),
+  testUpdateInstalls: () => ipcRenderer.invoke(IPC.updateTestInstalls)
 }
 
 contextBridge.exposeInMainWorld('api', api)

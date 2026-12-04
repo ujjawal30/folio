@@ -13,6 +13,7 @@ The shared components every screen builds from, so spacing, shape and states sta
 | `HeroBand`, `PageColumn` | The top of a landing page (accent wash) and a centred body column |
 | `Chip`, `ChipGroup` | Pill filters or group choices (announced as pressed) |
 | `InfoBar` | A banner under the toolbar: info, success, warning or danger, with actions and dismiss |
+| `PageHeader` | Full-width header bar for tab pages (PDF tools and Settings): icon tile, title, description, optional toolbar and Close button |
 | `PanelHeader` | The title row of a docked panel (back, title, actions, close) |
 | `FormSection`, `ApplyBar` | A titled group of controls, and the sticky Cancel / Apply footer of an option form |
 | `Kbd` | A keyboard shortcut as key caps |

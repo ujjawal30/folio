@@ -1,6 +1,19 @@
 import { useState } from 'react'
 import { Button, Checkbox, Field, makeStyles, mergeClasses, ProgressBar, Radio, RadioGroup, Select, Spinner, Switch, Text, tokens } from '@fluentui/react-components'
-import { ArrowDown16Regular, ArrowUp16Regular } from '@fluentui/react-icons'
+import {
+  Apps20Regular,
+  ArrowDown16Regular,
+  ArrowReset20Regular,
+  ArrowUp16Regular,
+  Eye20Regular,
+  Folder20Regular,
+  Info20Regular,
+  Keyboard20Regular,
+  PaintBrush20Regular,
+  Ruler20Regular,
+  Settings24Regular,
+  ShieldCheckmark20Regular
+} from '@fluentui/react-icons'
 import appLogo from '@assets/folio.targetsize-256.png'
 import type { AccentSource, ThemeSource } from '@shared/ipc'
 import { toolById, visibleTools } from '@shared/tools'
@@ -9,42 +22,91 @@ import { checkForUpdatesNow, openUpdateSheet, setAutoUpdate, useUpdates } from '
 import { PAGE_UNITS, useMeasure, type PageUnit } from '../store/measure'
 import { MAX_QUICK_ACTIONS, useQuickActions } from '../store/quickActions'
 import { SETTINGS_SECTIONS, useSettings, useSettingsPage, type DefaultZoom, type SettingsSection } from '../store/preferences'
+import { requestCloseTab } from '../store/edits'
 import { useWorkspace } from '../store/workspace'
 import { TrustedCertificates } from '../shell/AdvancedDialogs'
 import { chooseAccentSource, chooseThemeSource, useAppearance } from '../theme/appearance'
 import { FOLIO_ACCENT } from '../theme/brand'
 import { surfaces } from '../theme/surfaces'
-import { radius, useDensity } from '../theme/tokens'
-import { Card, Eyebrow, Sheet } from '../ui/index'
+import { motion, radius, useDensity } from '../theme/tokens'
+import { Card, PageHeader, Sheet } from '../ui/index'
 import { ShortcutsSection } from './ShortcutsSection'
 
 const useStyles = makeStyles({
-  page: { height: '100%', display: 'flex', backgroundColor: surfaces.canvas, minHeight: 0 },
+  page: { height: '100%', display: 'flex', flexDirection: 'column', backgroundColor: surfaces.canvas, minHeight: 0 },
+  workspace: { flex: 1, minHeight: 0, display: 'flex' },
   nav: {
-    width: '232px',
+    width: '240px',
     flexShrink: 0,
     display: 'flex',
     flexDirection: 'column',
-    gap: tokens.spacingVerticalXXS,
-    padding: `${tokens.spacingVerticalXL} ${tokens.spacingHorizontalM}`,
+    gap: tokens.spacingVerticalM,
+    padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalS}`,
     borderRight: `1px solid ${surfaces.stroke}`,
     overflowY: 'auto'
   },
-  navTitle: { padding: `0 ${tokens.spacingHorizontalM} ${tokens.spacingVerticalM}` },
-  navItem: {
-    textAlign: 'left',
-    border: 'none',
-    background: 'transparent',
-    color: 'inherit',
-    font: 'inherit',
-    cursor: 'pointer',
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
-    borderRadius: radius.control,
-    borderLeft: '3px solid transparent',
-    ':hover': { backgroundColor: surfaces.hover },
-    ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}` }
+  navList: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXS
   },
-  navActive: { backgroundColor: surfaces.selected, borderLeft: `3px solid ${tokens.colorBrandForeground1}`, fontWeight: tokens.fontWeightSemibold },
+  navItem: {
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalM,
+    width: '100%',
+    minHeight: '36px',
+    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalM}`,
+    boxSizing: 'border-box',
+    border: 'none',
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: 'transparent',
+    color: tokens.colorNeutralForeground1,
+    fontFamily: 'inherit',
+    fontSize: tokens.fontSizeBase300,
+    fontWeight: tokens.fontWeightRegular,
+    textAlign: 'left',
+    cursor: 'pointer',
+    transitionProperty: 'background-color, color',
+    transitionDuration: motion.fast,
+    ':hover': { backgroundColor: surfaces.hover },
+    ':active': { backgroundColor: surfaces.pressed },
+    ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '-2px' }
+  },
+  navActive: {
+    backgroundColor: surfaces.selected,
+    '::before': {
+      content: '""',
+      position: 'absolute',
+      left: 0,
+      top: '50%',
+      transform: 'translateY(-50%)',
+      width: '3px',
+      height: '16px',
+      borderRadius: radius.pill,
+      backgroundColor: tokens.colorBrandForeground1
+    }
+  },
+  navIcon: {
+    display: 'inline-grid',
+    placeItems: 'center',
+    width: '20px',
+    height: '20px',
+    flexShrink: 0
+  },
+  navLabel: {
+    flex: 1,
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap'
+  },
+  navFooter: {
+    marginTop: 'auto',
+    paddingTop: tokens.spacingVerticalS,
+    borderTop: `1px solid ${surfaces.stroke}`
+  },
   body: { flex: 1, minWidth: 0, overflowY: 'auto', padding: `${tokens.spacingVerticalXXL} ${tokens.spacingHorizontalXXL}` },
   column: { maxWidth: '760px', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
   group: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
@@ -357,57 +419,85 @@ const SECTION_BODY: Record<SettingsSection, () => React.JSX.Element> = {
   about: About
 }
 
+const SECTION_ICONS: Record<SettingsSection, React.ReactElement> = {
+  appearance: <PaintBrush20Regular />,
+  viewing: <Eye20Regular />,
+  units: <Ruler20Regular />,
+  tools: <Apps20Regular />,
+  files: <Folder20Regular />,
+  shortcuts: <Keyboard20Regular />,
+  trust: <ShieldCheckmark20Regular />,
+  about: <Info20Regular />
+}
+
 /**
- * The Settings tab: a list of sections at the left and one section at the right. Everything the
- * Preferences dialog had, in one place, and what used to live elsewhere (the quick tasks of Home, the trusted
- * certificates, the shortcuts, density) beside it. Settings save the moment they change.
+ * The Settings tab: a consistent page header, a Windows-style navigation sidebar at the left and the chosen section
+ * at the right. Settings save the moment they change.
  */
-export function SettingsPage(): React.JSX.Element {
+export function SettingsPage({ tabId }: { tabId?: string }): React.JSX.Element {
   const styles = useStyles()
   const section = useSettingsPage((s) => s.section)
   const reset = useSettings((s) => s.reset)
+  const settingsTabId = useWorkspace((s) => tabId ?? s.tabs.find((tab) => tab.kind === 'settings')?.id)
   const Body = SECTION_BODY[section]
   const head = TITLES[section]
   return (
     <div className={styles.page} data-frame="settings">
-      <nav className={styles.nav} aria-label="Settings sections">
-        <Text size={500} weight="semibold" className={styles.navTitle}>
-          Settings
-        </Text>
-        {SETTINGS_SECTIONS.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            data-section={entry.id}
-            aria-current={entry.id === section ? 'page' : undefined}
-            className={mergeClasses(styles.navItem, entry.id === section && styles.navActive)}
-            onClick={() => useSettingsPage.setState({ section: entry.id })}
-          >
-            {entry.label}
-          </button>
-        ))}
-        <div style={{ marginTop: tokens.spacingVerticalL, padding: `0 ${tokens.spacingHorizontalM}` }}>
-          <Button size="small" appearance="subtle" onClick={reset} title="Puts the viewing, units, shortcut and motion settings back (theme and window layout are kept)">
-            Reset settings
-          </Button>
-        </div>
-      </nav>
-      <div className={styles.body}>
-        <div className={styles.column}>
-          <div>
-            <Eyebrow>Settings</Eyebrow>
-            <Text as="h2" size={700} weight="semibold" block style={{ margin: 0 }}>
-              {head.title}
-            </Text>
-            {head.blurb && (
-              <Text className={styles.muted} block>
-                {head.blurb}
-              </Text>
-            )}
+      <PageHeader
+        icon={<Settings24Regular />}
+        title="Settings"
+        description="Appearance, viewing, shortcuts and preferences"
+        onClose={settingsTabId ? () => void requestCloseTab(settingsTabId) : undefined}
+      />
+      <div className={styles.workspace}>
+        <nav className={styles.nav} aria-label="Settings sections">
+          <div className={styles.navList}>
+            {SETTINGS_SECTIONS.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                data-section={entry.id}
+                aria-current={entry.id === section ? 'page' : undefined}
+                className={mergeClasses(styles.navItem, entry.id === section && styles.navActive)}
+                onClick={() => useSettingsPage.setState({ section: entry.id })}
+              >
+                <span className={styles.navIcon} aria-hidden>
+                  {SECTION_ICONS[entry.id]}
+                </span>
+                <span className={styles.navLabel}>{entry.label}</span>
+              </button>
+            ))}
           </div>
-          <Card hero padded className={styles.compact} data-section-body={section}>
-            <Body />
-          </Card>
+          <div className={styles.navFooter}>
+            <button
+              type="button"
+              className={styles.navItem}
+              onClick={reset}
+              title="Puts the viewing, units, shortcut and motion settings back (theme and window layout are kept)"
+            >
+              <span className={styles.navIcon} aria-hidden>
+                <ArrowReset20Regular />
+              </span>
+              <span className={styles.navLabel}>Reset settings</span>
+            </button>
+          </div>
+        </nav>
+        <div className={styles.body}>
+          <div className={styles.column}>
+            <div>
+              <Text as="h2" size={700} weight="semibold" block style={{ margin: 0 }}>
+                {head.title}
+              </Text>
+              {head.blurb && (
+                <Text className={styles.muted} block style={{ marginTop: tokens.spacingVerticalXXS }}>
+                  {head.blurb}
+                </Text>
+              )}
+            </div>
+            <Card hero padded className={styles.compact} data-section-body={section}>
+              <Body />
+            </Card>
+          </div>
         </div>
       </div>
     </div>

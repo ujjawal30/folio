@@ -1,7 +1,7 @@
 {
   "name": "folio",
   "productName": "Folio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A modern Windows 11 Fluent styled PDF viewer and editor built with Electron, Vite, React, Fluent UI, and PDFium WebAssembly.",
   "author": {
     "name": "Ujjawal Gupta",

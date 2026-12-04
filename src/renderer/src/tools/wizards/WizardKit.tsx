@@ -1,21 +1,21 @@
 import { useState } from 'react'
 import { Button, makeStyles, mergeClasses, Text, tokens } from '@fluentui/react-components'
 import { DocumentText48Regular } from '@fluentui/react-icons'
+import { toolById } from '@shared/tools'
 import { requestCloseTab } from '../../store/edits'
 import { useWorkspace } from '../../store/workspace'
 import { surfaces } from '../../theme/surfaces'
 import { radius } from '../../theme/tokens'
-import { Card } from '../../ui/index'
-import { dropProps, TaskHeader } from '../TaskKit'
+import { Card, PageHeader } from '../../ui/index'
+import { dropProps } from '../TaskKit'
+import { ToolIcon } from '../toolIcons'
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', height: '100%', backgroundColor: surfaces.canvas },
-  toolbar: { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
   scroll: { flex: 1, minHeight: 0, overflowY: 'auto' },
   tileDisabled: { cursor: 'default', ':hover': { outline: 'none' } },
   muted: { color: tokens.colorNeutralForeground3, textAlign: 'center' },
-  // The page header with the tool's icon, a centred column, the options as pills over one card, a drop tile.
-  headerV2: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexShrink: 0, minHeight: '64px', padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalXL}`, backgroundColor: surfaces.chrome, borderBottom: `1px solid ${surfaces.stroke}` },
+  // A centred column, the options as pills over one card, a drop tile.
   pageColumn: { maxWidth: '1040px', margin: '0 auto', width: '100%', boxSizing: 'border-box', padding: `0 ${tokens.spacingHorizontalXL}` },
   headingV2: { display: 'block', textAlign: 'center', margin: `${tokens.spacingVerticalXXL} 0 ${tokens.spacingVerticalL}` },
   pills: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: tokens.spacingHorizontalS, marginBottom: tokens.spacingVerticalL },
@@ -65,16 +65,18 @@ export function WizardPage({
 }): React.JSX.Element {
   const styles = useStyles()
   const toolId = useWorkspace((s) => s.tabs.find((tab) => tab.id === tabId)?.toolId)
+  const tool = toolId ? toolById(toolId) : undefined
   return (
     <div className={styles.root} data-frame="task-page">
-      <div className={styles.headerV2}>
-        <TaskHeader toolId={toolId} title={title} />
-        <div className={styles.toolbar}>{toolbar}</div>
-        <Button appearance="outline" onClick={() => void requestCloseTab(tabId)}>
-          Close
-        </Button>
-        {actions}
-      </div>
+      <PageHeader
+        icon={tool && <ToolIcon id={tool.id} />}
+        accent={tool?.accent}
+        title={title}
+        description={tool?.description}
+        toolbar={toolbar}
+        onClose={() => void requestCloseTab(tabId)}
+        actions={actions}
+      />
       <div className={styles.scroll} {...(onDropPaths ? dropProps(onDropPaths) : {})}>
         <div className={styles.pageColumn}>{children}</div>
       </div>

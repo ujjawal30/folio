@@ -29,7 +29,7 @@ export function TabLayers(): React.JSX.Element {
           {tab.kind === 'home' ? (
             <HomePage />
           ) : (
-            <Later>{tab.kind === 'toolpage' ? <ToolPageHost tabId={tab.id} /> : tab.kind === 'settings' ? <SettingsPage /> : <DocumentView tabId={tab.id} />}</Later>
+            <Later>{tab.kind === 'toolpage' ? <ToolPageHost tabId={tab.id} /> : tab.kind === 'settings' ? <SettingsPage tabId={tab.id} /> : <DocumentView tabId={tab.id} />}</Later>
           )}
         </div>
       ))}

@@ -15,6 +15,7 @@ import {
 import { ArrowLeft20Regular, Dismiss20Regular } from '@fluentui/react-icons'
 import { surfaces } from '../theme/surfaces'
 import { density, radius } from '../theme/tokens'
+import { IconTile } from './Card'
 
 const useStyles = makeStyles({
   header: {
@@ -57,8 +58,72 @@ const useStyles = makeStyles({
     fontFamily: 'inherit',
     fontSize: tokens.fontSizeBase200
   },
-  kbdRow: { display: 'inline-flex', alignItems: 'center', gap: '3px' }
+  kbdRow: { display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  pageHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalM,
+    flexShrink: 0,
+    minHeight: '64px',
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalXL}`,
+    backgroundColor: surfaces.chrome,
+    borderBottom: `1px solid ${surfaces.stroke}`
+  },
+  pageIdentity: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, minWidth: 0 },
+  pageHeaderText: { display: 'flex', flexDirection: 'column', minWidth: 0 },
+  pageOneLine: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  pageToolbar: { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
+  pageClose: { flexShrink: 0 }
 })
+
+/** Full-width header bar for tab pages (PDF tools and Settings): tinted icon tile, title, description, optional toolbar, Close button and extra actions. */
+export function PageHeader({
+  icon,
+  accent,
+  title,
+  description,
+  toolbar,
+  onClose,
+  actions
+}: {
+  icon?: React.ReactNode
+  accent?: string
+  title: string
+  description?: string
+  toolbar?: React.ReactNode
+  onClose?: () => void
+  actions?: React.ReactNode
+}): React.JSX.Element {
+  const styles = useStyles()
+  return (
+    <div className={styles.pageHeader}>
+      <div className={styles.pageIdentity}>
+        {icon && (
+          <IconTile color={accent} size={40}>
+            {icon}
+          </IconTile>
+        )}
+        <div className={styles.pageHeaderText}>
+          <Text weight="semibold" size={500} className={styles.pageOneLine}>
+            {title}
+          </Text>
+          {description && (
+            <Text size={200} className={mergeClasses(styles.pageOneLine, styles.description)}>
+              {description}
+            </Text>
+          )}
+        </div>
+      </div>
+      <div className={styles.pageToolbar}>{toolbar}</div>
+      {onClose && (
+        <Button appearance="outline" className={styles.pageClose} onClick={onClose}>
+          Close
+        </Button>
+      )}
+      {actions}
+    </div>
+  )
+}
 
 /** The title row of a docked panel (Navigator, Inspector): optional back arrow, title, actions, and a close button. */
 export function PanelHeader({

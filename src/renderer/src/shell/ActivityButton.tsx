@@ -107,7 +107,7 @@ export function ActivityButton(): React.JSX.Element {
       <PopoverTrigger disableButtonEnhancement>
         <Tooltip content={running > 0 ? `${running} running` : 'Activity'} relationship="label">
           <span className={styles.wrap} data-activity-running={running} data-activity-unseen={unseen}>
-            <Button className="no-drag" appearance="subtle" size="small" aria-label="Activity" icon={running > 0 ? <Spinner size="extra-tiny" /> : <Pulse20Regular />} />
+            <Button className="no-drag" appearance="subtle" size="medium" aria-label="Activity" icon={running > 0 ? <Spinner size="extra-tiny" /> : <Pulse20Regular />} />
             {count > 0 && <span className={mergeClasses(styles.badge, failedUnseen && running === 0 && styles.badgeBad)}>{count}</span>}
           </span>
         </Tooltip>

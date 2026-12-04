@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Button, Checkbox, Field, makeStyles, mergeClasses, Radio, RadioGroup, Select, Switch, Text, tokens } from '@fluentui/react-components'
+import { Button, Checkbox, Field, makeStyles, mergeClasses, ProgressBar, Radio, RadioGroup, Select, Spinner, Switch, Text, tokens } from '@fluentui/react-components'
 import { ArrowDown16Regular, ArrowUp16Regular } from '@fluentui/react-icons'
 import appLogo from '@assets/folio.targetsize-256.png'
 import type { AccentSource, ThemeSource } from '@shared/ipc'
 import { toolById, visibleTools } from '@shared/tools'
-import { APP_VERSION } from '../theme/brand'
+import { formatSince } from '../home/format'
+import { checkForUpdatesNow, openUpdateSheet, setAutoUpdate, useUpdates } from '../store/updates'
 import { PAGE_UNITS, useMeasure, type PageUnit } from '../store/measure'
 import { MAX_QUICK_ACTIONS, useQuickActions } from '../store/quickActions'
 import { SETTINGS_SECTIONS, useSettings, useSettingsPage, type DefaultZoom, type SettingsSection } from '../store/preferences'
@@ -55,7 +56,8 @@ const useStyles = makeStyles({
   toolName: { flex: 1, minWidth: 0 },
   about: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXL },
   logo: { width: '72px', height: '72px', objectFit: 'contain' },
-  compact: { padding: tokens.spacingHorizontalL }
+  compact: { padding: tokens.spacingHorizontalL },
+  bad: { color: tokens.colorStatusDangerForeground1 }
 })
 
 const UNIT_NAMES: Record<PageUnit, string> = { in: 'Inches', cm: 'Centimetres', mm: 'Millimetres', pt: 'Points' }
@@ -267,22 +269,79 @@ function Files(): React.JSX.Element {
   )
 }
 
+/** What the updater is doing, in a sentence, with the control that fits ("Check", or "Restart" once it is downloaded). */
+function UpdatesGroup(): React.JSX.Element {
+  const styles = useStyles()
+  const status = useUpdates((s) => s.status)
+  if (!status) return <div className={styles.group} />
+  const busy = status.phase === 'checking' || status.phase === 'downloading'
+  const line =
+    status.phase === 'unavailable'
+      ? (status.message ?? 'Updates are not available here.')
+      : status.phase === 'checking'
+        ? 'Checking for updates…'
+        : status.phase === 'downloading'
+          ? `Downloading Folio ${status.version ?? ''}… ${status.percent ?? 0}%`
+          : status.phase === 'ready'
+            ? `Folio ${status.version ?? ''} is ready to install.`
+            : status.phase === 'error'
+              ? (status.message ?? 'The update check failed.')
+              : status.upToDate
+                ? `Folio is up to date.${status.checkedAt ? ` Checked ${formatSince(status.checkedAt)}.` : ''}`
+                : status.autoCheck
+                  ? 'Folio looks for updates each time it starts.'
+                  : 'Folio does not check for updates by itself.'
+  return (
+    <div className={styles.group} data-updates data-update-phase={status.phase}>
+      <div>
+        <Text weight="semibold" block>
+          Updates
+        </Text>
+        <Text size={200} className={mergeClasses(styles.muted, status.phase === 'error' && styles.bad)} block role="status" data-update-status>
+          {line}
+        </Text>
+        {status.phase === 'downloading' && <ProgressBar value={(status.percent ?? 0) / 100} aria-label="Downloading the update" style={{ marginTop: tokens.spacingVerticalS, maxWidth: '320px' }} />}
+      </div>
+      <div className={styles.toolRow}>
+        {status.phase === 'ready' ? (
+          <Button appearance="primary" onClick={openUpdateSheet} data-update-open>
+            Restart to update…
+          </Button>
+        ) : (
+          <Button disabled={busy || status.phase === 'unavailable'} icon={busy ? <Spinner size="extra-tiny" /> : undefined} onClick={() => void checkForUpdatesNow()} data-update-check>
+            Check for updates
+          </Button>
+        )}
+      </div>
+      <Checkbox
+        checked={status.autoCheck}
+        disabled={status.phase === 'unavailable'}
+        onChange={(_event, data) => void setAutoUpdate(data.checked === true)}
+        label="Look for updates when Folio starts"
+      />
+    </div>
+  )
+}
+
 function About(): React.JSX.Element {
   const styles = useStyles()
   return (
-    <div className={styles.about}>
-      <img src={appLogo} alt="" className={styles.logo} />
-      <div>
-        <Text size={600} weight="semibold" block>
-          Folio
-        </Text>
-        <Text className={styles.muted} block>
-          Version {APP_VERSION}
-        </Text>
-        <Text className={styles.muted} block style={{ marginTop: tokens.spacingVerticalS }}>
-          A PDF viewer and editor for Windows. Pages are drawn by PDFium; your files stay on this PC.
-        </Text>
+    <div className={styles.stack}>
+      <div className={styles.about}>
+        <img src={appLogo} alt="" className={styles.logo} />
+        <div>
+          <Text size={600} weight="semibold" block>
+            Folio
+          </Text>
+          <Text className={styles.muted} block>
+            Version {window.api.appVersion}
+          </Text>
+          <Text className={styles.muted} block style={{ marginTop: tokens.spacingVerticalS }}>
+            A PDF viewer and editor for Windows. Pages are drawn by PDFium; your files stay on this PC.
+          </Text>
+        </div>
       </div>
+      <UpdatesGroup />
     </div>
   )
 }

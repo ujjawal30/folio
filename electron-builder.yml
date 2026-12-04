@@ -22,6 +22,11 @@ fileAssociations:
     role: Viewer
     mimeType: application/pdf
     icon: assets/pdf-doc.ico
+publish:
+  provider: github
+  owner: ujjawal30
+  repo: https://github.com/ujjawal30/folio
+  releaseType: release
 extraResources:
   - from: assets
     to: assets

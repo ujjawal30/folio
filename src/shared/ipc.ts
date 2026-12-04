@@ -59,8 +59,46 @@ export const IPC = {
   fontsList: 'fonts:list',
   fontsRead: 'fonts:read',
   defaultPdfCheck: 'app:default-pdf-check',
-  defaultPdfOpenSettings: 'app:default-pdf-settings'
+  defaultPdfOpenSettings: 'app:default-pdf-settings',
+  updateGet: 'update:get',
+  updateCheck: 'update:check',
+  updateInstall: 'update:install',
+  updateSetAuto: 'update:set-auto',
+  updateChanged: 'update:changed',
+  updateTestSet: 'update:test-set',
+  updateTestInstalls: 'update:test-installs'
 } as const
+
+/** Where the app is in the update cycle. */
+export type UpdatePhase =
+  /** Not a packaged install (a dev run or the test harness), so there is nothing to update. */
+  | 'unavailable'
+  | 'idle'
+  | 'checking'
+  | 'downloading'
+  /** The new version is downloaded and waits for a restart. */
+  | 'ready'
+  | 'error'
+
+export interface UpdateStatus {
+  phase: UpdatePhase
+  /** The version that is running. */
+  current: string
+  /** Whether Folio looks for an update by itself when it starts. */
+  autoCheck: boolean
+  /** The newer version, once one is known (downloading, ready). */
+  version?: string
+  /** 0 to 100 while downloading. */
+  percent?: number
+  /** Release notes for the newer version, as plain text. */
+  notes?: string
+  /** Why it failed, or why updates are unavailable. */
+  message?: string
+  /** When the last check finished (ms since 1970). */
+  checkedAt?: number
+  /** After a check that found nothing newer. */
+  upToDate?: boolean
+}
 
 /** A TrueType font installed in Windows; `id` is what `readSystemFont` takes. */
 export interface SystemFont {
@@ -431,4 +469,18 @@ export interface FolioApi {
   isDefaultPdfViewer(): Promise<boolean>
   /** Opens Windows Settings → Default apps so the user can choose this app. */
   openDefaultAppsSettings(): Promise<void>
+  /** The version of the running app (from package.json). */
+  appVersion: string
+  getUpdateStatus(): Promise<UpdateStatus>
+  /** Looks for an update now (an update that is found is downloaded). Resolves to the status after the check. */
+  checkForUpdates(): Promise<UpdateStatus>
+  /** Quits and installs the downloaded update, then starts the new version. Ask about unsaved changes first. */
+  installUpdate(): void
+  /** Turns the check at start-up on or off. */
+  setAutoUpdate(on: boolean): Promise<UpdateStatus>
+  onUpdateStatus(listener: (status: UpdateStatus) => void): () => void
+  /** Test harness only: shows this status as if the updater had reported it. */
+  testSetUpdateStatus(status: Partial<UpdateStatus>): Promise<UpdateStatus>
+  /** Test harness only: how many times an install was asked for (the test app does not really install). */
+  testUpdateInstalls(): Promise<number>
 }

@@ -162,7 +162,7 @@ export const TOOL_VIA: Record<string, string> = {
  * right end of the workbench bar, the Navigator, and the status bar.
  */
 export const CHROME: Record<'appMenu' | 'workbench' | 'navigator' | 'statusBar', string[]> = {
-  appMenu: ['file.open', 'file.close', 'file.properties', 'file.preferences', 'file.quit', 'window.home', 'window.allTools', 'window.nextTab', 'window.previousTab', 'window.newTab', 'window.reopenClosedTab', 'window.commandPalette', 'help.shortcuts', 'help.about'],
+  appMenu: ['file.open', 'file.close', 'file.properties', 'file.preferences', 'file.quit', 'window.home', 'window.allTools', 'window.nextTab', 'window.previousTab', 'window.newTab', 'window.reopenClosedTab', 'window.commandPalette', 'help.shortcuts', 'help.checkForUpdates', 'help.about'],
   workbench: ['file.save', 'file.saveAs', 'file.print', 'edit.undo', 'edit.redo', 'edit.copy', 'edit.find', 'edit.findNext', 'edit.findPrevious'],
   navigator: ['view.pages', 'view.comments', 'view.bookmarks'],
   statusBar: [

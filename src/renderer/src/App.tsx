@@ -44,6 +44,8 @@ import { useAppearanceSync, useFluentTheme } from './theme/appearance'
 import { runCommand } from './commands/registry'
 import { handleRebound, startShortcuts } from './commands/shortcutOverrides'
 import { useSettings } from './store/preferences'
+import { useUpdateWatching } from './store/updates'
+import { UpdateDialog } from './shell/UpdatePrompt'
 
 // Loaded when first shown, so the first paint does not wait for them.
 const PageDialogs = lazyNamed(() => import('./shell/PageDialogs'), 'PageDialogs')
@@ -323,6 +325,7 @@ export default function App(): React.JSX.Element {
   useShortcuts()
   useMotionSetting()
   useUnsavedChanges()
+  useUpdateWatching()
 
   return (
     // Do not put layout styles (height, display) on FluentProvider itself: Fluent copies its
@@ -347,6 +350,7 @@ export default function App(): React.JSX.Element {
         </Later>
         <DocumentProperties />
         <UnsavedDialog />
+        <UpdateDialog />
         <Later>
           <SignatureDialog />
           <PageDialogs />

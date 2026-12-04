@@ -1,7 +1,7 @@
 import { PdfAnnotationSubtype } from '@embedpdf/models'
 import type { RecentFile } from '@shared/ipc'
 import { TOOLS } from '@shared/tools'
-import { APP_VERSION } from '../theme/brand'
+import { checkForUpdatesNow, useUpdates } from '../store/updates'
 import { useMarkup, allAnnotations } from '../store/markup'
 import { openCompressDialog } from '../store/compress'
 import { createBlankPdf, openCreateDialog } from '../store/convert'
@@ -204,7 +204,18 @@ def({ id: 'help.shortcuts', label: 'Keyboard shortcuts', shortcut: 'Ctrl+/', run
 def({
   id: 'help.about',
   label: 'About Folio',
-  run: () => useWorkspace.getState().notify('info', `Folio ${APP_VERSION}, a PDF viewer and editor for Windows.`)
+  run: () => useWorkspace.getState().notify('info', `Folio ${window.api.appVersion}, a PDF viewer and editor for Windows.`)
+})
+def({
+  id: 'help.checkForUpdates',
+  label: 'Check for updates',
+  // A dev run or test run has nothing to update.
+  enabled: () => useUpdates.getState().status?.phase !== 'unavailable',
+  run: () => {
+    // The result (checking, up to date, downloading, failed) shows on the About page.
+    openSettings('about')
+    void checkForUpdatesNow()
+  }
 })
 
 // --- Pages --------------------------------------------------------------------

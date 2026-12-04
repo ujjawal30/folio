@@ -7,6 +7,7 @@ import { layout } from '../theme/surfaces'
 import { MenuTree } from './MenuTree'
 import { ActivityButton } from './ActivityButton'
 import { AllTabsMenu, TabStrip } from './TabStrip'
+import { UpdateButton } from './UpdatePrompt'
 
 const useStyles = makeStyles({
   bar: {
@@ -63,6 +64,7 @@ export function TitleBar(): React.JSX.Element {
       </div>
       <div className={styles.grow} />
       <div className={styles.centred}>
+        <UpdateButton />
         <ActivityButton />
         <Menu>
           <MenuTrigger disableButtonEnhancement>

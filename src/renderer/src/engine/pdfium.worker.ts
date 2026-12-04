@@ -55,13 +55,10 @@ import {
   type PageLink,
   type AttachmentInfo,
   type AttachmentChange,
-  type NewImage,
   type TextEdit,
   type PageShape,
   type PageImage,
   type ExportReport,
-  type ImagePage,
-  type ImagesToPdfOptions,
   type TextLayerPage,
   type DocumentMeta,
   type HiddenInspection,
@@ -657,7 +654,6 @@ async function getPageImages(docId: number, pageIndex: number): Promise<PageImag
   const { malloc, free } = pdfium.pdfium.wasmExports
   const bounds = malloc(16)
   const mapper = createPageMapper(pdfium, page, size)
-  const getValue = pdfium.pdfium.getValue
   const rects: PageImage[] = []
   const scratch = malloc(80)
   const matrix = malloc(32)

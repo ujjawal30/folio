@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Button, Field, Input, makeStyles, mergeClasses, Popover, PopoverSurface, PopoverTrigger, Select, Text, tokens, Tooltip } from '@fluentui/react-components'
+import { Button, Input, makeStyles, mergeClasses, Popover, PopoverSurface, PopoverTrigger, Text, tokens, Tooltip } from '@fluentui/react-components'
 import {
   Button20Regular,
   CalendarLtr20Regular,
@@ -19,12 +19,13 @@ import { useWorkspace } from '../../store/workspace'
 import { surfaces } from '../../theme/surfaces'
 import type { ToolId } from '../markupTools'
 import { ArrangeIcon } from './ArrangeIcons'
+import { ColorSwatches, PropertyGrid, PropertyRow, SectionTitle, SizeField } from '../../ui/index'
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 },
   section: { padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}` },
   titleRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
-  title: { display: 'block', padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}`, color: tokens.colorNeutralForeground3, letterSpacing: '0.04em' },
+  title: { padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}` },
   item: {
     display: 'flex',
     alignItems: 'center',
@@ -58,10 +59,7 @@ const useStyles = makeStyles({
   arrange: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', rowGap: tokens.spacingVerticalM, columnGap: tokens.spacingHorizontalM, padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM} ${tokens.spacingVerticalM}`, borderBottom: `1px solid ${surfaces.stroke}` },
   group: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
   icons: { display: 'grid', gridTemplateColumns: 'repeat(3, max-content)', gap: tokens.spacingHorizontalXS },
-  defaults: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, width: '240px' },
-  swatches: { display: 'flex', gap: tokens.spacingHorizontalXS, flexWrap: 'wrap' },
-  swatch: { width: '20px', height: '20px', padding: 0, borderRadius: tokens.borderRadiusSmall, border: `1px solid ${tokens.colorNeutralStroke1}`, cursor: 'pointer' },
-  swatchActive: { outline: `2px solid ${tokens.colorBrandStroke1}`, outlineOffset: '1px' }
+  defaults: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, width: '260px', '& .fui-Input': { width: '100%', minWidth: 0 } }
 })
 
 const COMPONENTS: { id: ToolId; label: string; icon: React.ReactElement }[] = [
@@ -80,7 +78,7 @@ const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 24]
 
 const ARRANGE_GROUPS: { title: string; items: { label: string; icon: React.ReactElement; how: Arrangement; needs?: number }[] }[] = [
   {
-    title: 'ALIGN',
+    title: 'Align',
     items: [
       { label: 'Align left edges', icon: <ArrangeIcon name="left" />, how: { kind: 'align', edge: 'left' } },
       { label: 'Align horizontal centres', icon: <ArrangeIcon name="hcenter" />, how: { kind: 'align', edge: 'hcenter' } },
@@ -91,7 +89,7 @@ const ARRANGE_GROUPS: { title: string; items: { label: string; icon: React.React
     ]
   },
   {
-    title: 'CENTER',
+    title: 'Center',
     items: [
       { label: 'Centre on the page horizontally', icon: <ArrangeIcon name="center-h" />, how: { kind: 'center', axis: 'horizontal' } },
       { label: 'Centre on the page vertically', icon: <ArrangeIcon name="center-v" />, how: { kind: 'center', axis: 'vertical' } },
@@ -99,7 +97,7 @@ const ARRANGE_GROUPS: { title: string; items: { label: string; icon: React.React
     ]
   },
   {
-    title: 'MATCH SIZE',
+    title: 'Match size',
     items: [
       { label: 'Match width', icon: <ArrangeIcon name="size-width" />, how: { kind: 'size', dimension: 'width' } },
       { label: 'Match height', icon: <ArrangeIcon name="size-height" />, how: { kind: 'size', dimension: 'height' } },
@@ -107,7 +105,7 @@ const ARRANGE_GROUPS: { title: string; items: { label: string; icon: React.React
     ]
   },
   {
-    title: 'DISTRIBUTE',
+    title: 'Distribute',
     items: [
       { label: 'Distribute horizontally (three or more fields)', icon: <ArrangeIcon name="distribute-h" />, how: { kind: 'distribute', axis: 'horizontal' }, needs: 3 },
       { label: 'Distribute vertically (three or more fields)', icon: <ArrangeIcon name="distribute-v" />, how: { kind: 'distribute', axis: 'vertical' }, needs: 3 }
@@ -122,9 +120,9 @@ export function ArrangeGrid({ count, onArrange }: { count: number; onArrange?: (
     <div className={styles.arrange} role="group" aria-label="Arrange the selected fields">
       {ARRANGE_GROUPS.map((group) => (
         <div key={group.title} className={styles.group}>
-          <Text className={styles.title} size={200} weight="semibold">
-            {group.title}
-          </Text>
+          <div className={styles.title}>
+            <SectionTitle>{group.title}</SectionTitle>
+          </div>
           <div className={styles.icons}>
             {group.items.map((item) => (
               <Tooltip key={item.label} content={item.label} relationship="label">
@@ -152,36 +150,18 @@ function FieldDefaults(): React.JSX.Element {
   const { radioGroup, fontSize, fill } = useFormAuthor()
   return (
     <div className={styles.defaults}>
-      <Text weight="semibold">New field defaults</Text>
-      <Field label="New radio buttons join">
-        <Input size="small" aria-label="Radio group name" value={radioGroup} onChange={(_event, data) => useFormAuthor.setState({ radioGroup: data.value })} />
-      </Field>
-      <Field label="Text size">
-        <Select size="small" aria-label="Text size of new fields" value={String(fontSize)} onChange={(_event, data) => useFormAuthor.setState({ fontSize: Number(data.value) })}>
-          {SIZES.map((size) => (
-            <option key={size} value={size}>
-              {size} pt
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field label="Background">
-        <div className={styles.swatches}>
-          {FIELD_FILLS.map((swatch) => (
-            <button
-              key={swatch}
-              type="button"
-              aria-label={`Background ${swatch}`}
-              className={mergeClasses(styles.swatch, fill.toLowerCase() === swatch.toLowerCase() && styles.swatchActive)}
-              style={{
-                backgroundColor: swatch === 'transparent' ? undefined : swatch,
-                backgroundImage: swatch === 'transparent' ? 'linear-gradient(135deg, transparent 45%, #C50F1F 45%, #C50F1F 55%, transparent 55%)' : undefined
-              }}
-              onClick={() => useFormAuthor.setState({ fill: swatch })}
-            />
-          ))}
-        </div>
-      </Field>
+      <SectionTitle>New field defaults</SectionTitle>
+      <PropertyGrid>
+        <PropertyRow label="New radio buttons join">
+          <Input size="small" aria-label="Radio group name" value={radioGroup} onChange={(_event, data) => useFormAuthor.setState({ radioGroup: data.value })} />
+        </PropertyRow>
+        <PropertyRow label="Text size">
+          <SizeField kind="text" label="Text size of new fields" options={SIZES} value={fontSize} onChange={(size) => useFormAuthor.setState({ fontSize: size })} />
+        </PropertyRow>
+        <PropertyRow label="Background" stacked>
+          <ColorSwatches colors={FIELD_FILLS} value={fill} label="Background" itemLabel="Background" onChange={(swatch) => useFormAuthor.setState({ fill: swatch })} />
+        </PropertyRow>
+      </PropertyGrid>
     </div>
   )
 }
@@ -229,16 +209,16 @@ export function FormPanel({ tabId }: { tabId: string }): React.JSX.Element {
         <>
           {count >= 2 && <ArrangeGrid count={count} />}
           <div className={styles.section}>
-            <Text className={styles.title} size={200} weight="semibold">
-              ADD CONTENT
-            </Text>
+            <div className={styles.title}>
+              <SectionTitle>Add content</SectionTitle>
+            </div>
             {item('textbox', 'Text', <TextT20Regular />)}
           </div>
           <div className={styles.section}>
             <div className={styles.titleRow}>
-              <Text className={styles.title} size={200} weight="semibold">
-                ADD FORM COMPONENTS
-              </Text>
+              <div className={styles.title}>
+                <SectionTitle>Add form components</SectionTitle>
+              </div>
               <Popover positioning="below-end">
                 <PopoverTrigger disableButtonEnhancement>
                   <Tooltip content="Defaults for new fields" relationship="label">

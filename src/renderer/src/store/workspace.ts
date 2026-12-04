@@ -3,6 +3,7 @@ import type { RecentFile } from '@shared/ipc'
 import type { DocumentMeta, PageSize, SearchMatch, SecurityInfo } from '../engine/types'
 import type { ToolId, ToolMode } from '../viewer/markupTools'
 import type { ToolCategory } from '@shared/tools'
+import type { WorkbenchModeId } from '../commands/modes'
 import { useSettings } from './preferences'
 
 export const HOME_TAB_ID = 'home'
@@ -23,7 +24,7 @@ export interface ViewSpot {
   zoom: number
 }
 /** The tool panels that open on the left from the command bar. */
-export type LeftPanelId = 'alltools' | 'edit' | 'convert' | 'esign' | (string & {})
+export type LeftPanelId = 'edit' | 'convert' | 'esign' | (string & {})
 /** The left panel that holds each mode's options (modes the quick palette handles have none). */
 export const MODE_PANEL: Partial<Record<ToolMode, LeftPanelId>> = {
   redact: 'redact',
@@ -34,17 +35,32 @@ export const MODE_PANEL: Partial<Record<ToolMode, LeftPanelId>> = {
 }
 /** The left panel of Organize pages, which owns the page grid. */
 export const ORGANIZE_PANEL: LeftPanelId = 'organize'
-/** The panels that open on the right from the rail. */
-export type RightPanelId = 'comments' | 'bookmarks' | 'pages' | 'fields'
+/** The panel open beside the page: the Navigator's current tab on the left. */
+export type RightPanelId = 'comments' | 'bookmarks' | 'pages' | 'fields' | 'search' | 'signatures'
 
 export interface Tab {
   id: string
-  /** home: the start page; document: an open PDF; toolpage: a tool opened with no file yet. */
-  kind: 'home' | 'document' | 'toolpage'
+  /** home: the start page; document: an open PDF; toolpage: a tool opened with no file yet; settings: the Settings page. */
+  kind: 'home' | 'document' | 'toolpage' | 'settings'
   title: string
   /** For a toolpage tab, the tool it shows. */
   toolId?: string
+  /** A pinned tab sits next to Home, shows only its icon, and is left alone by "Close other tabs". */
+  pinned?: boolean
 }
+
+/** What is remembered of a document tab that was closed, so Reopen closed tab can bring it back where it was. */
+export interface ClosedTab {
+  path: string
+  name: string
+  pinned: boolean
+  page: number
+  zoomMode: ZoomMode
+  zoom: number
+  pageLayout: 'single' | 'two'
+}
+
+const MAX_CLOSED_TABS = 10
 
 /** What the engine knows about an open document. */
 export interface DocumentInfo {
@@ -125,6 +141,10 @@ export interface ViewState {
   panTool: boolean
   /** Read mode: only the document, with the bars and panels hidden. */
   readMode: boolean
+  /** the Inspector (the right-hand dock) is open: it shows the selected annotation, or else the document. */
+  inspectorOpen: boolean
+  /** which workbench mode's tools the toolbar shows (Read, Annotate, Edit, Forms & Sign, Pages, Protect, Convert). */
+  workbench: WorkbenchModeId
   /** Which set of editing tools is showing under the main toolbar. */
   mode: ToolMode
   /** The tool that clicks on the page use. */
@@ -153,6 +173,8 @@ export interface Notice {
   id: number
   intent: 'info' | 'warning' | 'error'
   text: string
+  /** A button on the notice ("Undo"): it runs, and the notice goes. A notice with one stays longer. */
+  action?: { label: string; run(): void }
 }
 
 export interface PasswordRequest {
@@ -163,6 +185,8 @@ export interface PasswordRequest {
 
 interface WorkspaceState {
   tabs: Tab[]
+  /** Recently closed document tabs, newest last (only files that are on disk). */
+  closedTabs: ClosedTab[]
   activeTabId: string
   documents: Record<string, DocumentInfo>
   views: Record<string, ViewState>
@@ -182,16 +206,20 @@ interface WorkspaceState {
   setHomeSection(section: HomeSection): void
   /** Shows a tool's own tab (a tool opened with no file), adding it if it is not open. */
   openToolPage(toolId: string, title: string): string
-  /** Makes a tool page show another tool (the command bar's tabs on a page with no file), or goes to that tool's page if it is open. */
-  retargetToolPage(tabId: string, toolId: string, title: string): void
+  /** Shows the Settings tab, opening it if it is not open. There is only ever one. */
+  openSettingsTab(): string
   setActiveTab(id: string): void
   moveTab(fromId: string, toId: string): void
+  /** Pins or unpins a tab; pinned tabs gather next to Home. */
+  pinTab(id: string, pinned: boolean): void
+  /** Takes the most recently closed tab off the list (Reopen closed tab opens it). */
+  popClosedTab(): ClosedTab | undefined
   patchView(id: string, patch: Partial<ViewState>): void
   /** `record: false` does not leave a way back (Previous view uses it). */
   scrollToPage(id: string, page: number, y?: number, record?: boolean): void
   setPropertiesTab(id: string | null): void
   setRecents(recents: RecentFile[]): void
-  notify(intent: Notice['intent'], text: string): void
+  notify(intent: Notice['intent'], text: string, action?: Notice['action']): void
   dismissNotice(id: number): void
   setPasswordRequest(request: PasswordRequest | null): void
 }
@@ -215,6 +243,8 @@ const newView = (): ViewState => {
   pinTool: false,
   panTool: false,
   readMode: false,
+  workbench: 'read',
+  inspectorOpen: false,
   mode: 'view',
   tool: 'select',
   highlightFields: true,
@@ -234,6 +264,7 @@ let scrollNonce = 0
 
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   tabs: [{ id: HOME_TAB_ID, kind: 'home', title: 'Home' }],
+  closedTabs: [],
   activeTabId: HOME_TAB_ID,
   documents: {},
   views: {},
@@ -271,6 +302,22 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     const index = state.tabs.findIndex((tab) => tab.id === id)
     if (index < 0) return undefined
     const closed = state.documents[id]
+    const closedView = state.views[id]
+    const closedTabs =
+      closed && closed.path && closedView
+        ? [
+            ...state.closedTabs.filter((entry) => entry.path !== closed.path),
+            {
+              path: closed.path,
+              name: closed.name,
+              pinned: !!state.tabs[index].pinned,
+              page: closedView.currentPage,
+              zoomMode: closedView.zoomMode,
+              zoom: closedView.zoom,
+              pageLayout: closedView.pageLayout
+            }
+          ].slice(-MAX_CLOSED_TABS)
+        : state.closedTabs
     const tabs = state.tabs.filter((tab) => tab.id !== id)
     const { [id]: _doc, ...documents } = state.documents
     const { [id]: _view, ...views } = state.views
@@ -278,6 +325,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       state.activeTabId === id ? (tabs[Math.min(index, tabs.length - 1)]?.id ?? HOME_TAB_ID) : state.activeTabId
     set({
       tabs,
+      closedTabs,
       documents,
       views,
       activeTabId,
@@ -301,14 +349,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     return id
   },
 
-  retargetToolPage: (tabId, toolId, title) => {
-    const other = get().tabs.find((tab) => tab.kind === 'toolpage' && tab.toolId === toolId && tab.id !== tabId)
-    if (other) {
-      get().closeTab(tabId)
-      set({ activeTabId: other.id })
-      return
+  openSettingsTab: () => {
+    const existing = get().tabs.find((tab) => tab.kind === 'settings')
+    if (existing) {
+      set({ activeTabId: existing.id })
+      return existing.id
     }
-    set((state) => ({ tabs: state.tabs.map((tab) => (tab.id === tabId && tab.kind === 'toolpage' ? { ...tab, toolId, title } : tab)) }))
+    const id = `settings-${++tabCounter}`
+    set((state) => ({ tabs: [...state.tabs, { id, kind: 'settings', title: 'Settings' }], activeTabId: id }))
+    return id
   },
 
   setActiveTab: (id) => {
@@ -323,9 +372,36 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       const to = tabs.findIndex((tab) => tab.id === toId)
       if (from < 0 || to < 0) return state
       const [moved] = tabs.splice(from, 1)
-      tabs.splice(to, 0, moved)
+      // Pinned tabs stay in front of the others: a tab can be moved within its own group only.
+      const pinnedCount = tabs.filter((tab) => tab.pinned).length
+      const at = moved.pinned ? Math.min(to, pinnedCount + 1) : Math.max(to, pinnedCount + 1)
+      tabs.splice(Math.max(1, at), 0, moved)
       return { tabs }
     })
+  },
+
+  pinTab: (id, pinned) => {
+    if (id === HOME_TAB_ID) return
+    set((state) => {
+      const target = state.tabs.find((tab) => tab.id === id)
+      if (!target || !!target.pinned === pinned) return state
+      const others = state.tabs.filter((tab) => tab.id !== HOME_TAB_ID && tab.id !== id)
+      const pinnedOthers = others.filter((tab) => tab.pinned)
+      const unpinnedOthers = others.filter((tab) => !tab.pinned)
+      const changed = { ...target, pinned }
+      const home = state.tabs.find((tab) => tab.id === HOME_TAB_ID)
+      if (!home) return state
+      // Newly pinned goes last among the pinned; newly unpinned goes first among the others.
+      const tabs = [home, ...pinnedOthers, changed, ...unpinnedOthers]
+      return { tabs }
+    })
+  },
+
+  popClosedTab: () => {
+    const closed = get().closedTabs
+    const last = closed[closed.length - 1]
+    if (last) set({ closedTabs: closed.slice(0, -1) })
+    return last
   },
 
   patchView: (id, patch) =>
@@ -376,10 +452,10 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   setRecents: (recents) => set({ recents }),
 
-  notify: (intent, text) => {
+  notify: (intent, text, action) => {
     const id = ++noticeCounter
-    set((state) => ({ notices: [...state.notices.slice(-3), { id, intent, text }] }))
-    setTimeout(() => get().dismissNotice(id), 6000)
+    set((state) => ({ notices: [...state.notices.slice(-3), { id, intent, text, action }] }))
+    setTimeout(() => get().dismissNotice(id), action ? 10000 : 6000)
   },
 
   dismissNotice: (id) => set((state) => ({ notices: state.notices.filter((n) => n.id !== id) })),

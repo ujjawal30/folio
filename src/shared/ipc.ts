@@ -46,6 +46,7 @@ export const IPC = {
   pdfaProfile: 'pdfa:profile',
   appearanceGet: 'appearance:get',
   appearanceSetTheme: 'appearance:set-theme',
+  appearanceSetAccent: 'appearance:set-accent',
   appearanceChanged: 'appearance:changed',
   appQuit: 'app:quit',
   windowFullScreen: 'window:full-screen',
@@ -53,11 +54,51 @@ export const IPC = {
   printPages: 'file:print',
   clipboardRead: 'clipboard:read',
   clipboardWriteImage: 'clipboard:write-image',
+  clipboardWriteText: 'clipboard:write-text',
+  revealInFolder: 'file:reveal',
   fontsList: 'fonts:list',
   fontsRead: 'fonts:read',
   defaultPdfCheck: 'app:default-pdf-check',
-  defaultPdfOpenSettings: 'app:default-pdf-settings'
+  defaultPdfOpenSettings: 'app:default-pdf-settings',
+  updateGet: 'update:get',
+  updateCheck: 'update:check',
+  updateInstall: 'update:install',
+  updateSetAuto: 'update:set-auto',
+  updateChanged: 'update:changed',
+  updateTestSet: 'update:test-set',
+  updateTestInstalls: 'update:test-installs'
 } as const
+
+/** Where the app is in the update cycle. */
+export type UpdatePhase =
+  /** Not a packaged install (a dev run or the test harness), so there is nothing to update. */
+  | 'unavailable'
+  | 'idle'
+  | 'checking'
+  | 'downloading'
+  /** The new version is downloaded and waits for a restart. */
+  | 'ready'
+  | 'error'
+
+export interface UpdateStatus {
+  phase: UpdatePhase
+  /** The version that is running. */
+  current: string
+  /** Whether Folio looks for an update by itself when it starts. */
+  autoCheck: boolean
+  /** The newer version, once one is known (downloading, ready). */
+  version?: string
+  /** 0 to 100 while downloading. */
+  percent?: number
+  /** Release notes for the newer version, as plain text. */
+  notes?: string
+  /** Why it failed, or why updates are unavailable. */
+  message?: string
+  /** When the last check finished (ms since 1970). */
+  checkedAt?: number
+  /** After a check that found nothing newer. */
+  upToDate?: boolean
+}
 
 /** A TrueType font installed in Windows; `id` is what `readSystemFont` takes. */
 export interface SystemFont {
@@ -70,13 +111,18 @@ export interface SystemFont {
 /** Which light/dark setting the window follows. */
 export type ThemeSource = 'system' | 'light' | 'dark'
 
+/** Which accent colour the app uses: its own orange, or the one Windows is set to. */
+export type AccentSource = 'folio' | 'system'
+
 /** How Windows is set up for colour, which the app's theme is built from. */
 export interface Appearance {
   themeSource: ThemeSource
   /** True when the window is showing dark colours (the setting resolved against Windows). */
   dark: boolean
-  /** The Windows accent colour as #RRGGBB. */
+  /** The Windows accent colour as #RRGGBB (used when `accentSource` is 'system'). */
   accent: string
+  /** Whether the theme uses Folio's own orange or the Windows accent colour. */
+  accentSource: AccentSource
 }
 
 /** Page pictures to print through the system print dialog. */
@@ -398,6 +444,8 @@ export interface FolioApi {
   getAppearance(): Promise<Appearance>
   /** Chooses whether the window follows Windows, or is always light or dark. Resolves to the new appearance. */
   setThemeSource(source: ThemeSource): Promise<Appearance>
+  /** Chooses Folio's orange or the Windows accent colour for buttons and highlights. */
+  setAccentSource(source: AccentSource): Promise<Appearance>
   onAppearanceChanged(listener: (appearance: Appearance) => void): () => void
   /** Quits the app (asking about unsaved changes first). */
   quit(): void
@@ -409,6 +457,10 @@ export interface FolioApi {
   readClipboard(): Promise<ClipboardContent>
   /** Puts a PNG picture on the clipboard. Resolves to false if that did not work. */
   writeClipboardImage(png: Uint8Array): Promise<boolean>
+  /** Puts text on the clipboard. Resolves to false if that did not work. */
+  writeClipboardText(text: string): Promise<boolean>
+  /** Shows a file in Windows Explorer, selected. Resolves to false if the file is not there. */
+  revealInFolder(path: string): Promise<boolean>
   /** The TrueType fonts installed in Windows. */
   listSystemFonts(): Promise<SystemFont[]>
   /** The bytes of one of the listed fonts, or null. */
@@ -417,4 +469,18 @@ export interface FolioApi {
   isDefaultPdfViewer(): Promise<boolean>
   /** Opens Windows Settings → Default apps so the user can choose this app. */
   openDefaultAppsSettings(): Promise<void>
+  /** The version of the running app (from package.json). */
+  appVersion: string
+  getUpdateStatus(): Promise<UpdateStatus>
+  /** Looks for an update now (an update that is found is downloaded). Resolves to the status after the check. */
+  checkForUpdates(): Promise<UpdateStatus>
+  /** Quits and installs the downloaded update, then starts the new version. Ask about unsaved changes first. */
+  installUpdate(): void
+  /** Turns the check at start-up on or off. */
+  setAutoUpdate(on: boolean): Promise<UpdateStatus>
+  onUpdateStatus(listener: (status: UpdateStatus) => void): () => void
+  /** Test harness only: shows this status as if the updater had reported it. */
+  testSetUpdateStatus(status: Partial<UpdateStatus>): Promise<UpdateStatus>
+  /** Test harness only: how many times an install was asked for (the test app does not really install). */
+  testUpdateInstalls(): Promise<number>
 }

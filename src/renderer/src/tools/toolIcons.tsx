@@ -1,11 +1,11 @@
 import {
   ArrowExport20Regular,
+  ArrowSync20Regular,
   Chat20Regular,
   FolderZip20Regular,
   DocumentAdd20Regular,
   Grid20Regular,
   DocumentCheckmark20Regular,
-  DocumentEdit20Regular,
   DocumentMultiple20Regular,
   DocumentSignature20Regular,
   DocumentTableSearch20Regular,
@@ -16,6 +16,7 @@ import {
   ScanText20Regular,
   Tag20Regular,
   TextEditStyle20Regular,
+  Textbox20Regular,
   ContentView20Regular,
   Certificate20Regular
 } from '@fluentui/react-icons'
@@ -30,7 +31,7 @@ const ICONS: Record<string, React.ComponentType> = {
   comment: Chat20Regular,
   compare: DocumentTableSearch20Regular,
   'fill-sign': DocumentSignature20Regular,
-  'prepare-form': DocumentEdit20Regular,
+  'prepare-form': Textbox20Regular,
   certificates: Certificate20Regular,
   protect: LockClosed20Regular,
   redact: EyeOff20Regular,
@@ -39,8 +40,10 @@ const ICONS: Record<string, React.ComponentType> = {
   'scan-ocr': ScanText20Regular,
   compress: FolderZip20Regular,
   standards: DocumentCheckmark20Regular,
-  'convert-to-pdf': DocumentAdd20Regular
+  'convert-to-pdf': ArrowSync20Regular
 }
+
+export const hasToolIcon = (id: string): boolean => id in ICONS
 
 export function ToolIcon({ id }: { id: string }): React.JSX.Element {
   const Icon = ICONS[id] ?? ContentView20Regular

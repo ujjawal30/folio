@@ -1,21 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Input, makeStyles, mergeClasses, Spinner, Text, Toolbar, ToolbarButton, tokens, Tooltip } from '@fluentui/react-components'
-import {
-  ArrowDown20Regular,
-  ArrowUp20Regular,
-  BookmarkAdd20Regular,
-  ChevronDown16Regular,
-  ChevronRight16Regular,
-  Delete20Regular,
-  Dismiss20Regular,
-  Edit20Regular,
-  TextIndentDecrease20Regular,
-  TextIndentIncrease20Regular
-} from '@fluentui/react-icons'
+import { Input, makeStyles, mergeClasses, Spinner, Text, Toolbar, ToolbarButton, tokens, Tooltip } from '@fluentui/react-components'
+import { ArrowDown20Regular, ArrowUp20Regular, BookmarkAdd20Regular, ChevronDown16Regular, ChevronRight16Regular, Delete20Regular, Edit20Regular, TextIndentDecrease20Regular, TextIndentIncrease20Regular } from '@fluentui/react-icons'
 import { getEngine } from '../engine/pdfiumEngine'
 import type { OutlineItem } from '../engine/types'
 import { changeOutline } from '../store/outline'
 import { useWorkspace } from '../store/workspace'
+import { PanelHeader } from '../ui'
 
 const useStyles = makeStyles({
   panel: {
@@ -27,7 +17,6 @@ const useStyles = makeStyles({
     borderRight: `1px solid ${tokens.colorNeutralStroke2}`
   },
   embedded: { width: '100%', flex: 1, minHeight: 0, borderRight: 'none', backgroundColor: 'transparent' },
-  header: { padding: `${tokens.spacingHorizontalM} ${tokens.spacingHorizontalM} 0` },
   tools: { padding: `${tokens.spacingVerticalXXS} ${tokens.spacingHorizontalS}`, flexWrap: 'wrap' },
   list: { flex: 1, overflowY: 'auto', padding: `0 ${tokens.spacingHorizontalS} ${tokens.spacingHorizontalM}` },
   row: {
@@ -281,12 +270,7 @@ export function OutlinePanel({ tabId, embedded, onClose }: { tabId: string; embe
 
   return (
     <aside className={mergeClasses(styles.panel, embedded && styles.embedded)} aria-label="Bookmarks">
-      <div className={styles.header} style={onClose ? { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS } : undefined}>
-        {onClose && <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close Bookmarks" onClick={onClose} />}
-        <Text weight="semibold" size={onClose ? 400 : undefined}>
-          Bookmarks
-        </Text>
-      </div>
+      <PanelHeader title="Bookmarks" onClose={onClose} />
       <Toolbar className={styles.tools} size="small" aria-label="Bookmark tools">
         {tool(selected ? 'Add a bookmark for this page, beside the selected one' : 'Add a bookmark for this page', <BookmarkAdd20Regular />, items !== null, add)}
         {tool('Rename', <Edit20Regular />, hasSelection, () => selected && setRenaming(idOf(selected)))}

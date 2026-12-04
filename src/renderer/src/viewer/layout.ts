@@ -2,8 +2,9 @@ import type { PageSize } from '../engine/types'
 
 /** CSS pixels per PDF point at 100% zoom (96 dpi screen, 72 points per inch). */
 export const CSS_PX_PER_POINT = 96 / 72
-export const PAGE_GAP = 12
-export const PAGE_PADDING = 16
+// Pages get room: wider gutters at the edges and between pages.
+export const PAGE_GAP = 16
+export const PAGE_PADDING = 24
 
 export type PageArrangement = 'single' | 'two'
 export type ViewTurn = 0 | 90 | 180 | 270

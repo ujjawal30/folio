@@ -65,15 +65,7 @@ const useStyles = makeStyles({
   },
   grip: { position: 'absolute', zIndex: 26, pointerEvents: 'auto', touchAction: 'none' },
   arm: { position: 'absolute', zIndex: 26, width: '1px', backgroundColor: tokens.colorBrandStroke1, pointerEvents: 'none' },
-  round: { borderRadius: '50%' },
-  handle: {
-    boxSizing: 'border-box',
-    width: `${HANDLE}px`,
-    height: `${HANDLE}px`,
-    backgroundColor: 'white',
-    border: `1.5px solid ${tokens.colorBrandStroke1}`,
-    borderRadius: '2px'
-  }
+  round: { borderRadius: '50%' }
 })
 
 const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`

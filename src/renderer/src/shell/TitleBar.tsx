@@ -1,12 +1,13 @@
-import { useState } from 'react'
-import { makeStyles, mergeClasses, tokens, Tooltip } from '@fluentui/react-components'
-import { Dismiss12Regular, Home20Regular, Star16Filled, Star16Regular } from '@fluentui/react-icons'
-import { useWorkspace, type Tab } from '../store/workspace'
-import { requestCloseTab } from '../store/edits'
-import { useMarkup } from '../store/markup'
-import { ToolIcon } from '../tools/toolIcons'
-import { surfaces, layout } from '../theme/surfaces'
-import { CreateButton, MainMenu } from './MainMenu'
+import { Button, makeStyles, mergeClasses, Menu, MenuList, MenuPopover, MenuTrigger, tokens, Tooltip } from '@fluentui/react-components'
+import { Add16Regular, Navigation20Regular } from '@fluentui/react-icons'
+import { CREATE_MENU, MAIN_MENU, type MenuNode } from '../commands/menus'
+import { useCommandContext } from '../commands/registry'
+import { surfaces } from '../theme/surfaces'
+import { layout } from '../theme/surfaces'
+import { MenuTree } from './MenuTree'
+import { ActivityButton } from './ActivityButton'
+import { AllTabsMenu, TabStrip } from './TabStrip'
+import { UpdateButton } from './UpdatePrompt'
 
 const useStyles = makeStyles({
   bar: {
@@ -16,209 +17,67 @@ const useStyles = makeStyles({
     flexShrink: 0,
     boxSizing: 'border-box',
     // Keep clear of the native minimise / maximise / close buttons: whatever the window reports as outside its title bar area.
-    paddingRight: 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)))',
+    // Plus a little air, so the app's own buttons do not touch the window's minimise button.
+    paddingRight: 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 8px)',
     paddingLeft: tokens.spacingHorizontalXS,
-    gap: tokens.spacingHorizontalXS,
+    gap: tokens.spacingHorizontalS,
     userSelect: 'none',
     backgroundColor: surfaces.titleBar
   },
-  menu: { alignSelf: 'center', flexShrink: 0 },
-  create: { alignSelf: 'center', flexShrink: 0, marginLeft: tokens.spacingHorizontalXS },
-  tabs: {
-    display: 'flex',
-    alignItems: 'flex-end',
-    minWidth: 0,
-    height: '100%',
-    gap: '2px',
-    overflow: 'hidden'
-  },
-  tab: {
-    position: 'relative',
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalXS,
-    boxSizing: 'border-box',
-    height: `${layout.titleBarHeight - 4}px`,
-    minWidth: '40px',
-    maxWidth: '220px',
-    flexShrink: 1,
-    padding: `0 ${tokens.spacingHorizontalXS} 0 ${tokens.spacingHorizontalM}`,
-    border: 'none',
-    borderRadius: `${tokens.borderRadiusLarge} ${tokens.borderRadiusLarge} 0 0`,
-    backgroundColor: 'transparent',
-    color: tokens.colorNeutralForeground2,
-    fontFamily: 'inherit',
-    fontSize: tokens.fontSizeBase300,
-    cursor: 'default',
-    ':hover': { backgroundColor: surfaces.hover }
-  },
-  homeTab: { flexShrink: 0, padding: `0 ${tokens.spacingHorizontalM}` },
-  active: {
-    backgroundColor: surfaces.activeTab,
-    color: tokens.colorNeutralForeground1,
-    ':hover': { backgroundColor: surfaces.activeTab }
-  },
-  dragOver: { boxShadow: `inset 2px 0 0 ${tokens.colorBrandStroke1}` },
-  title: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' },
-  iconButton: {
-    display: 'grid',
-    placeItems: 'center',
-    width: '22px',
-    height: '22px',
-    flexShrink: 0,
-    border: 'none',
-    borderRadius: tokens.borderRadiusSmall,
-    backgroundColor: 'transparent',
-    color: 'inherit',
-    cursor: 'pointer',
-    ':hover': { backgroundColor: surfaces.pressed }
-  },
-  starred: { color: tokens.colorPaletteMarigoldForeground2 }
+  centred: { alignSelf: 'center', flexShrink: 0, display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
+  grow: { flex: 1, minWidth: '24px', height: '100%' }
 })
 
-/** The favourite star of a document tab: stored as a pinned recent file. */
-function StarButton({ path }: { path: string }): React.JSX.Element | null {
-  const styles = useStyles()
-  const pinned = useWorkspace((s) => s.recents.find((recent) => recent.path === path)?.pinned ?? false)
-  const setRecents = useWorkspace((s) => s.setRecents)
-  if (!path) return null
-  return (
-    <Tooltip content={pinned ? 'Remove from favourites' : 'Add to favourites'} relationship="label">
-      <button
-        className={mergeClasses(styles.iconButton, pinned && styles.starred)}
-        aria-label={pinned ? 'Remove from favourites' : 'Add to favourites'}
-        aria-pressed={pinned}
-        onClick={async (event) => {
-          event.stopPropagation()
-          setRecents(await window.api.pinRecent(path, !pinned))
-        }}
-      >
-        {pinned ? <Star16Filled /> : <Star16Regular />}
-      </button>
-    </Tooltip>
-  )
-}
+/** What the "+" button offers: a new tab (Home), opening a file, and the Create entries. */
+const NEW_MENU: MenuNode[] = [
+  { kind: 'item', command: 'window.newTab' },
+  { kind: 'item', command: 'file.open' },
+  { kind: 'divider' },
+  ...CREATE_MENU
+]
 
-function TabButton({ tab, dragging }: { tab: Tab; dragging: ReturnType<typeof useDrag> }): React.JSX.Element {
-  const styles = useStyles()
-  const activeTabId = useWorkspace((s) => s.activeTabId)
-  const setActiveTab = useWorkspace((s) => s.setActiveTab)
-  const path = useWorkspace((s) => s.documents[tab.id]?.path ?? '')
-  const isActive = tab.id === activeTabId
-  const isHome = tab.kind === 'home'
-  const dirty = useMarkup((s) => s.docs[tab.id]?.dirty ?? false)
-
-  return (
-    <div
-      role="tab"
-      aria-selected={isActive}
-      tabIndex={0}
-      title={isHome ? 'Home' : tab.title}
-      aria-label={isHome ? 'Home' : undefined}
-      className={mergeClasses(
-        'no-drag',
-        styles.tab,
-        isHome && styles.homeTab,
-        isActive && styles.active,
-        dragging.overId === tab.id && dragging.dragId !== tab.id && styles.dragOver
-      )}
-      draggable={!isHome}
-      onDragStart={() => dragging.start(tab.id)}
-      onDragOver={(event) => {
-        if (!isHome && dragging.dragId) {
-          event.preventDefault()
-          dragging.over(tab.id)
-        }
-      }}
-      onDrop={(event) => {
-        event.preventDefault()
-        dragging.drop(tab.id)
-      }}
-      onDragEnd={dragging.end}
-      onClick={() => setActiveTab(tab.id)}
-      onAuxClick={(event) => {
-        if (event.button === 1 && !isHome) void requestCloseTab(tab.id)
-      }}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          setActiveTab(tab.id)
-        } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft' || event.key === 'Home' || event.key === 'End') {
-          // Arrow keys move between the tabs, as in any tab strip.
-          const strip = [...(event.currentTarget.parentElement?.querySelectorAll<HTMLElement>(':scope > [role="tab"]') ?? [])]
-          const at = strip.indexOf(event.currentTarget)
-          const next =
-            event.key === 'Home' ? 0 : event.key === 'End' ? strip.length - 1 : (at + (event.key === 'ArrowRight' ? 1 : -1) + strip.length) % strip.length
-          event.preventDefault()
-          strip[next]?.focus()
-        }
-      }}
-    >
-      {isHome && <Home20Regular />}
-      {tab.kind === 'toolpage' && tab.toolId && <ToolIcon id={tab.toolId} />}
-      {tab.kind === 'document' && <StarButton path={path} />}
-      {!isHome && (
-        <span className={styles.title}>
-          {dirty ? '● ' : ''}
-          {tab.title}
-        </span>
-      )}
-      {!isHome && (
-        <button
-          className={styles.iconButton}
-          aria-label={`Close ${tab.title}`}
-          onClick={(event) => {
-            event.stopPropagation()
-            void requestCloseTab(tab.id)
-          }}
-        >
-          <Dismiss12Regular />
-        </button>
-      )}
-    </div>
-  )
-}
-
-function useDrag() {
-  const moveTab = useWorkspace((s) => s.moveTab)
-  const [dragId, setDragId] = useState<string | null>(null)
-  const [overId, setOverId] = useState<string | null>(null)
-  return {
-    dragId,
-    overId,
-    start: (id: string) => setDragId(id),
-    over: (id: string) => setOverId(id),
-    drop: (id: string) => {
-      if (dragId) moveTab(dragId, id)
-      setDragId(null)
-      setOverId(null)
-    },
-    end: () => {
-      setDragId(null)
-      setOverId(null)
-    }
-  }
-}
-
-/** One row at the top of the window: Menu, Home, the tabs, Create, and room for the window buttons. */
+/**
+ * The window's top row: the tabs (Home first, then pinned tabs, then documents), "+" for a new tab or
+ * a new document, the all-tabs list, and the app menu at the right, clear of the native window buttons. The
+ * empty stretch between the tabs and the buttons drags the window.
+ */
 export function TitleBar(): React.JSX.Element {
   const styles = useStyles()
-  const tabs = useWorkspace((s) => s.tabs)
-  const dragging = useDrag()
-
+  const ctx = useCommandContext()
   return (
     <header className={mergeClasses('drag-region', styles.bar)}>
-      <div className={styles.menu}>
-        <MainMenu />
+      <TabStrip />
+      <div className={styles.centred}>
+        <Menu>
+          <MenuTrigger disableButtonEnhancement>
+            <Tooltip content="New tab" relationship="label">
+              <Button className="no-drag" appearance="subtle" size="small" icon={<Add16Regular />} aria-label="New tab or document" />
+            </Tooltip>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuTree nodes={NEW_MENU} ctx={ctx} />
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <AllTabsMenu />
       </div>
-      <div className={styles.tabs} role="tablist" aria-label="Open documents">
-        {tabs.map((tab) => (
-          <TabButton key={tab.id} tab={tab} dragging={dragging} />
-        ))}
-      </div>
-      <div className={styles.create}>
-        <CreateButton />
+      <div className={styles.grow} />
+      <div className={styles.centred}>
+        <UpdateButton />
+        <ActivityButton />
+        <Menu>
+          <MenuTrigger disableButtonEnhancement>
+            <Tooltip content="Menu" relationship="label">
+              <Button className="no-drag" appearance="subtle" size="medium" icon={<Navigation20Regular />} aria-label="Menu" />
+            </Tooltip>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuTree nodes={MAIN_MENU} ctx={ctx} />
+            </MenuList>
+          </MenuPopover>
+        </Menu>
       </div>
     </header>
   )

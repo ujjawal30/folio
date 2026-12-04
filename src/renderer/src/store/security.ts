@@ -1,4 +1,3 @@
-import { create } from 'zustand'
 import { PdfAnnotationSubtype } from '@embedpdf/models'
 import { getEngine } from '../engine/pdfiumEngine'
 import {
@@ -8,6 +7,7 @@ import {
   type HiddenOptions,
   type PdfAnnotationObject
 } from '../engine/types'
+import { trackOutcome } from './activity'
 import { allAnnotations, useMarkup } from './markup'
 import { runChange } from './pages'
 import { guard } from './permissions'
@@ -35,8 +35,8 @@ export const failed = (error: Error): { ok: false; message: string; code?: strin
   code: error instanceof PdfError ? error.code : undefined
 })
 
-const notify = (intent: 'info' | 'warning' | 'error', text: string): void =>
-  useWorkspace.getState().notify(intent, text)
+const notify = (intent: 'info' | 'warning' | 'error', text: string, action?: { label: string; run(): void }): void =>
+  useWorkspace.getState().notify(intent, text, action)
 
 // --- Passwords and permissions ----------------------------------------------
 
@@ -116,8 +116,8 @@ function describe(report: CleanReport): string {
   return parts.join('; ')
 }
 
-function announce(report: CleanReport, what: string, saving = 'Save the file to keep the change.'): void {
-  notify('info', `${what}: ${describe(report)}. ${saving}`)
+function announce(report: CleanReport, what: string, saving = 'Save the file to keep the change.', action?: { label: string; run(): void }): void {
+  notify('info', `${what}: ${describe(report)}. ${saving}`, action)
   if (report.protectionRemoved) {
     notify('warning', 'The password protection was removed from this file. Use Protect to set it again before saving.')
   }
@@ -125,7 +125,12 @@ function announce(report: CleanReport, what: string, saving = 'Save the file to 
 }
 
 /** Permanently applies the tab's redaction marks. Undo brings the file back until the tab is closed. */
-export async function applyRedactionsTab(tabId: string, hidden?: HiddenOptions): Promise<Outcome<{ report: CleanReport }>> {
+export function applyRedactionsTab(tabId: string, hidden?: HiddenOptions): Promise<Outcome<{ report: CleanReport }>> {
+  const name = useWorkspace.getState().documents[tabId]?.name ?? 'the document'
+  return trackOutcome(`Applying redactions to ${name}`, tabId, () => applyRedactionsNow(tabId, hidden))
+}
+
+async function applyRedactionsNow(tabId: string, hidden?: HiddenOptions): Promise<Outcome<{ report: CleanReport }>> {
   if (!guard(tabId, 'modify')) return { ok: false, message: 'Redaction is not allowed on this document.' }
   let report: CleanReport | undefined
   const error = await runChange(tabId, 'Apply redactions', async (before, info) => {
@@ -138,7 +143,7 @@ export async function applyRedactionsTab(tabId: string, hidden?: HiddenOptions):
   const redacted = useWorkspace.getState().documents[tabId]
   const copyName = redacted ? `${redacted.name.replace(/.pdf$/i, '')}_redacted.pdf` : undefined
   if (copyName) useWorkspace.getState().updateDocument(tabId, { saveAsName: copyName })
-  announce(report, 'Redaction complete', copyName ? `Saving makes a copy named ${copyName}; the original file is not changed.` : undefined)
+  announce(report, 'Redaction complete', copyName ? `Saving makes a copy named ${copyName}; the original file is not changed.` : undefined, { label: 'Undo', run: () => void import('./edits').then((edits) => edits.undo(tabId)) })
   return { ok: true, report }
 }
 

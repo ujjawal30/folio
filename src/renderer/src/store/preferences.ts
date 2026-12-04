@@ -1,10 +1,28 @@
 import { create } from 'zustand'
+import { useWorkspace } from './workspace'
 import { PAGE_UNITS, type PageUnit } from './measure'
 
-/** Whether the Preferences dialog is showing. */
-export const usePreferencesDialog = create<{ open: boolean }>(() => ({ open: false }))
-export const openPreferences = (): void => usePreferencesDialog.setState({ open: true })
-export const closePreferences = (): void => usePreferencesDialog.setState({ open: false })
+/** The sections of the Settings tab. */
+export const SETTINGS_SECTIONS = [
+  { id: 'appearance', label: 'Appearance' },
+  { id: 'viewing', label: 'Viewing' },
+  { id: 'units', label: 'Units' },
+  { id: 'tools', label: 'Tools' },
+  { id: 'files', label: 'Files' },
+  { id: 'shortcuts', label: 'Shortcuts' },
+  { id: 'trust', label: 'Trust and signatures' },
+  { id: 'about', label: 'About' }
+] as const
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']
+
+/** Which section the Settings tab is showing. */
+export const useSettingsPage = create<{ section: SettingsSection }>(() => ({ section: 'appearance' }))
+
+/** Opens the Settings tab (at a section, if asked). The tab is a singleton, so asking again goes to the one that is open. */
+export function openSettings(section?: SettingsSection): void {
+  if (section) useSettingsPage.setState({ section })
+  useWorkspace.getState().openSettingsTab()
+}
 
 export type DefaultZoom = 'fit-width' | 'fit-page' | 'actual'
 
@@ -18,11 +36,26 @@ export interface Settings {
   defaultLayout: 'single' | 'two'
   /** The page size shown at the bottom left of the page area. */
   showSizeBadge: boolean
+  /** Reopen the documents that were open when Folio was last closed. */
+  restoreSession: boolean
+  /** Keys the user has moved: command id to the new shortcut ("Ctrl+Shift+K"). The others keep their own. */
+  shortcuts: Record<string, string>
+  /** Play no animations, whatever Windows says. */
+  reduceMotion: boolean
 }
 
-export const DEFAULT_SETTINGS: Settings = { units: 'in', defaultZoom: 'fit-width', defaultLayout: 'single', showSizeBadge: true }
+export const DEFAULT_SETTINGS: Settings = { units: 'in', defaultZoom: 'fit-width', defaultLayout: 'single', showSizeBadge: true, restoreSession: true, shortcuts: {}, reduceMotion: false }
 
 const STORAGE_KEY = 'folio.settings'
+
+/** Keeps only entries that are a command id with a shortcut written as text (a damaged file must not break the keys). */
+function cleanShortcuts(value: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (value && typeof value === 'object') {
+    for (const [id, combo] of Object.entries(value as Record<string, unknown>)) if (typeof combo === 'string' && combo.length > 0 && combo.length < 40) out[id] = combo
+  }
+  return out
+}
 
 function load(): Settings {
   try {
@@ -31,7 +64,10 @@ function load(): Settings {
       units: PAGE_UNITS.includes(saved.units as PageUnit) ? (saved.units as PageUnit) : DEFAULT_SETTINGS.units,
       defaultZoom: ['fit-width', 'fit-page', 'actual'].includes(saved.defaultZoom as string) ? (saved.defaultZoom as DefaultZoom) : DEFAULT_SETTINGS.defaultZoom,
       defaultLayout: saved.defaultLayout === 'two' ? 'two' : 'single',
-      showSizeBadge: saved.showSizeBadge !== false
+      showSizeBadge: saved.showSizeBadge !== false,
+      restoreSession: saved.restoreSession !== false,
+      shortcuts: cleanShortcuts(saved.shortcuts),
+      reduceMotion: saved.reduceMotion === true
     }
   } catch {
     return DEFAULT_SETTINGS

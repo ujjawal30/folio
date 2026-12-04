@@ -2,13 +2,16 @@ import { app } from 'electron'
 import { readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ThemeSource } from '@shared/ipc'
+import type { AccentSource, ThemeSource } from '@shared/ipc'
 
 interface Settings {
   themeSource: ThemeSource
+  accentSource: AccentSource
+  /** Look for a new version when the app starts. */
+  autoUpdate: boolean
 }
 
-const DEFAULTS: Settings = { themeSource: 'system' }
+const DEFAULTS: Settings = { themeSource: 'system', accentSource: 'folio', autoUpdate: true }
 
 let cache: Settings | null = null
 
@@ -20,7 +23,8 @@ export function getSettings(): Settings {
   try {
     const parsed = JSON.parse(readFileSync(settingsPath(), 'utf8')) as Partial<Settings>
     const themeSource = parsed.themeSource === 'light' || parsed.themeSource === 'dark' ? parsed.themeSource : 'system'
-    cache = { themeSource }
+    const accentSource: AccentSource = parsed.accentSource === 'system' ? 'system' : 'folio'
+    cache = { themeSource, accentSource, autoUpdate: parsed.autoUpdate !== false }
   } catch {
     cache = { ...DEFAULTS }
   }

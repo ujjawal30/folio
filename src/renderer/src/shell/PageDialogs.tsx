@@ -1,69 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  Button,
-  Checkbox,
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogSurface,
-  DialogTitle,
-  Field,
-  Input,
-  makeStyles,
-  Radio,
-  RadioGroup,
-  Select,
-  Spinner,
-  Text,
-  tokens,
-  Tooltip
-} from '@fluentui/react-components'
-import { ArrowDown20Regular, ArrowUp20Regular, Dismiss20Regular } from '@fluentui/react-icons'
+import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, makeStyles, Radio, RadioGroup, Select, Spinner, Text, tokens } from '@fluentui/react-components'
 import { PdfError } from '../engine/types'
-import {
-  closePageDialogs,
-  combineIntoNewTab,
-  countPages,
-  extractToNewTab,
-  formatPageRanges,
-  insertPagesFromFile,
-  parsePageRanges,
-  replacePagesFromFile,
-  splitToFolder,
-  usePageDialogs
-} from '../store/pages'
+import { closePageDialogs, countPages, extractToNewTab, formatPageRanges, insertPagesFromFile, parsePageRanges, replacePagesFromFile, splitToFolder, usePageDialogs } from '../store/pages'
 import { useWorkspace } from '../store/workspace'
 
 const useStyles = makeStyles({
   content: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
-  list: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalS,
-    maxHeight: '340px',
-    overflowY: 'auto',
-    padding: tokens.spacingHorizontalXS
-  },
-  row: {
-    display: 'grid',
-    gridTemplateColumns: 'auto minmax(0, 1fr) 140px auto',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    padding: tokens.spacingHorizontalS,
-    borderRadius: tokens.borderRadiusMedium,
-    border: `1px solid ${tokens.colorNeutralStroke2}`
-  },
   name: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  muted: { color: tokens.colorNeutralForeground3 },
-  rowActions: { display: 'flex', gap: '2px' },
-  passwordRow: { gridColumn: '2 / span 3' },
-  empty: {
-    padding: tokens.spacingVerticalXL,
-    textAlign: 'center',
-    border: `1px dashed ${tokens.colorNeutralStroke1}`,
-    borderRadius: tokens.borderRadiusLarge
-  }
+  muted: { color: tokens.colorNeutralForeground3 }
 })
 
 const baseName = (name: string): string => name.replace(/\.pdf$/i, '')

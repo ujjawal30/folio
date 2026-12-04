@@ -14,8 +14,6 @@ import { newAnnotationBase } from '../store/edits'
 import { readMeasurement, type MeasureKind, type MeasureScale } from '../store/measure'
 import type { RedactSettings, StampName, ToolId, ToolStyle } from './markupTools'
 
-type Base = ReturnType<typeof newAnnotationBase>
-
 export const NOTE_SIZE = 24
 
 export const rect = (x: number, y: number, width: number, height: number): Rect => ({

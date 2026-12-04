@@ -1,6 +1,7 @@
 import { PdfAnnotationSubtype } from '@embedpdf/models'
 import type { RecentFile } from '@shared/ipc'
 import { TOOLS } from '@shared/tools'
+import { checkForUpdatesNow, useUpdates } from '../store/updates'
 import { useMarkup, allAnnotations } from '../store/markup'
 import { openCompressDialog } from '../store/compress'
 import { createBlankPdf, openCreateDialog } from '../store/convert'
@@ -10,7 +11,7 @@ import { printDocument, setReadMode, toggleFullScreen } from '../store/frame'
 import { addPicture } from '../store/imageedit'
 import { openPdfaDialog } from '../store/pdfa'
 import { toggleReadAloud } from '../store/readAloud'
-import { openPreferences } from '../store/preferences'
+import { openSettings } from '../store/preferences'
 import { openApplyDialog, openFindDialog, openProtectDialog, openSanitizeDialog } from '../store/security'
 import { showSignatureDetails, openSignDialog } from '../store/signing'
 import {
@@ -37,6 +38,8 @@ import {
   stepMatch,
   zoomBy
 } from '../store/actions'
+import { openShortcuts, togglePalette } from '../store/palette'
+import { newTab, reopenClosedTab } from '../store/tabs'
 import { useWorkspace, type RightPanelId, type ViewState } from '../store/workspace'
 
 /**
@@ -106,6 +109,9 @@ function def(command: Command): void {
 
 export const getCommand = (id: string): Command | undefined => COMMANDS.get(id)
 
+/** Every command, in the order they were defined (for the command palette and the parity test). */
+export const allCommands = (): Command[] => [...COMMANDS.values()]
+
 export function isEnabled(command: Command, ctx: CommandContext): boolean {
   if (command.needsDocument && !ctx.hasDocument) return false
   return command.enabled ? command.enabled(ctx) : true
@@ -132,7 +138,7 @@ def({ id: 'file.saveAs', label: 'Save as…', shortcut: 'Ctrl+Shift+S', needsDoc
 def({ id: 'file.print', label: 'Print…', shortcut: 'Ctrl+P', needsDocument: true, run: (c) => void printDocument(c.tabId) })
 def({ id: 'file.close', label: 'Close', shortcut: 'Ctrl+W', run: () => requestCloseActiveTab() })
 def({ id: 'file.properties', label: 'Document properties…', shortcut: 'Ctrl+D', needsDocument: true, run: (c) => showProperties(c.tabId) })
-def({ id: 'file.preferences', label: 'Preferences…', shortcut: 'Ctrl+K', run: () => openPreferences() })
+def({ id: 'file.preferences', label: 'Preferences…', shortcut: 'Ctrl+,', run: () => openSettings() })
 def({ id: 'file.quit', label: 'Exit application', shortcut: 'Ctrl+Q', run: () => window.api.quit() })
 
 def({ id: 'create.fromFile', label: 'PDF from file…', run: () => openCreateDialog() })
@@ -191,10 +197,25 @@ def({ id: 'window.home', label: 'Home', run: () => useWorkspace.getState().setAc
 def({ id: 'window.allTools', label: 'All tools', run: () => useWorkspace.getState().showHome('tools') })
 def({ id: 'window.nextTab', label: 'Next tab', shortcut: 'Ctrl+Tab', run: () => cycleTab(1) })
 def({ id: 'window.previousTab', label: 'Previous tab', shortcut: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) })
+def({ id: 'window.commandPalette', label: 'Command palette', shortcut: 'Ctrl+K', run: () => togglePalette() })
+def({ id: 'window.newTab', label: 'New tab', shortcut: 'Ctrl+T', run: () => newTab() })
+def({ id: 'window.reopenClosedTab', label: 'Reopen closed tab', shortcut: 'Ctrl+Shift+T', enabled: () => useWorkspace.getState().closedTabs.length > 0, run: () => void reopenClosedTab() })
+def({ id: 'help.shortcuts', label: 'Keyboard shortcuts', shortcut: 'Ctrl+/', run: () => openShortcuts() })
 def({
   id: 'help.about',
   label: 'About Folio',
-  run: () => useWorkspace.getState().notify('info', 'Folio 0.1.0, a PDF viewer and editor for Windows.')
+  run: () => useWorkspace.getState().notify('info', `Folio ${window.api.appVersion}, a PDF viewer and editor for Windows.`)
+})
+def({
+  id: 'help.checkForUpdates',
+  label: 'Check for updates',
+  // A dev run or test run has nothing to update.
+  enabled: () => useUpdates.getState().status?.phase !== 'unavailable',
+  run: () => {
+    // The result (checking, up to date, downloading, failed) shows on the About page.
+    openSettings('about')
+    void checkForUpdatesNow()
+  }
 })
 
 // --- Pages --------------------------------------------------------------------
@@ -209,6 +230,14 @@ def({ id: 'pages.rotateCw', label: 'Rotate clockwise', needsDocument: true, run:
 def({ id: 'pages.rotateCcw', label: 'Rotate counter-clockwise', needsDocument: true, run: (c) => void rotatePages(c.tabId, targetPages(c), 3) })
 def({ id: 'pages.delete', label: 'Delete pages', needsDocument: true, run: (c) => void deletePages(c.tabId, targetPages(c)) })
 def({ id: 'pages.insertFromFile', label: 'Insert pages from a file…', needsDocument: true, run: (c) => void chooseFileToInsert(c.tabId) })
+def({
+  id: 'pages.replace',
+  label: 'Replace pages from a file…',
+  needsDocument: true,
+  // Replacing works on pages chosen in Organize pages.
+  enabled: (c) => !!c.view?.organize && c.view.pageSelection.length > 0,
+  run: (c) => void chooseFileToInsert(c.tabId, targetPages(c))
+})
 def({ id: 'pages.insertBlank', label: 'Insert a blank page', needsDocument: true, run: (c) => void insertBlankPages(c.tabId, Math.max(...targetPages(c))) })
 def({
   id: 'pages.extract',
@@ -226,7 +255,7 @@ def({ id: 'pages.split', label: 'Split document…', needsDocument: true, run: (
 
 def({ id: 'protect.password', label: 'Protect with password…', needsDocument: true, run: (c) => openProtectDialog(c.tabId) })
 def({ id: 'protect.sanitize', label: 'Remove hidden information…', needsDocument: true, run: (c) => openSanitizeDialog(c.tabId) })
-def({ id: 'redact.mark', label: 'Redact text and images', needsDocument: true, run: (c) => enterMode(c.tabId, 'redact') })
+def({ id: 'redact.mark', label: 'Redact text and images', needsDocument: true, run: (c) => enterMode(c.tabId, 'redact', 'redact-text') })
 def({
   id: 'redact.find',
   label: 'Find text and redact…',

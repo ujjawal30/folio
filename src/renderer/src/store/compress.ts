@@ -1,6 +1,6 @@
-import { create } from 'zustand'
 import { getEngine } from '../engine/pdfiumEngine'
 import type { CompressOptions, CompressReport } from '../engine/types'
+import { trackOutcome } from './activity'
 import { runChange } from './pages'
 import { guard } from './permissions'
 import { failed, type Outcome } from './security'
@@ -52,8 +52,15 @@ export const COMPRESS_HIDDEN = {
   bookmarks: false
 }
 
-/** Reduces the tab's document. Undo brings the larger file back. `report` is null when nothing got smaller. */
-export async function compressTab(
+/** Reduces the tab's document. Undo brings the larger file back. `report` is null when nothing got smaller. Shows in the Activity centre. */
+export function compressTab(tabId: string, presetId: PresetId, removeHidden: boolean): Promise<Outcome<{ report: CompressReport | null }>> {
+  const name = useWorkspace.getState().documents[tabId]?.name ?? 'the document'
+  return trackOutcome(`Reducing the size of ${name}`, tabId, () => compressNow(tabId, presetId, removeHidden), {
+    message: (outcome) => (!outcome.ok ? undefined : outcome.report ? `${Math.max(0, Math.round((1 - outcome.report.after / Math.max(1, outcome.report.before)) * 100))}% smaller` : 'Nothing could be made smaller')
+  })
+}
+
+async function compressNow(
   tabId: string,
   presetId: PresetId,
   removeHidden: boolean

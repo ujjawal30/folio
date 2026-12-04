@@ -1,19 +1,13 @@
 import { useEffect, useState } from 'react'
 import { FluentProvider, makeStyles, Text, tokens } from '@fluentui/react-components'
 import { ArrowDownload48Regular } from '@fluentui/react-icons'
-import { HomePage } from './home/HomePage'
-import { PreferencesDialog } from './shell/PreferencesDialog'
 import { useWindowSync } from './store/frame'
-import { ToolPageHost } from './tools/ToolPageHost'
 import { NoticeStack } from './shell/NoticeStack'
 import { DocumentProperties } from './shell/DocumentProperties'
-import { PageDialogs } from './shell/PageDialogs'
-import { AdvancedDialogs } from './shell/AdvancedDialogs'
-import { ScanDialog } from './shell/ScanDialogs'
+import { Later, lazyNamed } from './shell/lazy'
 import { deleteSelectedWidgets, selectedWidgets, selectWidget, useFormAuthor } from './store/formauthor'
 import { useImageEdit } from './store/imageedit'
 import { clearObjectSelection, useObjectEdit } from './store/objectedit'
-import { SignatureDialog } from './shell/SignatureDialog'
 import { UnsavedDialog } from './shell/UnsavedDialog'
 import {
   confirmDiscard,
@@ -26,7 +20,8 @@ import {
 } from './store/edits'
 import { useMarkup } from './store/markup'
 import { PasswordDialog } from './shell/PasswordDialog'
-import { TitleBar } from './shell/TitleBar'
+import { ErrorSheet } from './shell/ErrorSheet'
+import { Shell } from './shell/Shell'
 import {
   closeSearch,
   cycleTab,
@@ -39,10 +34,27 @@ import {
   stepMatch,
   zoomBy
 } from './store/actions'
-import { HOME_TAB_ID, useWorkspace } from './store/workspace'
+import { activateTabNumber } from './store/tabs'
+import { openShortcuts } from './store/palette'
+import { setWorkbenchByNumber } from './store/workbench'
+import { TOOL_HOTKEYS } from './viewer/toolActions'
+import { restoreSession, startSessionSaving } from './store/session'
+import { useWorkspace } from './store/workspace'
 import { useAppearanceSync, useFluentTheme } from './theme/appearance'
 import { runCommand } from './commands/registry'
-import { DocumentView } from './viewer/DocumentView'
+import { handleRebound, startShortcuts } from './commands/shortcutOverrides'
+import { useSettings } from './store/preferences'
+import { useUpdateWatching } from './store/updates'
+import { UpdateDialog } from './shell/UpdatePrompt'
+
+// Loaded when first shown, so the first paint does not wait for them.
+const PageDialogs = lazyNamed(() => import('./shell/PageDialogs'), 'PageDialogs')
+const AdvancedDialogs = lazyNamed(() => import('./shell/AdvancedDialogs'), 'AdvancedDialogs')
+const ScanDialog = lazyNamed(() => import('./shell/ScanDialogs'), 'ScanDialog')
+const SignatureDialog = lazyNamed(() => import('./shell/SignatureDialog'), 'SignatureDialog')
+const Specimen = lazyNamed(() => import('./ui/Specimen').then((m) => ({ Specimen: m.Specimen })), 'Specimen')
+const CommandPalette = lazyNamed(() => import('./palette/CommandPalette'), 'CommandPalette')
+const ShortcutsOverlay = lazyNamed(() => import('./palette/ShortcutsOverlay'), 'ShortcutsOverlay')
 
 const useStyles = makeStyles({
   root: {
@@ -51,9 +63,6 @@ const useStyles = makeStyles({
     height: '100vh',
     backgroundColor: 'transparent'
   },
-  content: { position: 'relative', flex: 1, minHeight: 0 },
-  layer: { position: 'absolute', inset: 0 },
-  hidden: { visibility: 'hidden', pointerEvents: 'none' },
   dropOverlay: {
     position: 'fixed',
     inset: 0,
@@ -74,8 +83,20 @@ function useFileOpening(): void {
     const api = window.api
     api.getRecents().then((recents) => useWorkspace.getState().setRecents(recents))
     const unsubscribe = api.onOpenFiles((paths) => void openPaths(paths))
-    api.takePendingOpen().then((paths) => void openPaths(paths))
-    return unsubscribe
+    // Reopen last time's documents first, then anything Windows asked this start to open, so that file ends up showing.
+    let stopSaving = (): void => {}
+    let gone = false
+    void restoreSession()
+      .then(() => api.takePendingOpen())
+      .then((paths) => openPaths(paths))
+      .finally(() => {
+        if (!gone) stopSaving = startSessionSaving()
+      })
+    return () => {
+      gone = true
+      stopSaving()
+      unsubscribe()
+    }
   }, [])
 }
 
@@ -132,14 +153,37 @@ const isTypingTarget = (target: EventTarget | null): boolean =>
 
 function useShortcuts(): void {
   useEffect(() => {
+    const stopRebinding = startShortcuts()
     const onKeyDown = (event: KeyboardEvent): void => {
+      // Keys the user moved in Settings come first: the new keys run their command and the old ones do nothing.
+      if (handleRebound(event)) return
       const { activeTabId, views } = useWorkspace.getState()
       const inDocument = !!useWorkspace.getState().documents[activeTabId]
+      const v2Document = inDocument
+
+      // ? shows the shortcuts (anywhere but a box being typed in).
+      if (event.key === '?' && !event.ctrlKey && !event.altKey && !isTypingTarget(event.target)) {
+        event.preventDefault()
+        openShortcuts()
+        return
+      }
+
+      // Alt+1 to Alt+7 show the nth workbench mode.
+      const modeDigit = /^Digit([1-7])$/.exec(event.code)
+      if (v2Document && event.altKey && !event.ctrlKey && !event.shiftKey && modeDigit) {
+        event.preventDefault()
+        setWorkbenchByNumber(activeTabId, Number(modeDigit[1]))
+        return
+      }
 
       if (inDocument && !event.ctrlKey && !event.altKey) {
         if (event.key === 'F11') {
           event.preventDefault()
           runCommand('view.fullScreen')
+        } else if (v2Document && !event.shiftKey && !event.metaKey && !isTypingTarget(event.target) && TOOL_HOTKEYS[event.key.toLowerCase()]) {
+          // V, H, N and T pick Select, Pan, the comment tool and the text comment tool.
+          event.preventDefault()
+          TOOL_HOTKEYS[event.key.toLowerCase()].run(activeTabId)
         } else if (event.key === 'Escape' && views[activeTabId]?.areaTool) {
           useWorkspace.getState().patchView(activeTabId, { areaTool: null })
         } else if (event.key === 'Escape' && views[activeTabId]?.readMode) {
@@ -172,6 +216,13 @@ function useShortcuts(): void {
         }
         return
       }
+      // Ctrl+Alt+1 to 9: go to that tab (Home is the first; 9 is the last). Ctrl+1 and Ctrl+2 are zoom in a document.
+      const digit = /^Digit([1-9])$/.exec(event.code)
+      if (event.ctrlKey && event.altKey && digit) {
+        event.preventDefault()
+        activateTabNumber(Number(digit[1]))
+        return
+      }
       if (!event.ctrlKey || event.altKey) return
       const key = event.key.toLowerCase()
       let handled = true
@@ -182,7 +233,10 @@ function useShortcuts(): void {
       else if (inDocument && key === 'g') stepMatch(activeTabId, event.shiftKey ? -1 : 1)
       else if (inDocument && key === 'p') runCommand('file.print')
       else if (key === 'w') requestCloseActiveTab()
-      else if (key === 'k') runCommand('file.preferences')
+      else if (key === 't') runCommand(event.shiftKey ? 'window.reopenClosedTab' : 'window.newTab')
+      else if (key === 'k') runCommand('window.commandPalette')
+      else if (key === ',') runCommand('file.preferences')
+      else if (key === '/') runCommand('help.shortcuts')
       else if (key === 'q') runCommand('file.quit')
       else if (key === 's' && inDocument) void saveDocument(activeTabId, event.shiftKey)
       else if (key === 'z' && inDocument && !isTypingTarget(event.target)) void (event.shiftKey ? redo(activeTabId) : undo(activeTabId))
@@ -200,8 +254,20 @@ function useShortcuts(): void {
       if (handled) event.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      stopRebinding()
+      window.removeEventListener('keydown', onKeyDown)
+    }
   }, [])
+}
+
+/** Puts the Reduce motion setting on the document element, where `styles.css` reads it. */
+function useMotionSetting(): void {
+  const reduce = useSettings((s) => s.settings.reduceMotion)
+  useEffect(() => {
+    if (reduce) document.documentElement.dataset.motion = 'reduce'
+    else delete document.documentElement.dataset.motion
+  }, [reduce])
 }
 
 function useDropZone(): boolean {
@@ -254,12 +320,12 @@ export default function App(): React.JSX.Element {
   const theme = useFluentTheme()
   useAppearanceSync()
   useWindowSync()
-  const tabs = useWorkspace((s) => s.tabs)
-  const activeTabId = useWorkspace((s) => s.activeTabId)
   const dragging = useDropZone()
   useFileOpening()
   useShortcuts()
+  useMotionSetting()
   useUnsavedChanges()
+  useUpdateWatching()
 
   return (
     // Do not put layout styles (height, display) on FluentProvider itself: Fluent copies its
@@ -267,25 +333,7 @@ export default function App(): React.JSX.Element {
     // full-height wrapper would cover the whole window and steal the pointer.
     <FluentProvider theme={theme} style={{ backgroundColor: 'transparent' }}>
       <div className={styles.root} style={{ backgroundColor: tokens.colorNeutralBackground3 }}>
-        <TitleBar />
-        <main className={styles.content}>
-          {tabs.map((tab) => (
-            // Every tab stays mounted (hidden) so scroll position and zoom survive switching tabs.
-            <div
-              key={tab.id}
-              className={`${styles.layer} ${tab.id === activeTabId ? '' : styles.hidden}`}
-              aria-hidden={tab.id !== activeTabId}
-            >
-              {tab.kind === 'home' ? (
-                <HomePage />
-              ) : tab.kind === 'toolpage' ? (
-                <ToolPageHost tabId={tab.id} />
-              ) : (
-                <DocumentView tabId={tab.id} />
-              )}
-            </div>
-          ))}
-        </main>
+        <Shell />
         {dragging && (
           <div className={styles.dropOverlay}>
             <ArrowDownload48Regular />
@@ -294,13 +342,21 @@ export default function App(): React.JSX.Element {
         )}
         <NoticeStack />
         <PasswordDialog />
-        <PreferencesDialog />
+        <ErrorSheet />
+        <Later>
+          {window.api.testMode && <Specimen />}
+          <CommandPalette />
+          <ShortcutsOverlay />
+        </Later>
         <DocumentProperties />
         <UnsavedDialog />
-        <SignatureDialog />
-        <PageDialogs />
-        <ScanDialog />
-        <AdvancedDialogs />
+        <UpdateDialog />
+        <Later>
+          <SignatureDialog />
+          <PageDialogs />
+          <ScanDialog />
+          <AdvancedDialogs />
+        </Later>
       </div>
     </FluentProvider>
   )

@@ -1,59 +1,48 @@
+import { useState } from 'react'
 import { Button, makeStyles, mergeClasses, Text, tokens } from '@fluentui/react-components'
 import { DocumentText48Regular } from '@fluentui/react-icons'
 import { requestCloseTab } from '../../store/edits'
-import { layout, surfaces } from '../../theme/surfaces'
+import { useWorkspace } from '../../store/workspace'
+import { surfaces } from '../../theme/surfaces'
+import { radius } from '../../theme/tokens'
+import { Card } from '../../ui/index'
+import { dropProps, TaskHeader } from '../TaskKit'
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', height: '100%', backgroundColor: surfaces.canvas },
-  header: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalM,
-    flexShrink: 0,
-    height: `${layout.commandBarHeight}px`,
-    padding: `0 ${tokens.spacingHorizontalL}`,
-    backgroundColor: surfaces.command,
-    borderBottom: `1px solid ${surfaces.stroke}`
-  },
-  title: { flexShrink: 0 },
   toolbar: { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
   scroll: { flex: 1, minHeight: 0, overflowY: 'auto' },
-  heading: { display: 'block', textAlign: 'center', margin: `${tokens.spacingVerticalXXXL} 0 ${tokens.spacingVerticalXXL}` },
-  columns: { display: 'flex', justifyContent: 'center', gap: tokens.spacingHorizontalXXXL, padding: `0 ${tokens.spacingHorizontalXXL}` },
-  options: { display: 'flex', flexDirection: 'column', minWidth: '180px', borderRight: `1px solid ${surfaces.stroke}` },
-  option: {
-    padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalXL} ${tokens.spacingVerticalM} ${tokens.spacingHorizontalS}`,
-    border: 'none',
-    borderRight: '2px solid transparent',
-    marginRight: '-1px',
-    backgroundColor: 'transparent',
-    color: tokens.colorNeutralForeground1,
-    fontFamily: 'inherit',
-    fontSize: tokens.fontSizeBase400,
-    textAlign: 'left',
-    cursor: 'pointer',
-    ':hover': { color: tokens.colorBrandForeground1 }
-  },
-  optionOn: { color: tokens.colorBrandForeground1, borderRight: `2px solid ${tokens.colorBrandForeground1}` },
-  // A fixed width, so the option list does not move when the content of another option is wider or narrower.
-  content: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalM, width: '420px', maxWidth: '100%', flexShrink: 0 },
-  tile: {
-    display: 'grid',
-    placeItems: 'center',
-    width: '168px',
-    height: '218px',
-    padding: 0,
-    border: `1px solid ${surfaces.stroke}`,
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground3,
-    color: tokens.colorNeutralForeground3,
-    fontFamily: 'inherit',
-    cursor: 'pointer',
-    ':hover': { outline: `1px solid ${tokens.colorBrandStroke1}` },
-    '& svg': { width: '56px', height: '56px' }
-  },
   tileDisabled: { cursor: 'default', ':hover': { outline: 'none' } },
   muted: { color: tokens.colorNeutralForeground3, textAlign: 'center' },
+  // The page header with the tool's icon, a centred column, the options as pills over one card, a drop tile.
+  headerV2: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexShrink: 0, minHeight: '64px', padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalXL}`, backgroundColor: surfaces.chrome, borderBottom: `1px solid ${surfaces.stroke}` },
+  pageColumn: { maxWidth: '1040px', margin: '0 auto', width: '100%', boxSizing: 'border-box', padding: `0 ${tokens.spacingHorizontalXL}` },
+  headingV2: { display: 'block', textAlign: 'center', margin: `${tokens.spacingVerticalXXL} 0 ${tokens.spacingVerticalL}` },
+  pills: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: tokens.spacingHorizontalS, marginBottom: tokens.spacingVerticalL },
+  pill: { height: '34px', padding: `0 ${tokens.spacingHorizontalL}`, borderRadius: radius.pill, border: `1px solid ${surfaces.stroke}`, backgroundColor: surfaces.card, color: tokens.colorNeutralForeground1, fontFamily: 'inherit', fontSize: tokens.fontSizeBase300, cursor: 'pointer', ':hover': { backgroundColor: surfaces.hover } },
+  pillOn: { backgroundColor: tokens.colorBrandBackground, border: `1px solid ${tokens.colorBrandBackground}`, color: tokens.colorNeutralForegroundOnBrand, ':hover': { backgroundColor: tokens.colorBrandBackgroundHover } },
+  cardContent: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalM, width: '100%', maxWidth: '560px', margin: '0 auto' },
+  tileV2: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: tokens.spacingVerticalS,
+    width: '240px',
+    height: '170px',
+    padding: tokens.spacingHorizontalL,
+    boxSizing: 'border-box',
+    border: `2px dashed ${tokens.colorNeutralStroke1}`,
+    borderRadius: radius.hero,
+    backgroundColor: surfaces.card,
+    color: tokens.colorNeutralForeground3,
+    fontFamily: 'inherit',
+    fontSize: tokens.fontSizeBase200,
+    cursor: 'pointer',
+    ':hover': { border: `2px dashed ${tokens.colorBrandStroke1}`, color: tokens.colorNeutralForeground2 },
+    '& svg': { width: '40px', height: '40px', color: tokens.colorBrandForeground1 }
+  },
+  tileV2Over: { border: `2px dashed ${tokens.colorBrandStroke1}`, backgroundColor: surfaces.selected },
   centered: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalM, padding: `0 ${tokens.spacingHorizontalXXL} ${tokens.spacingVerticalXXXL}` }
 })
 
@@ -63,28 +52,32 @@ export function WizardPage({
   title,
   toolbar,
   actions,
+  onDropPaths,
   children
 }: {
   tabId: string
   title: string
   toolbar?: React.ReactNode
   actions?: React.ReactNode
+  /** PDF files dropped anywhere on the page: the task takes them as the file it works on. */
+  onDropPaths?: (paths: string[]) => void
   children: React.ReactNode
 }): React.JSX.Element {
   const styles = useStyles()
+  const toolId = useWorkspace((s) => s.tabs.find((tab) => tab.id === tabId)?.toolId)
   return (
-    <div className={styles.root}>
-      <div className={styles.header}>
-        <Text className={styles.title} weight="semibold" size={500}>
-          {title}
-        </Text>
+    <div className={styles.root} data-frame="task-page">
+      <div className={styles.headerV2}>
+        <TaskHeader toolId={toolId} title={title} />
         <div className={styles.toolbar}>{toolbar}</div>
         <Button appearance="outline" onClick={() => void requestCloseTab(tabId)}>
           Close
         </Button>
         {actions}
       </div>
-      <div className={styles.scroll}>{children}</div>
+      <div className={styles.scroll} {...(onDropPaths ? dropProps(onDropPaths) : {})}>
+        <div className={styles.pageColumn}>{children}</div>
+      </div>
     </div>
   )
 }
@@ -92,13 +85,13 @@ export function WizardPage({
 export function WizardHeading({ children }: { children: React.ReactNode }): React.JSX.Element {
   const styles = useStyles()
   return (
-    <Text as="h1" className={styles.heading} size={700} weight="semibold">
+    <Text as="h1" className={styles.headingV2} size={600} weight="semibold">
       {children}
     </Text>
   )
 }
 
-/** A vertical list of choices at the left with a bar on the current one, and its content at the right. */
+/** The options as a row of pills over one card holding the content of the chosen one. */
 export function OptionColumns<T extends string>({
   options,
   value,
@@ -112,38 +105,49 @@ export function OptionColumns<T extends string>({
 }): React.JSX.Element {
   const styles = useStyles()
   return (
-    <div className={styles.columns}>
-      <div className={styles.options} role="tablist" aria-orientation="vertical">
+    <>
+      <div className={styles.pills} role="tablist" aria-label="Options">
         {options.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            role="tab"
-            aria-selected={option.id === value}
-            className={mergeClasses(styles.option, option.id === value && styles.optionOn)}
-            onClick={() => onChange(option.id)}
-          >
+          <button key={option.id} type="button" role="tab" aria-selected={option.id === value} className={mergeClasses(styles.pill, option.id === value && styles.pillOn)} onClick={() => onChange(option.id)}>
             {option.label}
           </button>
         ))}
       </div>
-      <div className={styles.content}>{children}</div>
-    </div>
+      <Card hero padded>
+        <div className={styles.cardContent}>{children}</div>
+      </Card>
+    </>
   )
 }
 
-/** The grey document tile that stands for "a file goes here". */
-export function FileTile({ icon, onClick, label, disabled }: { icon?: React.ReactElement; onClick?: () => void; label?: string; disabled?: boolean }): React.JSX.Element {
+/** The dashed tile that stands for "a file goes here"; a PDF can be dropped on it. */
+export function FileTile({
+  icon,
+  onClick,
+  label,
+  disabled,
+  onDropPaths
+}: {
+  icon?: React.ReactElement
+  onClick?: () => void
+  label?: string
+  disabled?: boolean
+  /** PDF files dropped on the tile (the tile says so). */
+  onDropPaths?: (paths: string[]) => void
+}): React.JSX.Element {
   const styles = useStyles()
+  const [over, setOver] = useState(false)
   return (
     <button
       type="button"
-      className={mergeClasses(styles.tile, (disabled || !onClick) && styles.tileDisabled)}
+      className={mergeClasses(styles.tileV2, over && styles.tileV2Over, (disabled || !onClick) && styles.tileDisabled)}
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
+      {...(onDropPaths ? dropProps(onDropPaths, setOver) : {})}
     >
       {icon ?? <DocumentText48Regular />}
+      {onClick && <span>{onDropPaths ? 'Select a file or drop one here' : 'Select a file'}</span>}
     </button>
   )
 }

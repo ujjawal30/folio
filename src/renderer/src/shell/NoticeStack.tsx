@@ -43,7 +43,20 @@ export function NoticeStack(): React.JSX.Element {
                 onClick={() => dismiss(notice.id)}
               />
             }
-          />
+          >
+            {notice.action && (
+              <Button
+                size="small"
+                onClick={() => {
+                  const { run } = notice.action!
+                  dismiss(notice.id)
+                  run()
+                }}
+              >
+                {notice.action.label}
+              </Button>
+            )}
+          </MessageBarActions>
         </MessageBar>
       ))}
     </div>

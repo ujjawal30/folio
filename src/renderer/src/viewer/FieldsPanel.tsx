@@ -1,21 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Input, makeStyles, mergeClasses, Menu, MenuDivider, MenuItem, MenuItemCheckbox, MenuList, MenuPopover, MenuTrigger, Text, tokens, Tooltip } from '@fluentui/react-components'
-import {
-  TextSortAscending20Regular,
-  Button20Regular,
-  CheckboxChecked20Regular,
-  ChevronDown20Regular,
-  ChevronRight20Regular,
-  ChevronUpDown20Regular,
-  DocumentOnePage20Regular,
-  Dismiss20Regular,
-  Filter20Regular,
-  MoreHorizontal20Regular,
-  RadioButton20Regular,
-  Signature20Regular,
-  TextBulletListSquare20Regular,
-  TextField20Regular
-} from '@fluentui/react-icons'
+import { PanelHeader } from '../ui'
+import { TextSortAscending20Regular, Button20Regular, CheckboxChecked20Regular, ChevronDown20Regular, ChevronRight20Regular, ChevronUpDown20Regular, DocumentOnePage20Regular, Filter20Regular, MoreHorizontal20Regular, RadioButton20Regular, Signature20Regular, TextBulletListSquare20Regular, TextField20Regular } from '@fluentui/react-icons'
 import { PDF_FORM_FIELD_TYPE } from '@embedpdf/models'
 import type { PdfWidgetAnnoObject } from '../engine/types'
 import { changeWidget, deleteWidget, selectWidget, useFormAuthor } from '../store/formauthor'
@@ -25,8 +11,6 @@ import { surfaces } from '../theme/surfaces'
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 },
-  header: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS, padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}` },
-  grow: { flex: 1, minWidth: 0 },
   tree: { flex: 1, overflowY: 'auto', padding: `0 ${tokens.spacingHorizontalS} ${tokens.spacingVerticalM}` },
   row: {
     display: 'flex',
@@ -212,11 +196,11 @@ export function FieldsPanel({ tabId, onClose }: { tabId: string; onClose(): void
 
   return (
     <div className={styles.root}>
-      <div className={styles.header}>
-        <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close Fields" onClick={onClose} />
-        <Text className={styles.grow} weight="semibold" size={400}>
-          Fields
-        </Text>
+      <PanelHeader
+        title="Fields"
+        onClose={onClose}
+        actions={
+          <>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
             <Tooltip content="Show only some kinds of field" relationship="label">
@@ -260,7 +244,9 @@ export function FieldsPanel({ tabId, onClose }: { tabId: string; onClose(): void
             </MenuList>
           </MenuPopover>
         </Menu>
-      </div>
+          </>
+        }
+      />
       <div className={styles.tree} role="tree" aria-label="Fields">
         {!doc?.complete && total === 0 && (
           <Text className={styles.empty} size={200}>

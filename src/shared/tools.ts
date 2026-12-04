@@ -210,7 +210,7 @@ export const TOOLS: ToolDefinition[] = [
     landing: 'panel',
     button: 'Open',
     headline: 'Secure a PDF with a password and set permissions.',
-    panel: [{ items: [{ form: 'protect', label: 'Protect with password' }, { form: 'sanitize', label: 'Remove hidden information' }] }]
+    panel: [{ items: [{ form: 'protect', label: 'Protect with password', open: true }, { form: 'sanitize', label: 'Remove hidden information' }] }]
   },
   {
     id: 'redact',

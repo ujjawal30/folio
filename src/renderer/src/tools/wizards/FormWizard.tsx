@@ -3,6 +3,7 @@ import { Button, Checkbox, Text } from '@fluentui/react-components'
 import type { OpenedFile } from '@shared/ipc'
 import { enterMode, openFiles } from '../../store/actions'
 import { createBlankPdf } from '../../store/convert'
+import { readPaths } from '../TaskKit'
 import { useWorkspace } from '../../store/workspace'
 import { Centered, FileTile, Muted, OptionColumns, WizardHeading, WizardPage } from './WizardKit'
 
@@ -19,6 +20,14 @@ export function FormWizard({ tabId }: { tabId: string }): React.JSX.Element {
     if (files[0]) setFile(files[0])
   }
 
+  const dropFile = async (paths: string[]): Promise<void> => {
+    const files = await readPaths(paths)
+    if (files[0]) {
+      setSource('file')
+      setFile(files[0])
+    }
+  }
+
   const create = async (): Promise<void> => {
     const before = Object.keys(useWorkspace.getState().documents)
     if (source === 'file' && file) await openFiles([file])
@@ -32,7 +41,7 @@ export function FormWizard({ tabId }: { tabId: string }): React.JSX.Element {
   }
 
   return (
-    <WizardPage tabId={tabId} title="Prepare a form">
+    <WizardPage tabId={tabId} title="Prepare a form" onDropPaths={(paths) => void dropFile(paths)}>
       <WizardHeading>Choose an option to create a form</WizardHeading>
       <OptionColumns<Source>
         options={[

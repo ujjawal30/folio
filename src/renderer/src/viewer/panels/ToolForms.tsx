@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Checkbox, Field, Input, makeStyles, MessageBar, MessageBarBody, Radio, RadioGroup, Select, Spinner, Text, tokens } from '@fluentui/react-components'
+import { Input, makeStyles, Select, tokens } from '@fluentui/react-components'
 import type { PanelFormId } from '@shared/tools'
 import type { CompressReport, PageText, TextPosition } from '../../engine/types'
 import { enterMode } from '../../store/actions'
@@ -8,18 +8,16 @@ import { parsePageRanges } from '../../store/pages'
 import { addTextToPages } from '../../store/stampText'
 import { useWorkspace } from '../../store/workspace'
 import { formatBytes } from '../../shell/DocumentProperties'
+import { CheckOption, ChoiceList, ColorSwatches, FormSection, OpacityField, PageScopeField, PropertyGrid, PropertyRow, SizeField, StampPicker, type PageScope } from '../../ui/index'
 import { STAMPS, useStampChoice } from '../markupTools'
 import { AttachForm, BackgroundForm, ButtonForm, LinkForm } from './ContentForms'
 import { ProtectForm, RedactApplyForm, RedactFindForm, SanitizeForm } from './SecurityForms'
+import { TaskForm } from './TaskForm'
 
 const useStyles = makeStyles({
-  form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalM} ${tokens.spacingVerticalM} ${tokens.spacingHorizontalXXL}` },
   // Fluent's inputs and selects have a width of their own; inside a narrow panel they must give way to the column, or they run into each other and the panel scrolls sideways.
-  row: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: tokens.spacingHorizontalXS, '& .fui-Field, & .fui-Input, & .fui-Select': { minWidth: 0, maxWidth: '100%' }, '& .fui-Input, & .fui-Select': { width: '100%' } },
-  two: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: tokens.spacingHorizontalM, rowGap: tokens.spacingVerticalS, '& .fui-Field, & .fui-Input, & .fui-Select': { minWidth: 0, maxWidth: '100%' }, '& .fui-Input, & .fui-Select': { width: '100%' } },
-  muted: { color: tokens.colorNeutralForeground3 },
-  stamps: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXXS },
-  presetText: { paddingLeft: '28px', marginTop: '-4px', marginBottom: tokens.spacingVerticalXS }
+  trio: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: tokens.spacingHorizontalXS, '& .fui-Field, & .fui-Input, & .fui-Select': { minWidth: 0, maxWidth: '100%' }, '& .fui-Input, & .fui-Select': { width: '100%' } },
+  fill: { '& .fui-Input, & .fui-Select': { width: '100%', minWidth: 0 } }
 })
 
 /** "All pages" or a typed range; resolves to the pages (null for all) or an error to show. */
@@ -28,19 +26,11 @@ export function usePageScope(pageCount: number): {
   pages: number[] | null
   error: string | null
 } {
-  const [all, setAll] = useState(true)
-  const [range, setRange] = useState('')
-  const parsed = all ? null : parsePageRanges(range, pageCount)
+  const [value, setValue] = useState<PageScope>({ scope: 'all', range: '' })
+  const all = value.scope === 'all'
+  const parsed = all ? null : parsePageRanges(value.range, pageCount)
   const error = parsed && 'error' in parsed ? parsed.error : null
-  const field = (
-    <Field label="Pages" validationState={error && range !== '' ? 'error' : 'none'} validationMessage={error && range !== '' ? error : undefined}>
-      <RadioGroup layout="horizontal" value={all ? 'all' : 'range'} onChange={(_event, data) => setAll(data.value === 'all')}>
-        <Radio value="all" label="All" />
-        <Radio value="range" label="These" />
-      </RadioGroup>
-      {!all && <Input size="small" value={range} placeholder="For example 1-3, 5" aria-label="Pages" onChange={(_event, data) => setRange(data.value)} />}
-    </Field>
-  )
+  const field = <PageScopeField pageCount={pageCount} value={value} onChange={setValue} error={error} />
   return { field, pages: parsed && 'pages' in parsed ? parsed.pages : null, error: all ? null : error }
 }
 
@@ -53,14 +43,10 @@ const POSITIONS: { id: TextPosition; label: string }[] = [
   { id: 'top-left', label: 'Top left' }
 ]
 
-const COLORS: { id: string; label: string; rgb: [number, number, number] }[] = [
-  { id: 'gray', label: 'Grey', rgb: [0.5, 0.5, 0.5] },
-  { id: 'red', label: 'Red', rgb: [0.85, 0.1, 0.1] },
-  { id: 'blue', label: 'Blue', rgb: [0.1, 0.35, 0.8] },
-  { id: 'black', label: 'Black', rgb: [0, 0, 0] }
-]
-
 const item = (text: string, position: TextPosition, size: number): PageText => ({ text, position, size, color: [0, 0, 0], opacity: 1, angle: 0, margin: 28 })
+
+/** "#RRGGBB" as the 0 to 1 channels the page text uses. */
+const channels = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255]
 
 function HeaderFooterForm({ tabId, pageCount }: { tabId: string; pageCount: number }): React.JSX.Element {
   const styles = useStyles()
@@ -89,38 +75,35 @@ function HeaderFooterForm({ tabId, pageCount }: { tabId: string; pageCount: numb
   }
 
   const trio = (label: string, values: string[], update: (next: string[]) => void): React.JSX.Element => (
-    <Field label={label}>
-      <div className={styles.row}>
-        {['Left', 'Centre', 'Right'].map((place, index) => (
-          <Input key={place} size="small" placeholder={place} aria-label={`${label}, ${place.toLowerCase()}`} value={values[index]} onChange={(_event, data) => update(set(values, index, data.value))} />
-        ))}
-      </div>
-    </Field>
+    <div className={styles.trio}>
+      {['Left', 'Centre', 'Right'].map((place, index) => (
+        <Input key={place} size="small" placeholder={place} aria-label={`${label}, ${place.toLowerCase()}`} value={values[index]} onChange={(_event, data) => update(set(values, index, data.value))} />
+      ))}
+    </div>
   )
 
   return (
-    <div className={styles.form}>
-      {trio('Header', header, setHeader)}
-      {trio('Footer', footer, setFooter)}
-      <Text size={200} className={styles.muted}>
-        {'{page}'} is the page number, {'{pages}'} the page count and {'{date}'} today&apos;s date.
-      </Text>
-      <Field label="Text size">
-        <Select size="small" value={String(size)} onChange={(_event, data) => setSize(Number(data.value))}>
-          {[8, 9, 10, 11, 12, 14].map((value) => (
-            <option key={value} value={value}>
-              {value} pt
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {scope.field}
-      <Button appearance="primary" disabled={!any || busy || !!scope.error} icon={busy ? <Spinner size="tiny" /> : undefined} onClick={() => void apply()}>
-        Add header and footer
-      </Button>
-    </div>
+    <TaskForm applyLabel="Add header and footer" onApply={() => void apply()} disabled={!any || !!scope.error} busy={busy}>
+      <FormSection title="Header">{trio('Header', header, setHeader)}</FormSection>
+      <FormSection title="Footer" description={`{page} is the page number, {pages} the page count and {date} today's date.`}>
+        {trio('Footer', footer, setFooter)}
+      </FormSection>
+      <FormSection title="Text">
+        <PropertyGrid>
+          <PropertyRow label="Text size">
+            <SizeField kind="text" value={size} onChange={setSize} options={[8, 9, 10, 11, 12, 14]} />
+          </PropertyRow>
+        </PropertyGrid>
+      </FormSection>
+      <FormSection title="Pages" last>
+        {scope.field}
+      </FormSection>
+    </TaskForm>
   )
 }
+
+/** The watermark colours: the four it always had, and any other. */
+const WATERMARK_COLOURS = ['#808080', '#D91A1A', '#1A59CC', '#000000']
 
 function WatermarkForm({ tabId, pageCount }: { tabId: string; pageCount: number }): React.JSX.Element {
   const styles = useStyles()
@@ -128,7 +111,7 @@ function WatermarkForm({ tabId, pageCount }: { tabId: string; pageCount: number 
   const [size, setSize] = useState(72)
   const [opacity, setOpacity] = useState(0.25)
   const [angle, setAngle] = useState(45)
-  const [color, setColor] = useState('gray')
+  const [color, setColor] = useState('#808080')
   const [busy, setBusy] = useState(false)
   const scope = usePageScope(pageCount)
 
@@ -136,57 +119,40 @@ function WatermarkForm({ tabId, pageCount }: { tabId: string; pageCount: number 
     setBusy(true)
     await addTextToPages(tabId, 'Add watermark', {
       pages: scope.pages,
-      items: [{ text, position: 'center', size, color: COLORS.find((c) => c.id === color)?.rgb ?? [0.5, 0.5, 0.5], opacity, angle, margin: 0 }]
+      items: [{ text, position: 'center', size, color: channels(color), opacity, angle, margin: 0 }]
     })
     setBusy(false)
   }
 
   return (
-    <div className={styles.form}>
-      <Field label="Text">
-        <Input size="small" value={text} onChange={(_event, data) => setText(data.value)} />
-      </Field>
-      <div className={styles.two}>
-        <Field label="Size">
-          <Select size="small" value={String(size)} onChange={(_event, data) => setSize(Number(data.value))}>
-            {[36, 48, 72, 96, 120].map((value) => (
-              <option key={value} value={value}>
-                {value} pt
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Opacity">
-          <Select size="small" value={String(opacity)} onChange={(_event, data) => setOpacity(Number(data.value))}>
-            {[0.1, 0.25, 0.5, 0.75, 1].map((value) => (
-              <option key={value} value={value}>
-                {Math.round(value * 100)}%
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Angle">
-          <Select size="small" value={String(angle)} onChange={(_event, data) => setAngle(Number(data.value))}>
-            <option value="45">Diagonal up</option>
-            <option value="0">Straight</option>
-            <option value="-45">Diagonal down</option>
-          </Select>
-        </Field>
-        <Field label="Colour">
-          <Select size="small" value={color} onChange={(_event, data) => setColor(data.value)}>
-            {COLORS.map((choice) => (
-              <option key={choice.id} value={choice.id}>
-                {choice.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-      {scope.field}
-      <Button appearance="primary" disabled={text.trim() === '' || busy || !!scope.error} icon={busy ? <Spinner size="tiny" /> : undefined} onClick={() => void apply()}>
-        Add watermark
-      </Button>
-    </div>
+    <TaskForm applyLabel="Add watermark" onApply={() => void apply()} disabled={text.trim() === '' || !!scope.error} busy={busy}>
+      <FormSection title="Text">
+        <Input size="small" aria-label="Watermark text" value={text} onChange={(_event, data) => setText(data.value)} />
+      </FormSection>
+      <FormSection title="Look">
+        <PropertyGrid>
+          <PropertyRow label="Colour" stacked>
+            <ColorSwatches colors={WATERMARK_COLOURS} value={color} onChange={setColor} custom />
+          </PropertyRow>
+          <PropertyRow label="Opacity">
+            <OpacityField value={opacity} onChange={setOpacity} />
+          </PropertyRow>
+          <PropertyRow label="Text size">
+            <SizeField kind="text" value={size} onChange={setSize} options={[36, 48, 72, 96, 120]} />
+          </PropertyRow>
+          <PropertyRow label="Angle">
+            <Select size="small" className={styles.fill} aria-label="Angle" value={String(angle)} onChange={(_event, data) => setAngle(Number(data.value))}>
+              <option value="45">Diagonal up</option>
+              <option value="0">Straight</option>
+              <option value="-45">Diagonal down</option>
+            </Select>
+          </PropertyRow>
+        </PropertyGrid>
+      </FormSection>
+      <FormSection title="Pages" last>
+        {scope.field}
+      </FormSection>
+    </TaskForm>
   )
 }
 
@@ -200,6 +166,7 @@ function BatesForm({ tabId, pageCount }: { tabId: string; pageCount: number }): 
   const [busy, setBusy] = useState(false)
   const scope = usePageScope(pageCount)
   const first = Number.parseInt(start, 10)
+  const startValid = Number.isFinite(first) && first >= 0
 
   const apply = async (): Promise<void> => {
     setBusy(true)
@@ -212,48 +179,48 @@ function BatesForm({ tabId, pageCount }: { tabId: string; pageCount: number }): 
   }
 
   return (
-    <div className={styles.form}>
-      <div className={styles.two}>
-        <Field label="Before the number">
-          <Input size="small" value={prefix} onChange={(_event, data) => setPrefix(data.value)} />
-        </Field>
-        <Field label="After the number">
-          <Input size="small" value={suffix} onChange={(_event, data) => setSuffix(data.value)} />
-        </Field>
-        <Field label="Start at" validationState={Number.isFinite(first) && first >= 0 ? 'none' : 'error'}>
-          <Input size="small" value={start} onChange={(_event, data) => setStart(data.value.replace(/\D/g, ''))} />
-        </Field>
-        <Field label="Digits">
-          <Select size="small" value={String(digits)} onChange={(_event, data) => setDigits(Number(data.value))}>
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-      <Field label="Position">
-        <Select size="small" value={position} onChange={(_event, data) => setPosition(data.value as TextPosition)}>
-          {POSITIONS.map((choice) => (
-            <option key={choice.id} value={choice.id}>
-              {choice.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {scope.field}
-      <Button appearance="primary" disabled={!Number.isFinite(first) || busy || !!scope.error} icon={busy ? <Spinner size="tiny" /> : undefined} onClick={() => void apply()}>
-        Add Bates numbers
-      </Button>
-    </div>
+    <TaskForm applyLabel="Add Bates numbers" onApply={() => void apply()} disabled={!startValid || !!scope.error} busy={busy}>
+      <FormSection title="Number">
+        <PropertyGrid>
+          <PropertyRow label="Before the number">
+            <Input size="small" className={styles.fill} aria-label="Before the number" value={prefix} onChange={(_event, data) => setPrefix(data.value)} />
+          </PropertyRow>
+          <PropertyRow label="After the number">
+            <Input size="small" className={styles.fill} aria-label="After the number" value={suffix} onChange={(_event, data) => setSuffix(data.value)} />
+          </PropertyRow>
+          <PropertyRow label="Start at" hint={startValid ? undefined : 'Enter a number, 0 or more.'}>
+            <Input size="small" className={styles.fill} aria-label="Start at" value={start} onChange={(_event, data) => setStart(data.value.replace(/\D/g, ''))} />
+          </PropertyRow>
+          <PropertyRow label="Digits">
+            <Select size="small" className={styles.fill} aria-label="Digits" value={String(digits)} onChange={(_event, data) => setDigits(Number(data.value))}>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </Select>
+          </PropertyRow>
+          <PropertyRow label="Position">
+            <Select size="small" className={styles.fill} aria-label="Position" value={position} onChange={(_event, data) => setPosition(data.value as TextPosition)}>
+              {POSITIONS.map((choice) => (
+                <option key={choice.id} value={choice.id}>
+                  {choice.label}
+                </option>
+              ))}
+            </Select>
+          </PropertyRow>
+        </PropertyGrid>
+      </FormSection>
+      <FormSection title="Pages" last>
+        {scope.field}
+      </FormSection>
+    </TaskForm>
   )
 }
 
 const plural = (count: number, one: string): string => `${count} ${count === 1 ? one : `${one}s`}`
 
 function CompressForm({ tabId }: { tabId: string }): React.JSX.Element {
-  const styles = useStyles()
   const info = useWorkspace((s) => s.documents[tabId])
   const busy = useWorkspace((s) => s.views[tabId]?.busy ?? false)
   const [preset, setPreset] = useState<PresetId>('balanced')
@@ -273,70 +240,51 @@ function CompressForm({ tabId }: { tabId: string }): React.JSX.Element {
   const saved = report ? Math.max(0, Math.round((1 - report.after / report.before) * 100)) : 0
 
   return (
-    <div className={styles.form}>
-      <Text size={200} className={styles.muted}>
-        {info.name} is {formatBytes(info.fileSize)} on disk. The change applies to the open document and can be undone.
-      </Text>
-      <RadioGroup value={preset} onChange={(_event, data) => setPreset(data.value as PresetId)}>
-        {PRESETS.map((choice) => (
-          <div key={choice.id}>
-            <Radio value={choice.id} label={choice.title} />
-            <Text className={`${styles.muted} ${styles.presetText}`} size={200} block>
-              {choice.description}
-            </Text>
-          </div>
-        ))}
-      </RadioGroup>
-      <Checkbox checked={hidden} label="Also remove hidden information" onChange={(_event, data) => setHidden(data.checked === true)} />
-      {error && (
-        <MessageBar intent="error">
-          <MessageBarBody>{error}</MessageBarBody>
-        </MessageBar>
-      )}
-      {result && (
-        <MessageBar intent={report ? 'success' : 'info'}>
-          <MessageBarBody>
-            {report
-              ? `Reduced from ${formatBytes(report.before)} to ${formatBytes(report.after)}${saved > 0 ? ` (${saved}% smaller)` : ''}. ${report.imagesSeen > 0 ? `${report.imagesChanged} of ${plural(report.imagesSeen, 'image')} recompressed. ` : ''}Save the file to keep it.`
-              : 'This file is already as small as these settings can make it. Try a stronger setting.'}
-          </MessageBarBody>
-        </MessageBar>
-      )}
-      <Button appearance="primary" disabled={busy} icon={busy ? <Spinner size="tiny" /> : undefined} onClick={() => void run()}>
-        Reduce file size
-      </Button>
-    </div>
+    <TaskForm
+      applyLabel="Reduce file size"
+      onApply={() => void run()}
+      busy={busy}
+      notices={[
+        error ? { intent: 'danger', text: error } : null,
+        result
+          ? {
+              intent: report ? 'success' : 'info',
+              text: report
+                ? `Reduced from ${formatBytes(report.before)} to ${formatBytes(report.after)}${saved > 0 ? ` (${saved}% smaller)` : ''}. ${report.imagesSeen > 0 ? `${report.imagesChanged} of ${plural(report.imagesSeen, 'image')} recompressed. ` : ''}Save the file to keep it.`
+                : 'This file is already as small as these settings can make it. Try a stronger setting.'
+            }
+          : null
+      ]}
+    >
+      <FormSection title="Quality" description={`${info.name} is ${formatBytes(info.fileSize)} on disk. The change applies to the open document and can be undone.`}>
+        <ChoiceList choices={PRESETS.map((choice) => ({ id: choice.id, title: choice.title, description: choice.description }))} value={preset} onChange={(id) => setPreset(id as PresetId)} label="Quality" />
+      </FormSection>
+      <FormSection last>
+        <CheckOption label="Also remove hidden information" checked={hidden} onChange={setHidden} />
+      </FormSection>
+    </TaskForm>
   )
 }
 
 function StampForm({ tabId }: { tabId: string }): React.JSX.Element {
-  const styles = useStyles()
   const stamp = useStampChoice((s) => s.stamp)
   const setStamp = useStampChoice((s) => s.setStamp)
   const active = useWorkspace((s) => s.views[tabId]?.tool === 'stamp')
   return (
-    <div className={styles.form}>
-      <Text size={200} className={styles.muted}>
-        Choose a stamp, then click the page where it goes.
-      </Text>
-      <div className={styles.stamps}>
-        {STAMPS.map((name) => (
-          <Button
-            key={name}
-            size="small"
-            appearance={active && stamp === name ? 'primary' : 'subtle'}
-            style={{ justifyContent: 'flex-start' }}
-            onClick={() => {
-              setStamp(name)
-              useWorkspace.getState().patchView(tabId, { panTool: false })
-              enterMode(tabId, 'comment', 'stamp')
-            }}
-          >
-            {name}
-          </Button>
-        ))}
-      </div>
-    </div>
+    <TaskForm>
+      <FormSection title="Stamp" description="Choose a stamp, then click the page where it goes." last>
+        <StampPicker
+          variant="grid"
+          stamps={STAMPS}
+          value={active ? stamp : ''}
+          onChange={(name) => {
+            setStamp(name as (typeof STAMPS)[number])
+            useWorkspace.getState().patchView(tabId, { panTool: false })
+            enterMode(tabId, 'comment', 'stamp')
+          }}
+        />
+      </FormSection>
+    </TaskForm>
   )
 }
 

@@ -1,6 +1,7 @@
 import type { OcrPage } from '@shared/ipc'
 import { getEngine } from '../engine/pdfiumEngine'
 import type { TextLayerPage } from '../engine/types'
+import { startJob } from './activity'
 import { runChange } from './pages'
 import { guard } from './permissions'
 import { failed, type Outcome } from './security'
@@ -57,6 +58,32 @@ async function pagePng(docId: number, page: number, pointsWide: number, pointsHi
  * `progress` gets a number from 0 to 1; `cancelled` is checked between pages.
  */
 export async function recognizeTab(
+  tabId: string,
+  settings: OcrSettings,
+  progress: (fraction: number) => void,
+  cancelled: () => boolean
+): Promise<Outcome<{ summary: OcrSummary }>> {
+  const name = useWorkspace.getState().documents[tabId]?.name ?? 'the document'
+  const job = startJob(`Recognizing text in ${name}`, { tabId, cancellable: true })
+  try {
+    const outcome = await recognizeNow(
+      tabId,
+      settings,
+      (fraction) => {
+        progress(fraction)
+        job.update(fraction)
+      },
+      () => cancelled() || job.isCancelled()
+    )
+    job.finish(outcome.ok ? { ...outcome, message: `${outcome.summary.words} words on ${outcome.summary.pages} ${outcome.summary.pages === 1 ? 'page' : 'pages'}` } : outcome)
+    return outcome
+  } catch (error) {
+    job.fail(error instanceof Error ? error.message : String(error))
+    throw error
+  }
+}
+
+async function recognizeNow(
   tabId: string,
   settings: OcrSettings,
   progress: (fraction: number) => void,

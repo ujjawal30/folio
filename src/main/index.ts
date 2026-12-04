@@ -20,6 +20,7 @@ import { basename, extname, isAbsolute, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
   IPC,
+  type AccentSource,
   type Appearance,
   type ThemeSource,
   type ConvertOptions,
@@ -32,7 +33,8 @@ import {
   type PrintJob,
   type SaveRequest,
   type SaveResult,
-  type SourceFile
+  type SourceFile,
+  type UpdateStatus
 } from '@shared/ipc'
 import { createCertificate, inspectCertificate, signPdf, verifySignatures } from './signing'
 import { TrustStore, certificatesInFile } from './trust/store'
@@ -45,6 +47,16 @@ import { printPages } from './print'
 import { scanOnePage } from './scan'
 import { getSettings, saveSettings } from './settings'
 import { ensureOpenWithRegistered, isDefaultPdfViewer, openDefaultAppsSettings } from './fileAssoc'
+import {
+  checkForUpdates,
+  getUpdateStatus,
+  initUpdater,
+  installUpdate,
+  scheduleStartupCheck,
+  setAutoUpdate,
+  testInstallRequests,
+  testSetStatus
+} from './updater'
 
 const TITLE_BAR_HEIGHT = 36
 // Characters Windows does not allow in file names, plus control characters.
@@ -109,7 +121,7 @@ function accentColor(): string {
 }
 
 function appearance(): Appearance {
-  return { themeSource: nativeTheme.themeSource, dark: nativeTheme.shouldUseDarkColors, accent: accentColor() }
+  return { themeSource: nativeTheme.themeSource, dark: nativeTheme.shouldUseDarkColors, accent: accentColor(), accentSource: getSettings().accentSource }
 }
 
 function symbolColor(): string {
@@ -142,6 +154,7 @@ function createWindow(): void {
       spellcheck: false,
       additionalArguments: [
         `--folio-user=${encodeURIComponent(userInfo().username)}`,
+        `--folio-version=${app.getVersion()}`,
         ...(process.env['FOLIO_TEST'] ? ['--folio-test'] : [])
       ]
     }
@@ -652,7 +665,24 @@ function registerIpc(): void {
     await saveSettings({ themeSource })
     return appearance()
   })
+  ipcMain.handle(IPC.appearanceSetAccent, async (_event, source: unknown) => {
+    const accentSource: AccentSource = source === 'system' ? 'system' : 'folio'
+    await saveSettings({ accentSource })
+    return appearance()
+  })
   ipcMain.on(IPC.appQuit, () => mainWindow?.close())
+
+  ipcMain.handle(IPC.updateGet, () => getUpdateStatus())
+  ipcMain.handle(IPC.updateCheck, () => checkForUpdates(true))
+  ipcMain.handle(IPC.updateSetAuto, (_event, on: unknown) => setAutoUpdate(on !== false))
+  // The window has already asked about unsaved changes by the time it sends this.
+  ipcMain.on(IPC.updateInstall, () => installUpdate())
+  if (process.env['FOLIO_TEST']) {
+    ipcMain.handle(IPC.updateTestSet, (_event, patch: unknown) =>
+      testSetStatus(patch && typeof patch === 'object' ? (patch as Parameters<typeof testSetStatus>[0]) : {})
+    )
+    ipcMain.handle(IPC.updateTestInstalls, () => testInstallRequests())
+  }
   ipcMain.on(IPC.windowFullScreen, (_event, on: unknown) => mainWindow?.setFullScreen(on === true))
   ipcMain.handle(IPC.clipboardRead, async () => {
     // Electron's clipboard follows the web API: items with types, and a promise for the text.
@@ -677,6 +707,21 @@ function registerIpc(): void {
     } catch {
       return false
     }
+  })
+  ipcMain.handle(IPC.clipboardWriteText, (_event, text: unknown) => {
+    if (typeof text !== 'string' || text.length > 100_000) return false
+    try {
+      clipboard.writeText(text)
+      return true
+    } catch {
+      return false
+    }
+  })
+  ipcMain.handle(IPC.revealInFolder, (_event, path: unknown) => {
+    // Only a file that exists: this opens Explorer, so nothing else is passed along.
+    if (typeof path !== 'string' || !isAbsolute(path) || !existsSync(path)) return false
+    shell.showItemInFolder(path)
+    return true
   })
   ipcMain.handle(IPC.printPages, async (_event, job: PrintJob) => {
     try {
@@ -720,6 +765,14 @@ if (!app.requestSingleInstanceLock()) {
     void ensureOpenWithRegistered()
     pendingOpen = pdfPathsFromArgv(process.argv)
     createWindow()
+    initUpdater({
+      send: (status: UpdateStatus) => mainWindow?.webContents.send(IPC.updateChanged, status),
+      allowClose: () => {
+        forceClose = true
+      }
+    })
+    // Waits a few seconds after start-up, then looks for a new version in the background.
+    scheduleStartupCheck()
 
     const announceAppearance = (): void => {
       mainWindow?.setTitleBarOverlay({

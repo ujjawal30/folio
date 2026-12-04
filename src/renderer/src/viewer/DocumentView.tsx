@@ -1,14 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Button, makeStyles, tokens } from '@fluentui/react-components'
+import { Button, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { clampZoom, useWorkspace } from '../store/workspace'
 import { setZoom } from '../store/actions'
 import { loadAllMarkup, loadPageMarkup, useMarkup } from '../store/markup'
 import { isAllowed } from '../store/permissions'
 import { AnnotationLayer } from './AnnotationLayer'
 import { FormAuthorLayer } from './FormAuthorLayer'
-import { SignatureBar } from './SignatureBar'
 import { TextEditLayer } from './TextEditLayer'
-import { FormBar } from './FormBar'
 import { FormLayer } from './FormLayer'
 import { EditSelectionLayer } from './EditSelectionLayer'
 import { ImageEditLayer } from './ImageEditLayer'
@@ -21,38 +19,19 @@ import { applyTextMarkup, applyTextRedaction } from './selectionMarkup'
 import { SearchBar } from './SearchBar'
 import { SearchHighlights, type PageMatch } from './SearchHighlights'
 import { TextLayer } from './TextLayer'
-import { CommandBar } from './CommandBar'
-import { LeftPanelHost, RightPanelHost } from './panels/PanelHosts'
 import { CreateLinkDialog } from './CreateLinkDialog'
 import { PageContextMenu, type ContextTarget } from './PageContextMenu'
 import { selectedTextRects } from './selectionMarkup'
-import { QuickPalette } from './QuickPalette'
 import { SelectionPopup } from './SelectionPopup'
-import { RightRail } from './RightRail'
 import { surfaces } from '../theme/surfaces'
-import { formatPageSize, useSettings } from '../store/preferences'
-import {
-  computeLayout,
-  CSS_PX_PER_POINT,
-  fromShown,
-  pageAt,
-  PAGE_GAP,
-  PAGE_PADDING,
-  rowExtent,
-  shown,
-  toShown,
-  turnTransform,
-  visibleRange,
-  type LayoutOptions
-} from './layout'
+import { DocumentFrame } from './DocumentFrame'
+import { computeLayout, CSS_PX_PER_POINT, fromShown, pageAt, PAGE_GAP, PAGE_PADDING, rowExtent, toShown, turnTransform, visibleRange, type LayoutOptions } from './layout'
 import { AreaOverlay, type Area } from './AreaOverlay'
 import { measureContent, type ContentBox } from './contentBox'
 import { getEngine } from '../engine/pdfiumEngine'
 
 const useStyles = makeStyles({
   shell: { position: 'relative', height: '100%', minHeight: 0 },
-  root: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 },
-  body: { display: 'flex', flex: 1, minHeight: 0 },
   main: { position: 'relative', display: 'flex', flex: 1, minWidth: 0 },
   scroller: {
     flex: 1,
@@ -61,21 +40,10 @@ const useStyles = makeStyles({
     backgroundColor: surfaces.canvas,
     outlineStyle: 'none'
   },
+  // The reading surface is one step darker than the canvas, so white pages stand out.
+  scrollerReading: { backgroundColor: surfaces.reading },
   canvas: { position: 'relative', margin: '0 auto' },
   panOverlay: { position: 'absolute', inset: 0, zIndex: 15, cursor: 'grab' },
-  sizeBadge: {
-    position: 'absolute',
-    left: tokens.spacingHorizontalM,
-    bottom: tokens.spacingVerticalM,
-    zIndex: 5,
-    padding: `2px ${tokens.spacingHorizontalS}`,
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: 'color-mix(in srgb, var(--colorNeutralBackground1) 85%, transparent)',
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    color: tokens.colorNeutralForeground2,
-    fontSize: tokens.fontSizeBase200,
-    pointerEvents: 'none'
-  },
   exitRead: { position: 'absolute', top: tokens.spacingVerticalM, right: '28px', zIndex: 20 }
 })
 
@@ -87,8 +55,6 @@ export function DocumentView({ tabId }: { tabId: string }): React.JSX.Element | 
   const view = useWorkspace((s) => s.views[tabId])
   const activeTabId = useWorkspace((s) => s.activeTabId)
   const patchView = useWorkspace((s) => s.patchView)
-  const showBadge = useSettings((s) => s.settings.showSizeBadge)
-  const units = useSettings((s) => s.settings.units)
 
   const scrollerRef = useRef<HTMLDivElement>(null)
   const mainRef = useRef<HTMLDivElement>(null)
@@ -164,7 +130,11 @@ export function DocumentView({ tabId }: { tabId: string }): React.JSX.Element | 
 
   const scale = effectiveZoom * CSS_PX_PER_POINT
   const layout = useMemo(() => computeLayout(pages ?? [], scale, options), [pages, scale, options])
-  const innerWidth = Math.max(viewport.width, (layout.contentWidth ?? 0) + 2 * PAGE_PADDING)
+  // A page that fits the width exactly can come out a fraction of a pixel too wide (fit-to-width rounds); that must not
+  // make a horizontal scroll bar appear, so anything within a pixel of the viewport counts as fitting.
+  const neededWidth = (layout.contentWidth ?? 0) + 2 * PAGE_PADDING
+  const pagesFit = neededWidth - viewport.width <= 1
+  const innerWidth = pagesFit ? viewport.width : neededWidth
   const pageLeft = (index: number): number => (innerWidth - (layout.rowWidths?.[index] ?? layout.widths[index])) / 2 + (layout.lefts?.[index] ?? 0)
 
   const matches = view?.search.matches
@@ -444,20 +414,12 @@ export function DocumentView({ tabId }: { tabId: string }): React.JSX.Element | 
     )
   }
 
-  return (
-    <div className={styles.shell}>
-      <div className={styles.root}>
-      {!view.readMode && (
-        <CommandBar tabId={tabId} />
-      )}
-      <FormBar tabId={tabId} />
-      <SignatureBar tabId={tabId} />
-      <div className={styles.body}>
-        {!view.readMode && <LeftPanelHost tabId={tabId} />}
+  // The pages and what floats over them: the same in both shells.
+  const mainArea = (
         <div className={styles.main} ref={mainRef}>
           <div
             ref={scrollerRef}
-            className={styles.scroller}
+            className={mergeClasses(styles.scroller, styles.scrollerReading)}
             tabIndex={0}
             style={view.scrolling ? undefined : { overflowY: 'hidden' }}
             onKeyDown={(event) => {
@@ -483,7 +445,8 @@ export function DocumentView({ tabId }: { tabId: string }): React.JSX.Element | 
             role="region"
             aria-label={`Document ${info.name}`}
           >
-            <div className={styles.canvas} style={{ width: innerWidth, height: layout.total }}>
+            {/* Fitting pages take the scroller's exact width (its real width can be fractional on a scaled display; a whole-pixel width would overflow by a fraction). */}
+            <div className={styles.canvas} style={{ width: pagesFit ? '100%' : innerWidth, height: layout.total }}>
               {rendered}
               {view.panTool && <div className={styles.panOverlay} onMouseDown={startPan} />}
               {view.areaTool && <AreaOverlay onDone={onArea} />}
@@ -492,29 +455,21 @@ export function DocumentView({ tabId }: { tabId: string }): React.JSX.Element | 
           {/* The Organize pages grid takes the place of the reading view; the command bar and left panel stay. */}
           {view.organize && <OrganizeView tabId={tabId} />}
           {!view.organize && <SearchBar tabId={tabId} />}
-          {!view.readMode && !view.organize && <QuickPalette tabId={tabId} />}
           {!view.readMode && !view.organize && !contextTarget && <SelectionPopup tabId={tabId} container={mainRef} />}
           <PageContextMenu tabId={tabId} target={contextTarget} onClose={() => setContextTarget(null)} />
           <CreateLinkDialog />
-          {showBadge && !view.readMode && !view.organize && info.pages[view.currentPage] && (
-            <div className={styles.sizeBadge}>
-              {formatPageSize(shown(info.pages[view.currentPage], turn).width, shown(info.pages[view.currentPage], turn).height, units)}
-            </div>
-          )}
           {view.readMode && (
             <Button className={styles.exitRead} size="small" onClick={() => patchView(tabId, { readMode: false })}>
               Exit read mode
             </Button>
           )}
         </div>
-        {!view.readMode && (
-          <>
-            <RightPanelHost tabId={tabId} />
-            <RightRail tabId={tabId} />
-          </>
-        )}
-      </div>
-      </div>
+  )
+
+  // The frame around the pages: Navigator, banners, dock and status bar.
+  return (
+    <div className={styles.shell}>
+      <DocumentFrame tabId={tabId} canvas={mainArea} />
     </div>
   )
 }

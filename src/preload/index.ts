@@ -66,6 +66,7 @@ const api: FolioApi = {
   exportFilesToFolder: (files) => ipcRenderer.invoke(IPC.exportFolder, files),
   getAppearance: () => ipcRenderer.invoke(IPC.appearanceGet),
   setThemeSource: (source) => ipcRenderer.invoke(IPC.appearanceSetTheme, source),
+  setAccentSource: (source) => ipcRenderer.invoke(IPC.appearanceSetAccent, source),
   onAppearanceChanged: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, appearance: Parameters<typeof listener>[0]): void => listener(appearance)
     ipcRenderer.on(IPC.appearanceChanged, handler)
@@ -81,10 +82,24 @@ const api: FolioApi = {
   printPages: (job) => ipcRenderer.invoke(IPC.printPages, job),
   readClipboard: () => ipcRenderer.invoke(IPC.clipboardRead),
   writeClipboardImage: (png) => ipcRenderer.invoke(IPC.clipboardWriteImage, png),
+  writeClipboardText: (text) => ipcRenderer.invoke(IPC.clipboardWriteText, text),
+  revealInFolder: (path) => ipcRenderer.invoke(IPC.revealInFolder, path),
   listSystemFonts: () => ipcRenderer.invoke(IPC.fontsList),
   readSystemFont: (id) => ipcRenderer.invoke(IPC.fontsRead, id),
   isDefaultPdfViewer: () => ipcRenderer.invoke(IPC.defaultPdfCheck),
-  openDefaultAppsSettings: () => ipcRenderer.invoke(IPC.defaultPdfOpenSettings)
+  openDefaultAppsSettings: () => ipcRenderer.invoke(IPC.defaultPdfOpenSettings),
+  appVersion: process.argv.find((arg) => arg.startsWith('--folio-version='))?.slice('--folio-version='.length) ?? '',
+  getUpdateStatus: () => ipcRenderer.invoke(IPC.updateGet),
+  checkForUpdates: () => ipcRenderer.invoke(IPC.updateCheck),
+  installUpdate: () => ipcRenderer.send(IPC.updateInstall),
+  setAutoUpdate: (on) => ipcRenderer.invoke(IPC.updateSetAuto, on),
+  onUpdateStatus: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, status: Parameters<typeof listener>[0]): void => listener(status)
+    ipcRenderer.on(IPC.updateChanged, handler)
+    return () => ipcRenderer.removeListener(IPC.updateChanged, handler)
+  },
+  testSetUpdateStatus: (status) => ipcRenderer.invoke(IPC.updateTestSet, status),
+  testUpdateInstalls: () => ipcRenderer.invoke(IPC.updateTestInstalls)
 }
 
 contextBridge.exposeInMainWorld('api', api)

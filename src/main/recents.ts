@@ -34,11 +34,19 @@ async function load(): Promise<RecentFile[]> {
   return cache
 }
 
+/** The write in progress. Writes go one after another: two at once shared one temp file, and the second rename failed. */
+let writing: Promise<void> = Promise.resolve()
+
 async function persist(list: RecentFile[]): Promise<RecentFile[]> {
   cache = list
-  const tmp = `${storePath()}.tmp`
-  await writeFile(tmp, JSON.stringify(list), 'utf8')
-  await rename(tmp, storePath())
+  const write = writing.then(async () => {
+    const tmp = `${storePath()}.tmp`
+    // Write whatever the list is by now, so a queued write never puts an older list back.
+    await writeFile(tmp, JSON.stringify(cache ?? list), 'utf8')
+    await rename(tmp, storePath())
+  })
+  writing = write.catch(() => undefined)
+  await write
   return list
 }
 

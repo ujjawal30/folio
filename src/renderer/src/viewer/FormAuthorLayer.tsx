@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Checkbox, Field, Input, makeStyles, mergeClasses, Select, Textarea, tokens, Tooltip } from '@fluentui/react-components'
+import { Button, Checkbox, Field, Input, makeStyles, mergeClasses, Textarea, tokens, Tooltip } from '@fluentui/react-components'
 import { Delete20Regular } from '@fluentui/react-icons'
 import { PDF_FORM_FIELD_TYPE, type Position, type Rect } from '@embedpdf/models'
 import type { PdfWidgetAnnoObject } from '../engine/types'
@@ -9,6 +9,7 @@ import { useWorkspace } from '../store/workspace'
 import { rect } from './annotationFactory'
 import { HANDLES, handleCursor, handlePosition, layerPoint, resized, type Handle as HandleName } from './geometry'
 import { Handle } from './Handle'
+import { ColorSwatches, SizeField } from '../ui/index'
 
 const useStyles = makeStyles({
   layer: { position: 'absolute', inset: 0, zIndex: 17, pointerEvents: 'none' },
@@ -63,8 +64,6 @@ const useStyles = makeStyles({
     boxShadow: tokens.shadow16
   },
   row: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
-  swatch: { width: '18px', height: '18px', padding: 0, borderRadius: '3px', border: `1px solid ${tokens.colorNeutralStroke1}`, cursor: 'pointer' },
-  swatchActive: { outline: `2px solid ${tokens.colorBrandStroke1}`, outlineOffset: '1px' },
   muted: { color: tokens.colorNeutralForeground3, fontSize: tokens.fontSizeBase200 }
 })
 
@@ -326,28 +325,13 @@ function FieldProperties({
       )}
       {hasFont && (
         <Field label="Text size">
-          <Select size="small" value={String(Math.round(widget.fontSize || 11))} onChange={(_event, data) => apply({ fontSize: Number(data.value) })}>
-            {FONT_SIZES.map((size) => (
-              <option key={size} value={size}>
-                {size} pt
-              </option>
-            ))}
-          </Select>
+          <SizeField kind="text" options={FONT_SIZES} value={Math.round(widget.fontSize || 11)} onChange={(size) => apply({ fontSize: size })} />
         </Field>
       )}
       {type !== PDF_FORM_FIELD_TYPE.SIGNATURE && (
         <div className={styles.row}>
           <span className={styles.muted}>Background</span>
-          {FIELD_FILLS.map((fill) => (
-            <button
-              key={fill}
-              type="button"
-              aria-label={`Background ${fill}`}
-              className={mergeClasses(styles.swatch, (widget.color ?? 'transparent').toLowerCase() === fill.toLowerCase() && styles.swatchActive)}
-              style={{ backgroundColor: fill === 'transparent' ? undefined : fill, backgroundImage: fill === 'transparent' ? 'linear-gradient(135deg, transparent 45%, #C50F1F 45%, #C50F1F 55%, transparent 55%)' : undefined }}
-              onClick={() => apply({ color: fill })}
-            />
-          ))}
+          <ColorSwatches colors={FIELD_FILLS} value={widget.color ?? 'transparent'} label="Background" itemLabel="Background" onChange={(fill) => apply({ color: fill })} />
         </div>
       )}
       <div className={styles.row}>

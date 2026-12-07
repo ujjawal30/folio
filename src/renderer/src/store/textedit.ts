@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { getEngine } from '../engine/pdfiumEngine'
 import type { ArtifactInfo, TextBlock, TextEdit } from '../engine/types'
-import { engineFont, ensureLoaded, layoutRuns, matchFamily, resolveFont, useFonts, type StyledParagraph, type StyledRun } from '../viewer/textFonts'
+import { engineFont, ensureLoaded, fontsReady, layoutRuns, matchFamily, resolveFont, useFonts, type StyledParagraph, type StyledRun } from '../viewer/textFonts'
 import { runChange } from './pages'
 import { guard } from './permissions'
 import {
@@ -209,6 +209,8 @@ function makeSession(tabId: string, page: number, block: TextBlock, area: { left
   }
 }
 
+let beginTicket = 0
+
 export const useTextEdit = create<TextEditStore>((set, get) => ({
   session: null,
   busy: false,
@@ -249,6 +251,15 @@ export const useTextEdit = create<TextEditStore>((set, get) => ({
     })
   },
   begin: (tabId, page, block, area) => {
+    const ticket = ++beginTicket
+    // The block's font is matched against the installed fonts, so they have to be listed first (a click soon after the Edit tool
+    // opens would otherwise match nothing and fall back to Helvetica). A later click supersedes one that is still waiting.
+    if (useFonts.getState().state !== 'ready') {
+      void fontsReady().then(() => {
+        if (ticket === beginTicket) get().begin(tabId, page, block, area)
+      })
+      return
+    }
     closeEditForm(tabId)
     const session = makeSession(tabId, page, block, area, 'all')
     const artifact: ArtifactScope | undefined = block.artifact ? { info: block.artifact, scope: 'all', pages: null } : undefined
@@ -326,7 +337,12 @@ export function editArea(block: TextBlock, others: TextBlock[], pageWidth: numbe
     const room = Math.max(block.width, pageWidth - 2 * Math.max(margin, 0))
     return { left: block.align === 'right' ? block.x + block.width - room : block.align === 'left' ? block.x : (pageWidth - room) / 2, width: room }
   }
-  if (block.lines.length > 1 || block.align !== 'left') return { left: block.x, width: block.width }
+  if (block.lines.length > 1 || block.align !== 'left') {
+    // The editor measures letters without kerning, as the file's own positions rarely do, so a line that fills the block would
+    // break earlier than it did. A little room keeps the lines where they were until the text is changed.
+    const slack = Math.min(block.width * 0.03 + 1, 12)
+    return { left: block.align === 'right' ? block.x - slack : block.align === 'center' ? block.x - slack / 2 : block.x, width: block.width + slack }
+  }
   const blockers = others
     .filter((other) => other !== block && other.angle === 0 && other.x > block.x + block.width * 0.5 && other.y < block.y + block.height && other.y + other.height > block.y)
     .map((other) => other.x - block.size * 0.5)

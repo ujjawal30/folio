@@ -1125,6 +1125,145 @@ const turn = (x: number, y: number, degrees: number): [number, number] => {
   return [x * Math.cos(radians) - y * Math.sin(radians), x * Math.sin(radians) + y * Math.cos(radians)]
 }
 
+/**
+ * The size a character is drawn at, in points. PDFium's font size is the one in the text operator; a page whose content is drawn
+ * under a scale (a browser's "Print to PDF" draws everything at 0.75 of the sizes in its style sheet) shows the letters at that
+ * size times the text matrix's scale, which is what Acrobat reports and what an edit has to reproduce. `scratch` is 24 bytes of
+ * working space.
+ */
+function visibleFontSize(pdfium: WrappedPdfiumModule, textPage: number, index: number, scratch: number): number {
+  const size = pdfium.FPDFText_GetFontSize(textPage, index)
+  if (!size || !pdfium.FPDFText_GetMatrix(textPage, index, scratch)) return size
+  const getValue = pdfium.pdfium.getValue
+  const scale = Math.hypot(getValue(scratch + 8, 'float'), getValue(scratch + 12, 'float'))
+  // A text matrix with no scale (zero, or not a number) leaves the size as it is. Pages drawn at a small fraction of their font
+  // sizes are real: one PDF writer sets 327.68 and scales by 0.03.
+  return Number.isFinite(scale) && scale > 1e-4 ? size * scale : size
+}
+
+/** What an embedded font program says it is. */
+interface FontIdentity {
+  postscript: string
+  family: string
+  bold: boolean
+  italic: boolean
+}
+
+/** Reads the names and style of a TrueType or OpenType font program (its name, OS/2 and head tables), or null if it has none. */
+function readFontIdentity(bytes: Uint8Array): FontIdentity | null {
+  if (bytes.length < 12) return null
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const tag = view.getUint32(0)
+  if (tag !== 0x00010000 && tag !== 0x74727565 && tag !== 0x4f54544f) return null
+  const count = view.getUint16(4)
+  const tables = new Map<string, { offset: number; length: number }>()
+  for (let i = 0; i < count && 12 + i * 16 + 16 <= bytes.length; i++) {
+    const at = 12 + i * 16
+    const name = String.fromCharCode(bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3])
+    tables.set(name, { offset: view.getUint32(at + 8), length: view.getUint32(at + 12) })
+  }
+  const table = tables.get('name')
+  if (!table || table.offset + table.length > bytes.length) return null
+  const records = view.getUint16(table.offset + 2)
+  const strings = table.offset + view.getUint16(table.offset + 4)
+  const found = new Map<number, string>()
+  for (let i = 0; i < records; i++) {
+    const at = table.offset + 6 + i * 12
+    if (at + 12 > bytes.length) break
+    const platform = view.getUint16(at)
+    const id = view.getUint16(at + 6)
+    const length = view.getUint16(at + 8)
+    const start = strings + view.getUint16(at + 10)
+    if ((id !== 1 && id !== 2 && id !== 6) || start + length > bytes.length) continue
+    let text = ''
+    if (platform === 3 || platform === 0) for (let k = 0; k + 1 < length; k += 2) text += String.fromCharCode(view.getUint16(start + k))
+    else for (let k = 0; k < length; k++) text += String.fromCharCode(bytes[start + k])
+    // Windows names win over the older Macintosh ones.
+    if (platform === 3 || !found.has(id)) found.set(id, text.trim())
+  }
+  const family = found.get(1) ?? ''
+  const postscript = found.get(6) ?? ''
+  if (family === '' && postscript === '') return null
+  const style = (found.get(2) ?? '').toLowerCase()
+  let bold = /bold/.test(style)
+  let italic = /italic|oblique/.test(style)
+  const os2 = tables.get('OS/2')
+  if (os2 && os2.length >= 64 && os2.offset + 64 <= bytes.length) {
+    bold ||= view.getUint16(os2.offset + 4) >= 600 || (view.getUint16(os2.offset + 62) & 32) !== 0
+    italic ||= (view.getUint16(os2.offset + 62) & 1) !== 0
+  }
+  const head = tables.get('head')
+  if (head && head.length >= 46 && head.offset + 46 <= bytes.length) {
+    bold ||= (view.getUint16(head.offset + 44) & 1) !== 0
+    italic ||= (view.getUint16(head.offset + 44) & 2) !== 0
+  }
+  return { postscript, family, bold, italic }
+}
+
+/**
+ * What the font of a character really is, read from the font program embedded in the file. A name in the file's font dictionary can
+ * be anything ("CIDFont+F1" is what some writers make of every font), and the weight PDFium works out from the descriptor is wrong
+ * for them, but the font program carries its own names and style. Null for a font that is not embedded or has no readable names.
+ * `cache` holds the answers for the call, by font.
+ */
+function embeddedIdentity(pdfium: WrappedPdfiumModule, textPage: number, index: number, cache: Map<number, FontIdentity | null>): FontIdentity | null {
+  const object = pdfium.FPDFText_GetTextObject(textPage, index)
+  const font = object ? pdfium.FPDFTextObj_GetFont(object) : 0
+  if (!font) return null
+  if (cache.has(font)) return cache.get(font) ?? null
+  let identity: FontIdentity | null = null
+  if (pdfium.FPDFFont_GetIsEmbedded(font)) {
+    const { malloc, free } = pdfium.pdfium.wasmExports
+    const lengthAt = malloc(4)
+    try {
+      if (pdfium.FPDFFont_GetFontData(font, 0, 0, lengthAt)) {
+        const length = pdfium.pdfium.getValue(lengthAt, 'i32')
+        if (length > 12 && length < 64_000_000) {
+          const buffer = malloc(length)
+          try {
+            if (pdfium.FPDFFont_GetFontData(font, buffer, length, lengthAt)) identity = readFontIdentity(heap(pdfium).slice(buffer, buffer + length))
+          } finally {
+            free(buffer)
+          }
+        }
+      }
+    } finally {
+      free(lengthAt)
+    }
+  }
+  cache.set(font, identity)
+  return identity
+}
+
+/**
+ * How a character is drawn: its font's name (the font program's own when it is embedded, else the name in the file), bold and
+ * italic (from the font program when there is one, which is surer than PDFium's weight and flags), and fill colour as 0xRRGGBB.
+ * `buffers` is working space: 256 bytes for the name, 4 for the flags, 16 for the colour.
+ */
+function charStyle(
+  pdfium: WrappedPdfiumModule,
+  textPage: number,
+  index: number,
+  identities: Map<number, FontIdentity | null>,
+  buffers: { name: number; flags: number; colors: number }
+): { fontName: string; bold: boolean; italic: boolean; color: number } {
+  const getValue = pdfium.pdfium.getValue
+  const weight = pdfium.FPDFText_GetFontWeight(textPage, index)
+  heap(pdfium).fill(0, buffers.name, buffers.name + 256)
+  pdfium.FPDFText_GetFontInfo(textPage, index, buffers.name, 255, buffers.flags)
+  const nameInFile = pdfium.pdfium.UTF8ToString(buffers.name)
+  const identity = embeddedIdentity(pdfium, textPage, index, identities)
+  const fontName = identity && identity.postscript !== '' ? identity.postscript : nameInFile
+  const italic = identity ? identity.italic : (getValue(buffers.flags, 'i32') & FONT_ITALIC_FLAG) !== 0 || /italic|oblique/i.test(fontName)
+  const bold = identity ? identity.bold || /black|heavy/i.test(fontName) : weight >= 600 || /bold|black|heavy|semibold/i.test(fontName)
+  const { colors } = buffers
+  let color = 0
+  if (pdfium.FPDFText_GetFillColor(textPage, index, colors, colors + 4, colors + 8, colors + 12)) {
+    color = ((getValue(colors, 'i32') & 255) << 16) | ((getValue(colors + 4, 'i32') & 255) << 8) | (getValue(colors + 8, 'i32') & 255)
+  }
+  return { fontName, bold, italic, color }
+}
+
 /** The header, footer, watermark or Bates number mark a page object carries, if it has one. `scratch` is 1040 bytes of working space. */
 function readArtifact(pdfium: WrappedPdfiumModule, object: number, scratch: number): ArtifactInfo | null {
   const getValue = pdfium.pdfium.getValue
@@ -1195,6 +1334,7 @@ async function getTextBlocks(docId: number, pageIndex: number): Promise<TextBloc
   const mapper = createPageMapper(pdfium, page, size)
   const getValue = pdfium.pdfium.getValue
   const fragments: Fragment[] = []
+  const identities = new Map<number, FontIdentity | null>()
   const scratch = malloc(1040)
   // The header, footer, watermark and Bates number objects of the page: what they are, where their middle is and how they are turned.
   const marked: { info: ArtifactInfo; x: number; y: number; angle: number }[] = []
@@ -1231,22 +1371,13 @@ async function getTextBlocks(docId: number, pageIndex: number): Promise<TextBloc
         if (current) (current as Fragment).text += char
         continue
       }
-      const fontSize = pdfium.FPDFText_GetFontSize(textPage, index) || rect.height
+      const fontSize = visibleFontSize(pdfium, textPage, index, box) || rect.height
       const radians = pdfium.FPDFText_GetCharAngle(textPage, index)
       // PDFium counts the angle clockwise on the screen, as the blocks do.
       let degrees = radians > 0 ? (radians * 180) / Math.PI : 0
       if (degrees > 180) degrees -= 360
       const turned = Math.abs(degrees) > TURNED
-      const weight = pdfium.FPDFText_GetFontWeight(textPage, index)
-      heap(pdfium).fill(0, nameBuffer, nameBuffer + 256)
-      pdfium.FPDFText_GetFontInfo(textPage, index, nameBuffer, 255, flags)
-      const fontName = pdfium.pdfium.UTF8ToString(nameBuffer)
-      const italic = (getValue(flags, 'i32') & FONT_ITALIC_FLAG) !== 0 || /italic|oblique/i.test(fontName)
-      const bold = weight >= 600 || /bold|black|heavy|semibold/i.test(fontName)
-      let color = 0
-      if (pdfium.FPDFText_GetFillColor(textPage, index, colors, colors + 4, colors + 8, colors + 12)) {
-        color = ((getValue(colors, 'i32') & 255) << 16) | ((getValue(colors + 4, 'i32') & 255) << 8) | (getValue(colors + 8, 'i32') & 255)
-      }
+      const { fontName, bold, italic, color } = charStyle(pdfium, textPage, index, identities, { name: nameBuffer, flags, colors })
       // The baseline the letter sits on, which the box's bottom edge only approximates.
       let baseline = rect.y + rect.height * 0.8
       let start: [number, number] | null = null
@@ -2165,6 +2296,7 @@ async function readPageContent(docId: number, pageIndex: number, withImages: boo
   const mapper = createPageMapper(pdfium, page, size)
   const getValue = pdfium.pdfium.getValue
   const words: ContentWord[] = []
+  const identities = new Map<number, FontIdentity | null>()
   const images: ContentImage[] = []
   try {
     let current: ContentWord | null = null
@@ -2188,17 +2320,8 @@ async function readPageContent(docId: number, pageIndex: number, withImages: boo
         close()
         continue
       }
-      const fontSize = pdfium.FPDFText_GetFontSize(textPage, index) || rect.height
-      const weight = pdfium.FPDFText_GetFontWeight(textPage, index)
-      heap(pdfium).fill(0, nameBuffer, nameBuffer + 256)
-      pdfium.FPDFText_GetFontInfo(textPage, index, nameBuffer, 255, flags)
-      const fontName = pdfium.pdfium.UTF8ToString(nameBuffer)
-      const italic = (getValue(flags, 'i32') & FONT_ITALIC_FLAG) !== 0 || /italic|oblique/i.test(fontName)
-      const bold = weight >= 600 || /bold|black|heavy|semibold/i.test(fontName)
-      let color = 0
-      if (pdfium.FPDFText_GetFillColor(textPage, index, colors, colors + 4, colors + 8, colors + 12)) {
-        color = ((getValue(colors, 'i32') & 255) << 16) | ((getValue(colors + 4, 'i32') & 255) << 8) | (getValue(colors + 8, 'i32') & 255)
-      }
+      const fontSize = visibleFontSize(pdfium, textPage, index, box) || rect.height
+      const { fontName, bold, italic, color } = charStyle(pdfium, textPage, index, identities, { name: nameBuffer, flags, colors })
       const family = familyOf(fontName)
       const char = String.fromCodePoint(code)
 

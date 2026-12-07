@@ -25,7 +25,7 @@ fileAssociations:
 publish:
   provider: github
   owner: ujjawal30
-  repo: https://github.com/ujjawal30/folio
+  repo: folio
   releaseType: release
 extraResources:
   - from: assets

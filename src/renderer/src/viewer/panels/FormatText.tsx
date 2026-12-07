@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Checkbox, Input, makeStyles, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Select, Text, ToggleButton, tokens, Tooltip } from '@fluentui/react-components'
+import { Button, Checkbox, makeStyles, Text, tokens, Tooltip } from '@fluentui/react-components'
 import {
+  Add16Regular,
+  Subtract16Regular,
   TextAlignCenter20Regular,
   TextAlignJustify20Regular,
   TextAlignLeft20Regular,
@@ -8,7 +10,6 @@ import {
   TextBold20Regular,
   TextBulletListLtr20Regular,
   TextItalic20Regular,
-  TextLineSpacing20Regular,
   TextNumberListLtr20Regular,
   TextSubscript20Regular,
   TextSuperscript20Regular,
@@ -18,50 +19,20 @@ import { formatBlocks, useActiveSelection } from '../../store/objectedit'
 import { docFromBlock, type RunStyle } from '../../store/richtext'
 import { type Align, baseStyle, useActiveSession, useTextEdit } from '../../store/textedit'
 import { currentEditor, listKindAtSelection, selectionStyle, setStyle, toggleList, watchEditor, type Mixed } from '../richEditor'
-import { explainMatch, familyList, resolveFont, useFonts } from '../textFonts'
-import { ColorSwatches } from '../../ui/index'
+import { explainMatch, resolveFont, useFonts } from '../textFonts'
+import { ColorSwatches, FormSection, NumberField, PropertyGrid, PropertyRow, Segmented, type SegmentItem } from '../../ui/index'
+import { FontPicker } from './FontPicker'
 
 const SWATCHES = ['#000000', '#7A7574', '#E81123', '#E3008C', '#8764B8', '#0078D4', '#107C10', '#FFFFFF']
-const SIZES = [6, 7, 8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72, 96]
 
 const useStyles = makeStyles({
-  root: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
-  row: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS, flexWrap: 'wrap' },
-  size: { width: '72px' },
-  field: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS, width: '116px' },
-  fieldInput: { width: '64px' },
-  muted: { color: tokens.colorNeutralForeground3 },
-  gap: { flex: 1 }
+  row: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
+  stepper: { display: 'inline-flex', alignItems: 'center', gap: '2px' },
+  sizeBox: { width: '76px' },
+  muted: { color: tokens.colorNeutralForeground3 }
 })
 
 const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`
-
-/** A number box that changes what it is for as you type (a half-typed number waits). */
-function NumberBox({ value, onChange, label, min, max, step, disabled, className }: { value: number | null; onChange(value: number): void; label: string; min: number; max: number; step?: number; disabled?: boolean; className?: string }): React.JSX.Element {
-  const [text, setText] = useState('')
-  useEffect(() => setText(value === null ? '' : String(Math.round(value * 100) / 100)), [value])
-  const commit = (raw: string): void => {
-    const next = Number(raw)
-    if (raw !== '' && Number.isFinite(next) && next >= min && next <= max) onChange(Math.round(next * 100) / 100)
-  }
-  return (
-    <Input
-      className={className}
-      size="small"
-      type="number"
-      aria-label={label}
-      disabled={disabled}
-      min={min}
-      max={max}
-      step={step ?? 1}
-      value={text}
-      onChange={(_event, data) => {
-        setText(data.value)
-        commit(data.value)
-      }}
-    />
-  )
-}
 
 /** What the Format text controls show and change: the text being typed in (its selection), or the text blocks selected as a whole. */
 interface Target {
@@ -143,9 +114,9 @@ function useTarget(): Target | null {
 }
 
 /**
- * The Format text section of the Edit panel: font, size, colour, lists, alignment, bold, italic, underline, raised and lowered text,
- * and the spacing of lines, paragraphs and letters. With a caret or a selection in the text being typed in, the style controls change
- * that; with text blocks selected as a whole, they change all of each block.
+ * The Format text part of the Edit panel, in three sections as Acrobat's is: Font (family, size, bold, italic, underline, raised and
+ * lowered), Paragraph (alignment, lists, spacing) and Colour. With a caret or a selection in the text being typed in, the controls
+ * change that; with text blocks selected as a whole, they change all of each block.
  */
 export function FormatText(): React.JSX.Element {
   const styles = useStyles()
@@ -156,139 +127,110 @@ export function FormatText(): React.JSX.Element {
   useEffect(() => useFonts.getState().load(), [])
   const target = useTarget()
 
-  const { standard, installed } = familyList(system)
   const off = !target
   const s = target?.style
   const font = s && s.family !== null ? resolveFont({ family: s.family, bold: !!s.bold, italic: !!s.italic }, system) : null
-  // Buttons keep the text focused, so the selection and caret stay put.
-  const keep = (event: React.MouseEvent): void => event.preventDefault()
-
-  const toggle = (label: string, icon: React.ReactElement, checked: boolean, onClick: () => void, disabled = false): React.JSX.Element => (
-    <Tooltip content={label} relationship="label">
-      <ToggleButton size="small" appearance="subtle" icon={icon} aria-label={label} checked={checked} disabled={off || disabled} onMouseDown={keep} onClick={onClick} />
-    </Tooltip>
-  )
-  const alignIcon = target?.align === 'center' ? <TextAlignCenter20Regular /> : target?.align === 'right' ? <TextAlignRight20Regular /> : target?.align === 'justify' ? <TextAlignJustify20Regular /> : <TextAlignLeft20Regular />
-  const alignItem = (value: Align, label: string, icon: React.ReactElement): React.JSX.Element => (
-    <MenuItem key={value} icon={icon} onClick={() => target?.setAlign(value)}>
-      {label}
-    </MenuItem>
-  )
 
   // When the file's font is not installed and another stands in for it, say so (until the font is changed on purpose).
   const match = target?.fileFont ? explainMatch(target.fileFont, system) : null
   const substituted = state === 'ready' && !!match && (match.via === 'prefix' || match.via === 'class' || match.via === 'default') && s?.family === match.family
   const fileFontName = target?.fileFont ? target.fileFont.replace(/^[A-Z]{6}\+/, '') : ''
   const standInName = s?.family ? s.family.replace(/^(std|sys):/, '') : ''
-  // A family that is not in the list (the file's own font is not installed) still shows as chosen.
-  const known = s?.family ? [...standard, ...installed].some((family) => family.key === s.family) : true
+
+  const sizeStep = (direction: 1 | -1): void => {
+    if (s?.size == null) return
+    const step = s.size < 12 ? 0.5 : 1
+    target?.apply({ size: Math.min(400, Math.max(1, Math.round((s.size + direction * step) * 100) / 100)) })
+  }
+  const align = (value: Align, label: string, icon: React.ReactElement): SegmentItem => ({ label, icon, pressed: target?.align === value, onClick: () => target?.setAlign(value) })
 
   return (
-    <div className={styles.root}>
-      <Select aria-label="Font" size="small" disabled={off} value={s?.family ?? ''} onChange={(_event, data) => target?.apply({ family: data.value })}>
-        {s?.family === null && <option value="">(several fonts)</option>}
-        {!known && s?.family && <option value={s.family}>{s.family.replace(/^(std|sys):/, '')}</option>}
-        <optgroup label="Standard PDF fonts">
-          {standard.map((family) => (
-            <option key={family.key} value={family.key}>
-              {family.label}
-            </option>
-          ))}
-        </optgroup>
-        <optgroup label={state === 'ready' ? 'Fonts on this computer' : 'Fonts on this computer (loading)'}>
-          {installed.map((family) => (
-            <option key={family.key} value={family.key}>
-              {family.label}
-            </option>
-          ))}
-        </optgroup>
-      </Select>
-
-      {substituted && (
-        <Text className={styles.muted} size={200} role="status" data-font-substitute>
-          {`The font in this file, ${fileFontName}, is not installed here, so ${standInName} is used.`}
-        </Text>
-      )}
-
-      <div className={styles.row}>
-        <datalist id="pdf-text-sizes">
-          {SIZES.map((size) => (
-            <option key={size} value={size} />
-          ))}
-        </datalist>
-        <Input
-          className={styles.size}
-          size="small"
-          aria-label="Font size"
-          disabled={off}
-          input={{ list: 'pdf-text-sizes' }}
-          value={s?.size === null || s?.size === undefined ? '' : String(Math.round(s.size * 100) / 100)}
-          onChange={(_event, data) => {
-            const next = Number(data.value)
-            if (data.value !== '' && Number.isFinite(next) && next >= 1 && next <= 400) target?.apply({ size: Math.round(next * 100) / 100 })
-          }}
-        />
-        <div className={styles.gap} />
-        {toggle('Bullets', <TextBulletListLtr20Regular />, target?.list === 'bullet', () => target?.toggleList('bullet'))}
-        {toggle('Numbering', <TextNumberListLtr20Regular />, target?.list === 'number', () => target?.toggleList('number'))}
-        <Menu>
-          <MenuTrigger disableButtonEnhancement>
-            <Tooltip content="Alignment" relationship="label">
-              <Button size="small" appearance="subtle" icon={alignIcon} aria-label="Alignment" disabled={off} onMouseDown={keep} />
+    <>
+      <FormSection title="Font">
+        <FontPicker value={s?.family ?? null} disabled={off} loading={state !== 'ready'} onPick={(family) => target?.apply({ family })} />
+        {substituted && (
+          <Text className={styles.muted} size={200} role="status" data-font-substitute>
+            {`The font in this file, ${fileFontName}, is not installed here, so ${standInName} is used.`}
+          </Text>
+        )}
+        <div className={styles.row}>
+          <div className={styles.stepper} role="group" aria-label="Font size">
+            <Tooltip content="Smaller" relationship="label">
+              <Button size="small" appearance="subtle" icon={<Subtract16Regular />} aria-label="Smaller text" disabled={off || s?.size == null} onMouseDown={(event) => event.preventDefault()} onClick={() => sizeStep(-1)} />
             </Tooltip>
-          </MenuTrigger>
-          <MenuPopover>
-            <MenuList>
-              {alignItem('left', 'Align left', <TextAlignLeft20Regular />)}
-              {alignItem('center', 'Align centre', <TextAlignCenter20Regular />)}
-              {alignItem('right', 'Align right', <TextAlignRight20Regular />)}
-              {alignItem('justify', 'Justify', <TextAlignJustify20Regular />)}
-            </MenuList>
-          </MenuPopover>
-        </Menu>
-      </div>
-
-      <div className={styles.row}>
-        {toggle('Bold', <TextBold20Regular />, s?.bold === true, () => target?.apply({ bold: s?.bold !== true }), !!font && !font.hasBold)}
-        {toggle('Italic', <TextItalic20Regular />, s?.italic === true, () => target?.apply({ italic: s?.italic !== true }), !!font && !font.hasItalic)}
-        {toggle('Underline', <TextUnderline20Regular />, s?.underline === true, () => target?.apply({ underline: s?.underline !== true }))}
-        {toggle('Superscript', <TextSuperscript20Regular />, s?.rise === 1, () => target?.apply({ rise: s?.rise === 1 ? 0 : 1 }))}
-        {toggle('Subscript', <TextSubscript20Regular />, s?.rise === -1, () => target?.apply({ rise: s?.rise === -1 ? 0 : -1 }))}
-      </div>
-
-      <div className={styles.row} role="group" aria-label="Spacing">
-        <Tooltip content="Line spacing (a multiple of the font size)" relationship="label">
-          <div className={styles.field}>
-            <TextLineSpacing20Regular />
-            <NumberBox className={styles.fieldInput} label="Line spacing" value={target?.lineSpacing ?? null} min={0.5} max={5} step={0.05} disabled={off} onChange={(value) => target?.setSpacing({ lineSpacing: value })} />
+            <NumberField className={styles.sizeBox} label="Font size" value={s?.size ?? null} min={1} max={400} step={0.5} unit="pt" disabled={off} onChange={(size) => target?.apply({ size })} />
+            <Tooltip content="Larger" relationship="label">
+              <Button size="small" appearance="subtle" icon={<Add16Regular />} aria-label="Larger text" disabled={off || s?.size == null} onMouseDown={(event) => event.preventDefault()} onClick={() => sizeStep(1)} />
+            </Tooltip>
           </div>
-        </Tooltip>
-        <Tooltip content="Space after each paragraph (points)" relationship="label">
-          <div className={styles.field}>
-            <Text size={200}>¶</Text>
-            <NumberBox className={styles.fieldInput} label="Paragraph spacing" value={target?.paragraphSpacing ?? null} min={0} max={200} step={1} disabled={off} onChange={(value) => target?.setSpacing({ paragraphSpacing: value })} />
-          </div>
-        </Tooltip>
-        <Tooltip content="Horizontal scale of the letters (percent)" relationship="label">
-          <div className={styles.field}>
-            <Text size={200}>↔</Text>
-            <NumberBox className={styles.fieldInput} label="Horizontal scale" value={target ? target.hscale * 100 : null} min={25} max={400} step={5} disabled={off} onChange={(value) => target?.setSpacing({ hscale: value / 100 })} />
-          </div>
-        </Tooltip>
-      </div>
+          <Segmented
+            label="Character style"
+            disabled={off}
+            items={[
+              { label: 'Bold', icon: <TextBold20Regular />, pressed: s?.bold === true, disabled: !!font && !font.hasBold, onClick: () => target?.apply({ bold: s?.bold !== true }) },
+              { label: 'Italic', icon: <TextItalic20Regular />, pressed: s?.italic === true, disabled: !!font && !font.hasItalic, onClick: () => target?.apply({ italic: s?.italic !== true }) },
+              { label: 'Underline', icon: <TextUnderline20Regular />, pressed: s?.underline === true, onClick: () => target?.apply({ underline: s?.underline !== true }) }
+            ]}
+          />
+        </div>
+        <Segmented
+          label="Raised and lowered text"
+          disabled={off}
+          items={[
+            { label: 'Superscript', icon: <TextSuperscript20Regular />, pressed: s?.rise === 1, onClick: () => target?.apply({ rise: s?.rise === 1 ? 0 : 1 }) },
+            { label: 'Subscript', icon: <TextSubscript20Regular />, pressed: s?.rise === -1, onClick: () => target?.apply({ rise: s?.rise === -1 ? 0 : -1 }) }
+          ]}
+        />
+      </FormSection>
 
-      <ColorSwatches
-        colors={SWATCHES}
-        value={s?.color != null ? hex(s.color) : null}
-        label="Text colour"
-        itemLabel="Colour"
-        custom
-        disabled={off}
-        onChange={(color) => target?.apply({ color: parseInt(color.slice(1), 16) })}
-      />
+      <FormSection title="Paragraph">
+        <div className={styles.row}>
+          <Segmented
+            label="Alignment"
+            disabled={off}
+            items={[
+              align('left', 'Align left', <TextAlignLeft20Regular />),
+              align('center', 'Align centre', <TextAlignCenter20Regular />),
+              align('right', 'Align right', <TextAlignRight20Regular />),
+              align('justify', 'Justify', <TextAlignJustify20Regular />)
+            ]}
+          />
+          <Segmented
+            label="Lists"
+            disabled={off}
+            items={[
+              { label: 'Bullets', icon: <TextBulletListLtr20Regular />, pressed: target?.list === 'bullet', onClick: () => target?.toggleList('bullet') },
+              { label: 'Numbering', icon: <TextNumberListLtr20Regular />, pressed: target?.list === 'number', onClick: () => target?.toggleList('number') }
+            ]}
+          />
+        </div>
+        <PropertyGrid>
+          <PropertyRow label="Line spacing">
+            <NumberField label="Line spacing" value={target?.lineSpacing ?? null} min={0.5} max={5} step={0.05} unit="×" disabled={off} onChange={(value) => target?.setSpacing({ lineSpacing: value })} />
+          </PropertyRow>
+          <PropertyRow label="Space after">
+            <NumberField label="Paragraph spacing" value={target?.paragraphSpacing ?? null} min={0} max={200} step={1} unit="pt" disabled={off} onChange={(value) => target?.setSpacing({ paragraphSpacing: value })} />
+          </PropertyRow>
+          <PropertyRow label="Character width">
+            <NumberField label="Horizontal scale" value={target ? target.hscale * 100 : null} min={25} max={400} step={5} unit="%" disabled={off} onChange={(value) => target?.setSpacing({ hscale: value / 100 })} />
+          </PropertyRow>
+        </PropertyGrid>
+      </FormSection>
+
+      <FormSection title="Colour" last={!typing?.artifact}>
+        <ColorSwatches
+          colors={SWATCHES}
+          value={s?.color != null ? hex(s.color) : null}
+          label="Text colour"
+          itemLabel="Colour"
+          custom
+          disabled={off}
+          onChange={(color) => target?.apply({ color: parseInt(color.slice(1), 16) })}
+        />
+      </FormSection>
 
       {typing?.artifact && (
-        <>
+        <FormSection title="Applies to" last>
           <Checkbox
             checked={typing.artifact.scope === 'all'}
             label={`Apply to all ${typing.artifact.pages ? `${typing.artifact.pages.length} pages` : 'pages'} that have it`}
@@ -299,8 +241,8 @@ export function FormatText(): React.JSX.Element {
               typing.artifact.scope === 'all' ? 'Use {page}, {pages} and {date} for what changes from page to page.' : 'Only this page changes.'
             }`}
           </Text>
-        </>
+        </FormSection>
       )}
-    </div>
+    </>
   )
 }

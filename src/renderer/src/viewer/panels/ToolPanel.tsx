@@ -56,10 +56,12 @@ export function ToolPanel({
   const mode = MODE_OF_TOOL[tool.id]
   const { forms, fallback } = formsOf(tool)
   const asked = ctx.view?.openForm ?? null
-  const showMode = !!mode && ctx.hasDocument && ctx.view?.mode === mode
+  const formAsked = !!asked && forms.includes(asked as PanelFormId)
+  // The Edit panel shows a form or what is selected, never both (selecting on the page closes the form; see closeEditForm).
+  const showMode = !!mode && ctx.hasDocument && ctx.view?.mode === mode && !(tool.id === "edit" && formAsked)
   const showOrganize = tool.id === 'organize'
   // A panel that is about settings or a selection does not fall back to a form; it shows one only when one was asked for.
-  const form = asked && forms.includes(asked as PanelFormId) ? (asked as PanelFormId) : showMode || showOrganize ? null : fallback
+  const form = formAsked ? (asked as PanelFormId) : showMode || showOrganize ? null : fallback
   const empty = !intro && !showMode && !showOrganize && !form
 
   return (

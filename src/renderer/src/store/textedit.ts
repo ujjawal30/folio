@@ -18,7 +18,7 @@ import {
   type RichDoc,
   type RunStyle
 } from './richtext'
-import { useWorkspace } from './workspace'
+import { closeEditForm, useWorkspace } from './workspace'
 
 // Editing a block of text on a page. The block is what the editor shows and the Format text section changes; when the
 // edit is finished the text is laid out here and the engine replaces the block's lines (see the worker for how).
@@ -213,6 +213,7 @@ export const useTextEdit = create<TextEditStore>((set, get) => ({
   session: null,
   busy: false,
   beginNew: (tabId, page, point, pageWidth, width) => {
+    closeEditForm(tabId)
     const defaults = useTextDefaults.getState()
     // The caret sits at the click: the baseline is a little below it, so the line is centred on the point.
     const baseline = point.y + defaults.size * 0.35
@@ -248,6 +249,7 @@ export const useTextEdit = create<TextEditStore>((set, get) => ({
     })
   },
   begin: (tabId, page, block, area) => {
+    closeEditForm(tabId)
     const session = makeSession(tabId, page, block, area, 'all')
     const artifact: ArtifactScope | undefined = block.artifact ? { info: block.artifact, scope: 'all', pages: null } : undefined
     set({ session: { ...session, artifact } })

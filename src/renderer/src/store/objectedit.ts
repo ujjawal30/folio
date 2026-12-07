@@ -7,7 +7,7 @@ import { preparePicture } from './imageedit'
 import { runChange } from './pages'
 import { guard } from './permissions'
 import { editArea, rewriteBlock, type BlockPatch } from './textedit'
-import { useWorkspace } from './workspace'
+import { closeEditForm, useWorkspace } from './workspace'
 import { arrange, type Arrangement } from './formauthor'
 
 // What is selected on a page in Edit mode: shapes, lines, pictures and text blocks, together. Changing the selection (moving,
@@ -53,6 +53,7 @@ const hereOf = (tabId: string, page: number): ObjectSelection | null => {
 }
 
 export function selectItems(tabId: string, page: number, objects: PageObject[], blocks: TextBlock[]): void {
+  if (objects.length + blocks.length > 0) closeEditForm(tabId)
   useObjectEdit.setState({ selection: objects.length + blocks.length === 0 ? null : { tabId, page, engineId: engineIdOf(tabId), objects, blocks } })
 }
 

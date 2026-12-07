@@ -23,6 +23,8 @@ The shared components every screen builds from, so spacing, shape and states sta
 | `PropertyGrid`, `PropertyRow` | Labelled properties: label at the left, control at the right; `stacked` puts the label above a control that needs the width (colour dots) |
 | `SectionTitle` | The title of a group of controls in a panel: sentence case, semibold. Do not write small capital labels |
 | `PanelFrame` | The frame of an Inspector panel: header, a body that scrolls, a footer that stays in view (put an `ApplyBar` there) |
+| `Segmented` | Toggle buttons that belong together (bold / italic / underline, the four alignments) in one rounded track, each announced as pressed. Mouse down does not take focus |
+| `NumberField` | A number box with a unit after it. `commit: "change"` applies each valid number as typed (a font size); `"blur"` waits for Enter or leaving the box (a position, which rewrites the file) |
 | `PageScopeField`, `StampPicker` | "All N pages" or "Only these pages" with a range box; one stamp from a list (select, or a grid) |
 
 ## How the app talks back (phase R7)

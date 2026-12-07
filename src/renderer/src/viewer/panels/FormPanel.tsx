@@ -58,6 +58,9 @@ const useStyles = makeStyles({
   },
   arrange: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', rowGap: tokens.spacingVerticalM, columnGap: tokens.spacingHorizontalM, padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM} ${tokens.spacingVerticalM}`, borderBottom: `1px solid ${surfaces.stroke}` },
   group: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
+  groupTitle: { color: tokens.colorNeutralForeground2, paddingLeft: tokens.spacingHorizontalXS },
+  // Inside a Disclosure (the Edit panel's Align and size) the box around it comes from the Disclosure.
+  arrangeNested: { padding: 0, borderBottom: 'none' },
   icons: { display: 'grid', gridTemplateColumns: 'repeat(3, max-content)', gap: tokens.spacingHorizontalXS },
   defaults: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, width: '260px', '& .fui-Input': { width: '100%', minWidth: 0 } }
 })
@@ -114,15 +117,15 @@ const ARRANGE_GROUPS: { title: string; items: { label: string; icon: React.React
 ]
 
 /** Align, centre, match the size of and space out the selected fields; shown while two or more are selected. The field clicked last is the one the others follow. */
-export function ArrangeGrid({ count, onArrange }: { count: number; onArrange?: (how: Arrangement) => void }): React.JSX.Element {
+export function ArrangeGrid({ count, onArrange, nested }: { count: number; onArrange?: (how: Arrangement) => void; nested?: boolean }): React.JSX.Element {
   const styles = useStyles()
   return (
-    <div className={styles.arrange} role="group" aria-label="Arrange the selected fields">
+    <div className={mergeClasses(styles.arrange, nested && styles.arrangeNested)} role="group" aria-label="Arrange the selected fields">
       {ARRANGE_GROUPS.map((group) => (
         <div key={group.title} className={styles.group}>
-          <div className={styles.title}>
-            <SectionTitle>{group.title}</SectionTitle>
-          </div>
+          <Text size={200} weight="semibold" className={styles.groupTitle}>
+            {group.title}
+          </Text>
           <div className={styles.icons}>
             {group.items.map((item) => (
               <Tooltip key={item.label} content={item.label} relationship="label">

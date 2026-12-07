@@ -54,7 +54,7 @@ async function describe(path: string): Promise<Omit<Entry, 'id'> | null> {
       const id = data.readUInt16BE(at + 6)
       const length = data.readUInt16BE(at + 8)
       const offset = data.readUInt16BE(at + 10)
-      if (id !== 1 && id !== 2) continue
+      if (id !== 1 && id !== 2 && id !== 6) continue
       const raw = data.subarray(strings + offset, strings + offset + length)
       const text = platform === 3 || platform === 0 ? decodeUtf16(raw) : raw.toString('latin1')
       // Windows names win over the older Macintosh ones.
@@ -80,7 +80,7 @@ async function describe(path: string): Promise<Omit<Entry, 'id'> | null> {
       italic ||= (selection.readUInt16BE(0) & 1) !== 0
       bold ||= (selection.readUInt16BE(0) & 32) !== 0
     }
-    return { path, family, bold, italic }
+    return { path, family, bold, italic, postscript: found.get(6) ?? '' }
   } finally {
     await file.close()
   }
@@ -117,7 +117,7 @@ async function entries(): Promise<Entry[]> {
 }
 
 export async function listSystemFonts(): Promise<SystemFont[]> {
-  return (await entries()).map(({ id, family, bold, italic }) => ({ id, family, bold, italic }))
+  return (await entries()).map(({ id, family, bold, italic, postscript }) => ({ id, family, bold, italic, postscript }))
 }
 
 /** The bytes of a font from the list. Only a listed font can be read, never an arbitrary path. */

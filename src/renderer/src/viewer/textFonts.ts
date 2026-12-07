@@ -80,6 +80,24 @@ export const useFonts = create<FontStore>((set, get) => ({
   }
 }))
 
+/**
+ * Resolves once the installed fonts have been listed (starting the listing if it has not begun). Matching a font name in a file to
+ * an installed family before this gives an empty list, and everything falls back to Helvetica.
+ */
+export function fontsReady(): Promise<void> {
+  const store = useFonts.getState()
+  store.load()
+  if (store.state === 'ready') return Promise.resolve()
+  return new Promise((resolve) => {
+    const stop = useFonts.subscribe((next) => {
+      if (next.state === 'ready') {
+        stop()
+        resolve()
+      }
+    })
+  })
+}
+
 /** Every family to choose from: the standard ones, then the installed ones by name. */
 export function familyList(system: Map<string, Variants>): { standard: FontFamily[]; installed: FontFamily[] } {
   const installed = [...system.keys()].sort((a, b) => a.localeCompare(b)).map((name): FontFamily => ({ key: `sys:${name}`, label: name, kind: 'system' }))
@@ -269,25 +287,62 @@ const key = (name: string): string =>
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '')
 
-const STYLE_WORDS = /(bolditalic|boldoblique|bold|italic|oblique|regular|roman|medium|semibold|black|heavy|light|psmt|mt|ps)+$/
+const STYLE_WORDS = /(bolditalic|boldoblique|bold|italic|oblique|regular|medium|semibold|black|heavy|light|psmt|mt|ps)+$/
 
-/** The family a font name in the file belongs to: an installed one of that name, or the closest standard one. */
-export function matchFamily(fontName: string, system: Map<string, Variants>): string {
+/** How a font name in the file came to be matched, for finding out why a font fell back. */
+export interface FontMatch {
+  /** The family chosen: 'sys:Calibri' or 'std:Helvetica'. */
+  family: string
+  /**
+   * 'postscript': an installed face with this very PostScript name; 'standard': one of the standard PDF fonts, which every viewer
+   * has; 'exact': an installed family of the same name; 'prefix': an installed family whose name starts the same way (a looser
+   * guess); 'class': no installed family, so a standard one by what the name suggests (Courier for monospace, Times for serif);
+   * 'default': nothing matched, so Helvetica.
+   */
+  via: 'postscript' | 'standard' | 'exact' | 'prefix' | 'class' | 'default'
+  /** The name with the subset prefix and style words taken off, which is what was compared. */
+  wanted: string
+}
+
+/** Matches a font name in the file to a family, and says how. */
+export function explainMatch(fontName: string, system: Map<string, Variants>): FontMatch {
   const wanted = key(fontName).replace(STYLE_WORDS, '')
+  const bare = fontName.replace(/^[A-Z]{6}\+/, '')
+  // The face's own PostScript name is the surest match (and keeps a Semibold or Light face as it is).
+  const named = key(bare)
+  if (named.length > 1) {
+    for (const [family, variants] of system) {
+      for (const face of Object.values(variants)) {
+        if (face && face.postscript !== '' && key(face.postscript) === named) return { family: `sys:${family}`, via: 'postscript', wanted }
+      }
+    }
+  }
+  // The standard PDF fonts are named as they are in the file and need nothing installed.
+  const standard = /^(Helvetica|Courier|Times)(?:-|,|$)/i.exec(bare)
+  if (standard) return { family: `std:${standard[1][0].toUpperCase()}${standard[1].slice(1).toLowerCase()}`, via: 'standard', wanted }
   if (wanted.length > 1) {
     let found: string | null = null
+    let exact = false
     for (const family of system.keys()) {
       const candidate = key(family)
       if (candidate === wanted || (candidate.length > 3 && (wanted.startsWith(candidate) || candidate.startsWith(wanted)))) {
         // The closest name wins over a longer one that merely starts the same way.
-        if (found === null || Math.abs(candidate.length - wanted.length) < Math.abs(key(found).length - wanted.length)) found = family
+        if (found === null || Math.abs(candidate.length - wanted.length) < Math.abs(key(found).length - wanted.length)) {
+          found = family
+          exact = candidate === wanted
+        }
       }
     }
-    if (found) return `sys:${found}`
+    if (found) return { family: `sys:${found}`, via: exact ? 'exact' : 'prefix', wanted }
   }
-  if (/courier|mono|consolas|lucidaconsole/i.test(fontName)) return 'std:Courier'
-  if (/times|serif|georgia|garamond|roman|cambria|minion|palatino|book/i.test(fontName) && !/sans/i.test(fontName)) return 'std:Times'
-  return 'std:Helvetica'
+  if (/courier|mono|consolas|lucidaconsole/i.test(fontName)) return { family: 'std:Courier', via: 'class', wanted }
+  if (/times|serif|georgia|garamond|roman|cambria|minion|palatino|book/i.test(fontName) && !/sans/i.test(fontName)) return { family: 'std:Times', via: 'class', wanted }
+  return { family: 'std:Helvetica', via: 'default', wanted }
+}
+
+/** The family a font name in the file belongs to: an installed one of that name, or the closest standard one. */
+export function matchFamily(fontName: string, system: Map<string, Variants>): string {
+  return explainMatch(fontName, system).family
 }
 
 // --- Text in several styles -------------------------------------------------------------

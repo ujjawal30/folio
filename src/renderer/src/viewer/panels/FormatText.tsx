@@ -18,7 +18,7 @@ import { formatBlocks, useActiveSelection } from '../../store/objectedit'
 import { docFromBlock, type RunStyle } from '../../store/richtext'
 import { type Align, baseStyle, useActiveSession, useTextEdit } from '../../store/textedit'
 import { currentEditor, listKindAtSelection, selectionStyle, setStyle, toggleList, watchEditor, type Mixed } from '../richEditor'
-import { familyList, resolveFont, useFonts } from '../textFonts'
+import { explainMatch, familyList, resolveFont, useFonts } from '../textFonts'
 import { ColorSwatches } from '../../ui/index'
 
 const SWATCHES = ['#000000', '#7A7574', '#E81123', '#E3008C', '#8764B8', '#0078D4', '#107C10', '#FFFFFF']
@@ -71,6 +71,8 @@ interface Target {
   paragraphSpacing: number
   hscale: number
   list: 'bullet' | 'number' | 'none' | 'mixed'
+  /** The font name the text has in the file, when all of it has the same one. */
+  fileFont: string | null
   apply(patch: Partial<RunStyle>): void
   setAlign(align: Align): void
   setSpacing(patch: { lineSpacing?: number; paragraphSpacing?: number; hscale?: number }): void
@@ -99,6 +101,7 @@ function useTarget(): Target | null {
         paragraphSpacing: typing.paragraphSpacing,
         hscale: typing.hscale,
         list: editor ? listKindAtSelection(editor.view.state) : 'none',
+        fileFont: typing.isNew ? null : typing.block.fontName,
         apply: (patch) => {
           const live = currentEditor()
           if (live) setStyle(live.view, patch, live.fallback)
@@ -123,6 +126,7 @@ function useTarget(): Target | null {
         paragraphSpacing: 0,
         hscale: 1,
         list: lists.size === 1 ? ([...lists][0] as 'bullet' | 'number' | 'none') : 'mixed',
+        fileFont: new Set(blocks.map((block) => block.fontName)).size === 1 ? blocks[0].fontName : null,
         apply: (patch) => {
           const { size, ...rest } = patch
           change({ ...rest, ...(size !== undefined ? { setSize: size } : {}) })
@@ -171,6 +175,11 @@ export function FormatText(): React.JSX.Element {
     </MenuItem>
   )
 
+  // When the file's font is not installed and another stands in for it, say so (until the font is changed on purpose).
+  const match = target?.fileFont ? explainMatch(target.fileFont, system) : null
+  const substituted = state === 'ready' && !!match && (match.via === 'prefix' || match.via === 'class' || match.via === 'default') && s?.family === match.family
+  const fileFontName = target?.fileFont ? target.fileFont.replace(/^[A-Z]{6}\+/, '') : ''
+  const standInName = s?.family ? s.family.replace(/^(std|sys):/, '') : ''
   // A family that is not in the list (the file's own font is not installed) still shows as chosen.
   const known = s?.family ? [...standard, ...installed].some((family) => family.key === s.family) : true
 
@@ -194,6 +203,12 @@ export function FormatText(): React.JSX.Element {
           ))}
         </optgroup>
       </Select>
+
+      {substituted && (
+        <Text className={styles.muted} size={200} role="status" data-font-substitute>
+          {`The font in this file, ${fileFontName}, is not installed here, so ${standInName} is used.`}
+        </Text>
+      )}
 
       <div className={styles.row}>
         <datalist id="pdf-text-sizes">

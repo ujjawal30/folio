@@ -104,6 +104,7 @@ export interface UpdateStatus {
 export interface SystemFont {
   id: number
   family: string
+  postscript: string
   bold: boolean
   italic: boolean
 }

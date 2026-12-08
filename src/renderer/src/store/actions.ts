@@ -33,7 +33,23 @@ function askPassword(name: string, retry: boolean): Promise<string | null> {
   })
 }
 
-async function openOne(file: OpenedFile): Promise<void> {
+/** Paths being opened right now, so a second click on the same file while it loads does not open it twice. */
+const openingPaths = new Set<string>()
+
+const baseName = (path: string): string => path.split(/[\\/]/).pop() || path
+
+/** Shows `name` as opening (the "Opening…" indicator) until `task` settles. `openingId` is passed to the task so it can pause the indicator. */
+async function whileOpening(name: string, task: (openingId: number) => Promise<void>): Promise<void> {
+  const { beginOpening, endOpening } = useWorkspace.getState()
+  const id = beginOpening(name)
+  try {
+    await task(id)
+  } finally {
+    endOpening(id)
+  }
+}
+
+async function openOne(file: OpenedFile, openingId?: number): Promise<void> {
   const workspace = useWorkspace.getState()
   const existing = Object.entries(workspace.documents).find(([, info]) => info.path === file.path)
   if (existing) {
@@ -69,7 +85,10 @@ async function openOne(file: OpenedFile): Promise<void> {
       return
     } catch (error) {
       if (error instanceof PdfError && (error.code === 'password-required' || error.code === 'wrong-password')) {
+        // The password dialog takes over from the indicator while it waits for the user.
+        if (openingId !== undefined) useWorkspace.getState().patchOpening(openingId, { paused: true })
         const entered = await askPassword(file.name, retry)
+        if (openingId !== undefined) useWorkspace.getState().patchOpening(openingId, { paused: false })
         if (entered === null) return
         password = entered
         retry = true
@@ -105,26 +124,31 @@ async function registerRecent(tabId: string, path: string, locked: boolean): Pro
 }
 
 export async function openFiles(files: OpenedFile[]): Promise<void> {
-  for (const file of files) await openOne(file)
+  for (const file of files) await whileOpening(file.name, (id) => openOne(file, id))
+}
+
+/** Reads and opens a file by path; `quiet` skips the notice for a file that cannot be read. A path already being opened is ignored. */
+async function openPath(path: string, quiet: boolean): Promise<void> {
+  if (openingPaths.has(path)) return
+  openingPaths.add(path)
+  try {
+    await whileOpening(baseName(path), async (id) => {
+      const file = await window.api.readFile(path)
+      if (file) await openOne(file, id)
+      else if (!quiet) useWorkspace.getState().notify('warning', `Could not read ${path}.`)
+    })
+  } finally {
+    openingPaths.delete(path)
+  }
 }
 
 export async function openPaths(paths: string[]): Promise<void> {
-  for (const path of paths) {
-    const file = await window.api.readFile(path)
-    if (file) {
-      await openOne(file)
-    } else {
-      useWorkspace.getState().notify('warning', `Could not read ${path}.`)
-    }
-  }
+  for (const path of paths) await openPath(path, false)
 }
 
 /** Like openPaths, but a file that is gone is skipped without a notice (used when tabs are restored or reopened). */
 export async function openPathsQuietly(paths: string[]): Promise<void> {
-  for (const path of paths) {
-    const file = await window.api.readFile(path)
-    if (file) await openOne(file)
-  }
+  for (const path of paths) await openPath(path, true)
 }
 
 export async function openFileDialog(): Promise<void> {

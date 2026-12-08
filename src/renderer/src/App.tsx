@@ -3,6 +3,7 @@ import { FluentProvider, makeStyles, Text, tokens } from '@fluentui/react-compon
 import { ArrowDownload48Regular } from '@fluentui/react-icons'
 import { useWindowSync } from './store/frame'
 import { NoticeStack } from './shell/NoticeStack'
+import { OpeningIndicator } from './shell/OpeningIndicator'
 import { DocumentProperties } from './shell/DocumentProperties'
 import { Later, lazyNamed } from './shell/lazy'
 import { deleteSelectedWidgets, selectedWidgets, selectWidget, useFormAuthor } from './store/formauthor'
@@ -341,6 +342,7 @@ export default function App(): React.JSX.Element {
           </div>
         )}
         <NoticeStack />
+        <OpeningIndicator />
         <PasswordDialog />
         <ErrorSheet />
         <Later>

@@ -177,6 +177,14 @@ export interface Notice {
   action?: { label: string; run(): void }
 }
 
+/** A file that is being read and opened right now (its tab does not exist yet). */
+export interface OpeningFile {
+  id: number
+  name: string
+  /** Hidden while a dialog (the password prompt) is waiting on the user, so the two do not stack. */
+  paused?: boolean
+}
+
 export interface PasswordRequest {
   name: string
   retry: boolean
@@ -194,6 +202,8 @@ interface WorkspaceState {
   /** The Home page's current section. It lives here so that other pages can send the user to the tool library. */
   homeSection: HomeSection
   notices: Notice[]
+  /** Files being read and opened, for the "Opening…" indicator. */
+  opening: OpeningFile[]
   passwordRequest: PasswordRequest | null
   /** Tab whose document properties dialog is open. */
   propertiesTabId: string | null
@@ -221,6 +231,10 @@ interface WorkspaceState {
   setRecents(recents: RecentFile[]): void
   notify(intent: Notice['intent'], text: string, action?: Notice['action']): void
   dismissNotice(id: number): void
+  /** Shows a file as opening; returns its id for `patchOpening` and `endOpening`. */
+  beginOpening(name: string): number
+  patchOpening(id: number, patch: Partial<Omit<OpeningFile, 'id'>>): void
+  endOpening(id: number): void
   setPasswordRequest(request: PasswordRequest | null): void
 }
 
@@ -260,6 +274,7 @@ const newView = (): ViewState => {
 
 let tabCounter = 0
 let noticeCounter = 0
+let openingCounter = 0
 let scrollNonce = 0
 
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
@@ -271,6 +286,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   recents: [],
   homeSection: 'recent',
   notices: [],
+  opening: [],
   passwordRequest: null,
   propertiesTabId: null,
 
@@ -460,6 +476,16 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   dismissNotice: (id) => set((state) => ({ notices: state.notices.filter((n) => n.id !== id) })),
 
+  beginOpening: (name) => {
+    const id = ++openingCounter
+    set((state) => ({ opening: [...state.opening, { id, name }] }))
+    return id
+  },
+
+  patchOpening: (id, patch) => set((state) => ({ opening: state.opening.map((file) => (file.id === id ? { ...file, ...patch } : file)) })),
+
+  endOpening: (id) => set((state) => ({ opening: state.opening.filter((file) => file.id !== id) })),
+
   setPasswordRequest: (passwordRequest) => set({ passwordRequest })
 }))
 
@@ -479,5 +505,5 @@ export function stepZoom(zoom: number, direction: 1 | -1): number {
  */
 export function closeEditForm(tabId: string): void {
   const view = useWorkspace.getState().views[tabId]
-  if (view && view.leftPanel === 'edit' && view.openForm) useWorkspace.getState().patchView(tabId, { openForm: null })
+  if (view && view.leftPanel === MODE_PANEL.edit && view.openForm) useWorkspace.getState().patchView(tabId, { openForm: null })
 }

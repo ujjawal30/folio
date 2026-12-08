@@ -8,6 +8,7 @@ import { changeWidget, deleteWidget, selectWidget, useFormAuthor } from '../stor
 import { loadAllMarkup, useMarkup } from '../store/markup'
 import { useWorkspace } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
+import { DocumentEdit20Regular } from '@fluentui/react-icons'
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 },
@@ -198,6 +199,7 @@ export function FieldsPanel({ tabId, onClose }: { tabId: string; onClose(): void
     <div className={styles.root}>
       <PanelHeader
         title="Fields"
+        icon={<DocumentEdit20Regular />}
         onClose={onClose}
         actions={
           <>

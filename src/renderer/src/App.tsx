@@ -9,6 +9,8 @@ import { deleteSelectedWidgets, selectedWidgets, selectWidget, useFormAuthor } f
 import { useImageEdit } from './store/imageedit'
 import { clearObjectSelection, useObjectEdit } from './store/objectedit'
 import { UnsavedDialog } from './shell/UnsavedDialog'
+import { UpdateDialog } from './shell/UpdatePrompt'
+import { useUpdateWatching } from './store/updates'
 import {
   confirmDiscard,
   deleteAnnotation,
@@ -44,8 +46,6 @@ import { useAppearanceSync, useFluentTheme } from './theme/appearance'
 import { runCommand } from './commands/registry'
 import { handleRebound, startShortcuts } from './commands/shortcutOverrides'
 import { useSettings } from './store/preferences'
-import { useUpdateWatching } from './store/updates'
-import { UpdateDialog } from './shell/UpdatePrompt'
 
 // Loaded when first shown, so the first paint does not wait for them.
 const PageDialogs = lazyNamed(() => import('./shell/PageDialogs'), 'PageDialogs')

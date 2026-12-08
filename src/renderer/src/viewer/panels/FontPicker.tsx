@@ -18,10 +18,11 @@ function previewFont(family: FontFamily): string {
  * first (they need nothing installed), then the fonts on this computer. `value` is a family key ('std:Helvetica', 'sys:Calibri'),
  * or null when the selection holds several fonts. The list is part of the Edit panel as far as outside clicks go.
  */
-export function FontPicker({ value, onPick, disabled, loading }: { value: string | null; onPick(family: string): void; disabled?: boolean; loading?: boolean }): React.JSX.Element {
+export function FontPicker({ value, onPick, disabled, loading, standardOnly }: { value: string | null; onPick(family: string): void; disabled?: boolean; loading?: boolean; standardOnly?: boolean }): React.JSX.Element {
   const styles = useStyles()
   const system = useFonts((s) => s.system)
-  const { installed } = useMemo(() => familyList(system), [system])
+  const { installed: allInstalled } = useMemo(() => familyList(system), [system])
+  const installed = standardOnly ? [] : allInstalled
   const [query, setQuery] = useState<string | null>(null)
   const all = [...STANDARD_FAMILIES, ...installed]
   const current = value ? all.find((family) => family.key === value) : undefined

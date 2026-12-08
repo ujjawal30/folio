@@ -6,6 +6,7 @@ import type { OutlineItem } from '../engine/types'
 import { changeOutline } from '../store/outline'
 import { useWorkspace } from '../store/workspace'
 import { PanelHeader } from '../ui'
+import { Bookmark20Regular } from '@fluentui/react-icons'
 
 const useStyles = makeStyles({
   panel: {
@@ -270,7 +271,7 @@ export function OutlinePanel({ tabId, embedded, onClose }: { tabId: string; embe
 
   return (
     <aside className={mergeClasses(styles.panel, embedded && styles.embedded)} aria-label="Bookmarks">
-      <PanelHeader title="Bookmarks" onClose={onClose} />
+      <PanelHeader title="Bookmarks" icon={<Bookmark20Regular />} onClose={onClose} />
       <Toolbar className={styles.tools} size="small" aria-label="Bookmark tools">
         {tool(selected ? 'Add a bookmark for this page, beside the selected one' : 'Add a bookmark for this page', <BookmarkAdd20Regular />, items !== null, add)}
         {tool('Rename', <Edit20Regular />, hasSelection, () => selected && setRenaming(idOf(selected)))}

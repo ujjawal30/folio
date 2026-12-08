@@ -12,6 +12,7 @@ import {
 import type { PdfAnnotationObject } from '../engine/types'
 import { newAnnotationBase } from '../store/edits'
 import { readMeasurement, type MeasureKind, type MeasureScale } from '../store/measure'
+import { stampColour } from './markupTools'
 import type { RedactSettings, StampName, ToolId, ToolStyle } from './markupTools'
 
 export const NOTE_SIZE = 24
@@ -371,8 +372,7 @@ export function reshapeAnnotation(annotation: PdfAnnotationObject, to: Rect): Pd
 
 /** Draws a rubber-stamp style label to a transparent PNG. */
 export async function renderStamp(name: StampName): Promise<{ data: ArrayBuffer; width: number; height: number }> {
-  const green = name === 'APPROVED' || name === 'COMPLETED'
-  const color = green ? '#107C10' : name === 'FOR COMMENT' ? '#0F6CBD' : '#C50F1F'
+  const color = stampColour(name)
   const fontSize = 64
   const padding = 22
   const measure = document.createElement('canvas').getContext('2d')!

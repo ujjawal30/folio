@@ -275,11 +275,12 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
   // With the Select tool, drawings, stamps, notes and measurements can be clicked, moved and resized in normal viewing too.
   const hitBoxes = tool === 'select'
 
-  // A click away from the selected annotation (and the bar and boxes that belong to it) puts the selection away.
+  // A click away from the selected annotation (and the bar, boxes and Inspector panel that belong to it) puts the selection away.
   useEffect(() => {
     if (!selectedId) return
     const onDown = (event: PointerEvent): void => {
-      if ((event.target as Element | null)?.closest('[data-annotation-ui]')) return
+      // The Inspector shows this annotation's own properties, so a click in it is a click on the annotation, not away from it.
+      if ((event.target as Element | null)?.closest('[data-annotation-ui], [data-frame="inspector"]')) return
       useMarkup.getState().patch(tabId, { selectedId: null })
     }
     document.addEventListener('pointerdown', onDown, true)

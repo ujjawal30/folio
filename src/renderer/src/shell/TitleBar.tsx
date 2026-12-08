@@ -6,8 +6,8 @@ import { surfaces } from '../theme/surfaces'
 import { layout } from '../theme/surfaces'
 import { MenuTree } from './MenuTree'
 import { ActivityButton } from './ActivityButton'
-import { AllTabsMenu, TabStrip } from './TabStrip'
 import { UpdateButton } from './UpdatePrompt'
+import { AllTabsMenu, TabStrip } from './TabStrip'
 
 const useStyles = makeStyles({
   bar: {

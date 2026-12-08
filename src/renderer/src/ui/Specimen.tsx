@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { Button, Checkbox, Input, makeStyles, Switch, Text, tokens } from '@fluentui/react-components'
+import { Button, Checkbox, Input, makeStyles, Select, Switch, Text, tokens } from '@fluentui/react-components'
+import { DocumentText20Regular, Drop20Regular, Highlight20Regular } from '@fluentui/react-icons'
 import { create } from 'zustand'
 import { surfaces } from '../theme/surfaces'
 import { useDensity } from '../theme/tokens'
-import { ApplyBar, ColorSwatches, FormSection, OpacityField, PageScopeField, PanelFrame, PanelHeader, PropertyGrid, PropertyRow, SectionTitle, SizeField, StampPicker, type PageScope } from './index'
+import { ApplyBar, ChoiceList, ColorSwatches, Disclosure, FormSection, OpacityField, PageScopeField, PanelContext, PanelFrame, PanelHeader, PositionGrid, PropertyGrid, PropertyRow, SectionTitle, SizeField, StampPicker, type PageScope } from './index'
+import { TextStyleFields, type TextStyle } from '../viewer/panels/TextStyleFields'
 
 /** Whether the specimen is showing. It is for review and tests only: nothing in the app opens it. */
 export const useSpecimen = create<{ open: boolean }>(() => ({ open: false }))
@@ -37,6 +39,11 @@ export function Specimen(): React.JSX.Element | null {
   const [size, setSize] = useState(14)
   const [stamp, setStamp] = useState('DRAFT')
   const [scope, setScope] = useState<PageScope>({ scope: 'range', range: '1-3, 5' })
+  const [place, setPlace] = useState('bottom-right')
+  const [quality, setQuality] = useState('balanced')
+  const [applyOff, setApplyOff] = useState(false)
+  const [more, setMore] = useState(false)
+  const [textStyle, setTextStyle] = useState<TextStyle>({ family: 'std:Helvetica', size: 10, bold: false, italic: false, underline: false, color: '#000000' })
   if (!open) return null
   return (
     <div className={styles.page} data-frame="specimen">
@@ -49,7 +56,7 @@ export function Specimen(): React.JSX.Element | null {
       </div>
       <div className={styles.grid}>
         <div className={styles.panel} data-specimen="properties">
-          <PanelFrame header={<PanelHeader title="Highlight" onClose={() => undefined} />} label="Properties specimen">
+          <PanelFrame header={<PanelHeader title="Highlight" icon={<Highlight20Regular />} onClose={() => undefined} />} label="Properties specimen">
             <FormSection title="Appearance">
               <PropertyGrid>
                 <PropertyRow label="Colour" stacked>
@@ -83,7 +90,7 @@ export function Specimen(): React.JSX.Element | null {
         </div>
         <div className={styles.panel} data-specimen="form">
           <PanelFrame
-            header={<PanelHeader title="Add watermark" onClose={() => undefined} />}
+            header={<PanelHeader title="Add watermark" icon={<Drop20Regular />} onClose={() => undefined} />}
             footer={<ApplyBar applyLabel="Add watermark" onApply={() => undefined} onCancel={() => undefined} />}
             label="Task form specimen"
           >
@@ -106,6 +113,53 @@ export function Specimen(): React.JSX.Element | null {
             <FormSection title="Pages" last>
               <PageScopeField pageCount={12} value={scope} onChange={setScope} />
               <Checkbox label="Behind the page content" />
+            </FormSection>
+          </PanelFrame>
+        </div>
+        <div className={styles.panel} data-specimen="pieces">
+          <PanelFrame
+            header={<PanelHeader title="Header and footer" icon={<DocumentText20Regular />} onClose={() => undefined} />}
+            footer={<ApplyBar applyLabel="Add header and footer" onApply={() => undefined} summary="Adds to all 12 pages" disabled={applyOff} disabledReason="Type something in a header or footer first." />}
+            label="Shared pieces specimen"
+          >
+            <PanelContext icon={<DocumentText20Regular />} title="Header and footer" detail="report.pdf, 12 pages" />
+            <FormSection title="Text">
+              <TextStyleFields value={textStyle} onChange={setTextStyle} />
+            </FormSection>
+            <FormSection title="Place">
+              <PropertyGrid>
+                <PropertyRow label="Position">
+                  <PositionGrid value={place} onChange={setPlace} allowed={['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right']} />
+                </PropertyRow>
+                <PropertyRow label="Prefix">
+                  <Input size="small" aria-label="Prefix" placeholder="For example DOC-" />
+                </PropertyRow>
+                <PropertyRow label="Digits">
+                  <Select size="small" aria-label="Digits">
+                    <option>6</option>
+                    <option>7</option>
+                  </Select>
+                </PropertyRow>
+              </PropertyGrid>
+              <PageScopeField pageCount={12} value={scope} onChange={setScope} />
+            </FormSection>
+            <FormSection title="Quality">
+              <ChoiceList
+                label="Quality"
+                value={quality}
+                onChange={setQuality}
+                choices={[
+                  { id: 'print', title: 'High quality', description: 'Larger images are scaled down a little.' },
+                  { id: 'balanced', title: 'Balanced', description: 'Good for email.' },
+                  { id: 'small', title: 'Smallest file' }
+                ]}
+              />
+            </FormSection>
+            <FormSection title="More" last>
+              <Checkbox label="Apply is off" checked={applyOff} onChange={(_event, data) => setApplyOff(data.checked === true)} />
+              <Disclosure label="More options" id="specimen-more" open={more} onToggle={() => setMore((on) => !on)}>
+                <Text size={200}>Options most people skip.</Text>
+              </Disclosure>
             </FormSection>
           </PanelFrame>
         </div>

@@ -545,6 +545,11 @@ export interface PageText {
   angle: number
   /** Distance from the page edge in points. */
   margin: number
+  /** The standard font family (Helvetica when absent), and whether it is bold, italic or underlined. */
+  font?: 'Helvetica' | 'Times' | 'Courier'
+  bold?: boolean
+  italic?: boolean
+  underline?: boolean
 }
 
 /** Header, footer, watermark and Bates numbering all add text to chosen pages. */

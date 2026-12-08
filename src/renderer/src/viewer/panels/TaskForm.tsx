@@ -1,5 +1,6 @@
 import { makeStyles, ProgressBar, tokens } from '@fluentui/react-components'
-import { ApplyBar, InfoBar, type InfoIntent } from '../../ui/index'
+import { ApplyBar, InfoBar, PanelContext, type InfoIntent } from '../../ui/index'
+import { useWorkspace } from '../../store/workspace'
 import { density } from '../../theme/tokens'
 
 const useStyles = makeStyles({
@@ -25,6 +26,8 @@ export function TaskForm({
   disabled,
   busy,
   extra,
+  summary,
+  disabledReason,
   notices,
   progress
 }: {
@@ -35,6 +38,9 @@ export function TaskForm({
   busy?: boolean
   /** A secondary action at the left of the footer. */
   extra?: React.ReactNode
+  /** One line under the sections on what the button will do, and why it is disabled when it is (see ApplyBar). */
+  summary?: string
+  disabledReason?: string
   notices?: (TaskNotice | null | false | undefined)[]
   /** 0 to 1 while a long run is under way. */
   progress?: number | null
@@ -58,7 +64,17 @@ export function TaskForm({
           ))}
         </div>
       )}
-      {onApply && <ApplyBar applyLabel={applyLabel} onApply={onApply} disabled={disabled} busy={busy} extra={extra} />}
+      {onApply && <ApplyBar applyLabel={applyLabel} onApply={onApply} disabled={disabled} busy={busy} extra={extra} summary={summary} disabledReason={disabledReason} />}
     </div>
   )
+}
+
+/** "3 pages", "1 page". */
+export const plural = (count: number, one: string): string => `${count} ${count === 1 ? one : `${one}s`}`
+
+/** What a form applies to, first thing in it: the file and its page count. */
+export function AppliesTo({ tabId }: { tabId: string }): React.JSX.Element | null {
+  const info = useWorkspace((s) => s.documents[tabId])
+  if (!info) return null
+  return <PanelContext title={info.name} detail={plural(info.pageCount, 'page')} label="Applies to" />
 }

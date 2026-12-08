@@ -215,6 +215,11 @@ export const useRedactSettings = create<{ settings: RedactSettings; set(patch: P
 export const STAMPS = ['APPROVED', 'DRAFT', 'CONFIDENTIAL', 'COMPLETED', 'FOR COMMENT', 'VOID'] as const
 export type StampName = (typeof STAMPS)[number]
 
+/** The colour a stamp is drawn in: green for the good ones, blue for a request, red for the rest. */
+export function stampColour(name: string): string {
+  return name === 'APPROVED' || name === 'COMPLETED' ? '#107C10' : name === 'FOR COMMENT' ? '#0F6CBD' : '#C50F1F'
+}
+
 /** The stamp the Stamp tool places next. */
 export const useStampChoice = create<{ stamp: StampName; setStamp(stamp: StampName): void }>((set) => ({
   stamp: 'APPROVED',

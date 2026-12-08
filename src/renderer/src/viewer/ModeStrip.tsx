@@ -4,8 +4,8 @@ import { Checkmark20Regular, ChevronDown16Regular, MoreHorizontal20Regular } fro
 import { getCommand, isEnabled, runCommand, useCommandContext, type CommandContext } from '../commands/registry'
 import type { ModeEntry, WorkbenchMode } from '../commands/modes'
 import { useReadAloud } from '../store/readAloud'
-import { commitText } from '@renderer/store/textedit'
-import { clearObjectSelection } from '@renderer/store/objectedit'
+import { clearObjectSelection } from '../store/objectedit'
+import { commitText } from '../store/textedit'
 import { useWorkspace, type ViewState } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
 import { motion, radius } from '../theme/tokens'
@@ -145,8 +145,8 @@ export function activateEntry(tabId: string, entry: ModeEntry, ctx: CommandConte
       pickViewTool(tabId, entry.action)
       break
     case 'form':
-      // The option forms live in the Edit tool's panel; opening one shows it there in place of  the selection's controls, so the
-      // test being typed is written and selection is let go first.
+      // The option forms live in the Edit tool's panel; opening one shows it there in place of the selection's controls, so the
+      // text being typed is written and the selection is let go first.
       void commitText().then((done) => {
         if (!done) return
         clearObjectSelection()

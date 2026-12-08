@@ -474,10 +474,10 @@ export function stepZoom(zoom: number, direction: 1 | -1): number {
 }
 
 /**
- * The Edit panel shows either an option form (Header and Footer, Watermark, Link...) or the controls for what is selected, never
+ * The Edit panel shows either an option form (Header and footer, Watermark, Link...) or the controls for what is selected, never
  * both. Selecting text or an object on the page closes the form that was open.
  */
 export function closeEditForm(tabId: string): void {
   const view = useWorkspace.getState().views[tabId]
-  if (view && view.leftPanel === MODE_PANEL.edit && view.openForm) useWorkspace.getState().patchView(tabId, { openForm: null })
+  if (view && view.leftPanel === 'edit' && view.openForm) useWorkspace.getState().patchView(tabId, { openForm: null })
 }

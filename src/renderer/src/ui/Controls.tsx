@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Input, makeStyles, mergeClasses, Text, ToggleButton, tokens, Tooltip } from '@fluentui/react-components'
+import { Button, Input, makeStyles, mergeClasses, Text, ToggleButton, tokens, Tooltip } from '@fluentui/react-components'
 import { ChevronDown16Regular, ChevronRight16Regular } from '@fluentui/react-icons'
 import { surfaces } from '../theme/surfaces'
+import { IconTile } from './Card'
 import { radius } from '../theme/tokens'
 
 const useStyles = makeStyles({
@@ -16,16 +17,34 @@ const useStyles = makeStyles({
     border: `1px solid ${surfaces.stroke}`
   },
   segment: { minWidth: '28px', height: '26px', padding: 0 },
+  segmentText: { padding: `0 ${tokens.spacingHorizontalS}`, flex: 1, minWidth: 0 },
+  segmentedFill: { display: 'flex', alignSelf: 'stretch' },
   unit: { color: tokens.colorNeutralForeground3 },
   disclosure: { justifyContent: 'flex-start', alignSelf: 'stretch', paddingInline: tokens.spacingHorizontalXS },
   disclosed: { padding: tokens.spacingHorizontalS, borderRadius: radius.control, border: `1px solid ${surfaces.stroke}`, backgroundColor: tokens.colorNeutralBackground2 },
-  number: { width: '100%', maxWidth: '124px' }
+  number: { width: '100%', maxWidth: '124px' },
+  numberFill: { maxWidth: 'none' },
+  context: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalL}` },
+  contextIcon: { display: 'inline-flex', flexShrink: 0, color: tokens.colorNeutralForeground2 },
+  actions: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: tokens.spacingHorizontalS },
+  actionsOne: { gridTemplateColumns: 'minmax(0, 1fr)' },
+  action: { justifyContent: 'flex-start' },
+  danger: { color: tokens.colorPaletteRedForeground1 },
+  contextText: { display: 'flex', flexDirection: 'column', minWidth: 0 },
+  oneLine: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  page: { display: 'inline-grid', alignSelf: 'flex-start', width: 'fit-content', gridTemplateColumns: 'repeat(3, 28px)', gridAutoRows: '28px', padding: '2px', borderRadius: radius.control, border: `1px solid ${surfaces.stroke}`, backgroundColor: tokens.colorNeutralBackground3 },
+  cell: { minWidth: 0, width: '28px', height: '28px', padding: 0 },
+  dot: { width: '8px', height: '8px', borderRadius: '50%', backgroundColor: tokens.colorNeutralForeground3 },
+  dotOn: { backgroundColor: tokens.colorBrandForeground1, width: '10px', height: '10px' }
 })
 
 export interface SegmentItem {
   /** What the button is called (for the tooltip and screen readers). */
   label: string
-  icon: React.ReactElement
+  /** The icon, or none for a button that only has words. */
+  icon?: React.ReactElement
+  /** Words on the button (for a choice such as All pages / Only these pages). Without it the button is icon-only. */
+  text?: string
   pressed?: boolean
   disabled?: boolean
   onClick(): void
@@ -35,14 +54,14 @@ export interface SegmentItem {
  * Buttons that belong together (bold, italic, underline; the four alignments), in one rounded track. Each is a toggle announced as
  * pressed or not. Mouse down does not take focus, so a text selection on the page survives a click.
  */
-export function Segmented({ items, label, disabled }: { items: SegmentItem[]; label: string; disabled?: boolean }): React.JSX.Element {
+export function Segmented({ items, label, disabled, fill }: { items: SegmentItem[]; label: string; disabled?: boolean; fill?: boolean }): React.JSX.Element {
   const styles = useStyles()
   return (
-    <div className={styles.segmented} role="group" aria-label={label}>
+    <div className={mergeClasses(styles.segmented, fill && styles.segmentedFill)} role="group" aria-label={label}>
       {items.map((item) => (
-        <Tooltip key={item.label} content={item.label} relationship="label">
+        <Tooltip key={item.label} content={item.label} relationship="label" visible={item.text ? false : undefined}>
           <ToggleButton
-            className={styles.segment}
+            className={mergeClasses(styles.segment, item.text && styles.segmentText)}
             size="small"
             appearance="subtle"
             icon={item.icon}
@@ -51,7 +70,9 @@ export function Segmented({ items, label, disabled }: { items: SegmentItem[]; la
             disabled={disabled || item.disabled}
             onMouseDown={(event) => event.preventDefault()}
             onClick={item.onClick}
-          />
+          >
+            {item.text}
+          </ToggleButton>
         </Tooltip>
       ))}
     </div>
@@ -74,7 +95,9 @@ export function NumberField({
   digits = 2,
   commit = 'change',
   disabled,
-  className
+  className,
+  onClear,
+  fill
 }: {
   value: number | null
   onChange(value: number): void
@@ -87,6 +110,10 @@ export function NumberField({
   commit?: 'change' | 'blur'
   disabled?: boolean
   className?: string
+  /** Called when the box is emptied (so a form can say a number is needed instead of keeping the last one). */
+  onClear?(): void
+  /** Fills its column like a text box (next to text boxes in a form), instead of staying short. */
+  fill?: boolean
 }): React.JSX.Element {
   const styles = useStyles()
   const shown = (v: number | null): string => (v === null ? '' : String(Math.round(v * 10 ** digits) / 10 ** digits))
@@ -103,7 +130,8 @@ export function NumberField({
   }
   return (
     <Input
-      className={mergeClasses(styles.number, className)}
+      className={mergeClasses(styles.number, fill && styles.numberFill, className)}
+      root={{ 'data-number-field': '' } as object}
       size="small"
       type="number"
       aria-label={label}
@@ -118,6 +146,7 @@ export function NumberField({
         if (commit === 'change') {
           const next = parse(data.value)
           if (next !== null) onChange(next)
+          else if (data.value.trim() === '') onClear?.()
         }
       }}
       onBlur={commit === 'blur' ? (event) => settle(event.currentTarget.value) : undefined}
@@ -176,5 +205,102 @@ export function Disclosure({
         </div>
       )}
     </>
+  )
+}
+
+/** The nine places on a page a piece of text can sit. */
+export const PAGE_PLACES = ['top-left', 'top-center', 'top-right', 'center-left', 'center', 'center-right', 'bottom-left', 'bottom-center', 'bottom-right'] as const
+
+const PLACE_NAMES: Record<string, string> = {
+  'top-left': 'Top left',
+  'top-center': 'Top centre',
+  'top-right': 'Top right',
+  'center-left': 'Middle left',
+  center: 'Centre',
+  'center-right': 'Middle right',
+  'bottom-left': 'Bottom left',
+  'bottom-center': 'Bottom centre',
+  'bottom-right': 'Bottom right'
+}
+
+/**
+ * Where on the page: a small page with a dot for each of the nine places, the chosen one drawn larger and in the accent. `allowed`
+ * limits the choice (a header has only the top three). Mouse down does not take focus.
+ */
+export function PositionGrid({ value, onChange, allowed, label = 'Position', disabled }: { value: string; onChange(place: string): void; allowed?: readonly string[]; label?: string; disabled?: boolean }): React.JSX.Element {
+  const styles = useStyles()
+  return (
+    <div className={styles.page} role="group" aria-label={label}>
+      {PAGE_PLACES.map((place) => {
+        const on = place === value
+        return (
+          <Tooltip key={place} content={PLACE_NAMES[place]} relationship="label">
+            <Button
+              className={styles.cell}
+              size="small"
+              appearance="subtle"
+              aria-label={PLACE_NAMES[place]}
+              aria-pressed={on}
+              disabled={disabled || (allowed ? !allowed.includes(place) : false)}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onChange(place)}
+              icon={<span className={mergeClasses(styles.dot, on && styles.dotOn)} />}
+            />
+          </Tooltip>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * What a panel is about, at its top: a semibold line and a muted detail line, with an icon when the kind of thing matters. A selection
+ * (the Edit panel's, an annotation's) has its icon on a tinted tile (`tile`); anything else has a plain icon or none. ("Text block", "3.26 x 0.33 in, page 1";
+ * "Header and footer", "audit.pdf, 3 pages"). It is the first thing after the title bar.
+ */
+export function PanelContext({ icon, title, detail, label = 'Context', tile }: { icon?: React.ReactElement; title: string; detail?: string; label?: string; tile?: boolean }): React.JSX.Element {
+  const styles = useStyles()
+  return (
+    <div className={styles.context} role="status" aria-label={label} data-selection-header>
+      {icon && tile && <IconTile size={32}>{icon}</IconTile>}
+      {icon && !tile && (
+        <span className={styles.contextIcon} aria-hidden="true">
+          {icon}
+        </span>
+      )}
+      <div className={styles.contextText}>
+        <Text weight="semibold" size={300} className={styles.oneLine}>
+          {title}
+        </Text>
+        {detail && (
+          <Text size={200} className={mergeClasses(styles.oneLine, styles.unit)}>
+            {detail}
+          </Text>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Commands on whatever is selected or open, two to a row (`columns={1}` for long names). Every button in it is an `ActionButton`. */
+export function ActionGrid({ label, children, columns = 2 }: { label: string; children: React.ReactNode; columns?: 1 | 2 }): React.JSX.Element {
+  const styles = useStyles()
+  return (
+    <div className={mergeClasses(styles.actions, columns === 1 && styles.actionsOne)} role="group" aria-label={label}>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * One command: an icon and its name, left-aligned in its cell. Mouse down does not take focus, so a selection on the page survives.
+ * `danger` colours it for something that cannot be undone as easily (Delete).
+ */
+export function ActionButton({ label, icon, onClick, disabled, danger }: { label: string; icon: React.ReactElement; onClick(): void; disabled?: boolean; danger?: boolean }): React.JSX.Element {
+  const styles = useStyles()
+  return (
+    <Button className={mergeClasses(styles.action, danger && !disabled && styles.danger)} appearance="subtle" size="small" icon={icon} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={onClick}>
+      {label}
+    </Button>
   )
 }

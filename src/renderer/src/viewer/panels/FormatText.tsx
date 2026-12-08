@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Checkbox, makeStyles, Text, tokens, Tooltip } from '@fluentui/react-components'
+import { makeStyles, Text, tokens } from '@fluentui/react-components'
 import {
-  Add16Regular,
-  Subtract16Regular,
   TextAlignCenter20Regular,
   TextAlignJustify20Regular,
   TextAlignLeft20Regular,
@@ -20,15 +18,13 @@ import { docFromBlock, type RunStyle } from '../../store/richtext'
 import { type Align, baseStyle, useActiveSession, useTextEdit } from '../../store/textedit'
 import { currentEditor, listKindAtSelection, selectionStyle, setStyle, toggleList, watchEditor, type Mixed } from '../richEditor'
 import { explainMatch, resolveFont, useFonts } from '../textFonts'
-import { ColorSwatches, FormSection, NumberField, PropertyGrid, PropertyRow, Segmented, type SegmentItem } from '../../ui/index'
+import { CheckOption, ColorSwatches, FormSection, NumberField, PropertyGrid, PropertyRow, Segmented, type SegmentItem } from '../../ui/index'
 import { FontPicker } from './FontPicker'
+import { FontSizeField, TEXT_SWATCHES } from './TextStyleFields'
 
-const SWATCHES = ['#000000', '#7A7574', '#E81123', '#E3008C', '#8764B8', '#0078D4', '#107C10', '#FFFFFF']
 
 const useStyles = makeStyles({
   row: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
-  stepper: { display: 'inline-flex', alignItems: 'center', gap: '2px' },
-  sizeBox: { width: '76px' },
   muted: { color: tokens.colorNeutralForeground3 }
 })
 
@@ -137,11 +133,6 @@ export function FormatText(): React.JSX.Element {
   const fileFontName = target?.fileFont ? target.fileFont.replace(/^[A-Z]{6}\+/, '') : ''
   const standInName = s?.family ? s.family.replace(/^(std|sys):/, '') : ''
 
-  const sizeStep = (direction: 1 | -1): void => {
-    if (s?.size == null) return
-    const step = s.size < 12 ? 0.5 : 1
-    target?.apply({ size: Math.min(400, Math.max(1, Math.round((s.size + direction * step) * 100) / 100)) })
-  }
   const align = (value: Align, label: string, icon: React.ReactElement): SegmentItem => ({ label, icon, pressed: target?.align === value, onClick: () => target?.setAlign(value) })
 
   return (
@@ -154,15 +145,7 @@ export function FormatText(): React.JSX.Element {
           </Text>
         )}
         <div className={styles.row}>
-          <div className={styles.stepper} role="group" aria-label="Font size">
-            <Tooltip content="Smaller" relationship="label">
-              <Button size="small" appearance="subtle" icon={<Subtract16Regular />} aria-label="Smaller text" disabled={off || s?.size == null} onMouseDown={(event) => event.preventDefault()} onClick={() => sizeStep(-1)} />
-            </Tooltip>
-            <NumberField className={styles.sizeBox} label="Font size" value={s?.size ?? null} min={1} max={400} step={0.5} unit="pt" disabled={off} onChange={(size) => target?.apply({ size })} />
-            <Tooltip content="Larger" relationship="label">
-              <Button size="small" appearance="subtle" icon={<Add16Regular />} aria-label="Larger text" disabled={off || s?.size == null} onMouseDown={(event) => event.preventDefault()} onClick={() => sizeStep(1)} />
-            </Tooltip>
-          </div>
+          <FontSizeField value={s?.size ?? null} disabled={off} onChange={(size) => target?.apply({ size })} />
           <Segmented
             label="Character style"
             disabled={off}
@@ -219,7 +202,7 @@ export function FormatText(): React.JSX.Element {
 
       <FormSection title="Colour" last={!typing?.artifact}>
         <ColorSwatches
-          colors={SWATCHES}
+          colors={TEXT_SWATCHES}
           value={s?.color != null ? hex(s.color) : null}
           label="Text colour"
           itemLabel="Colour"
@@ -231,10 +214,10 @@ export function FormatText(): React.JSX.Element {
 
       {typing?.artifact && (
         <FormSection title="Applies to" last>
-          <Checkbox
+          <CheckOption
             checked={typing.artifact.scope === 'all'}
             label={`Apply to all ${typing.artifact.pages ? `${typing.artifact.pages.length} pages` : 'pages'} that have it`}
-            onChange={(_event, data) => setScope(data.checked ? 'all' : 'page')}
+            onChange={(on) => setScope(on ? 'all' : 'page')}
           />
           <Text className={styles.muted} size={200}>
             {`This is a ${typing.artifact.info.kind === 'bates' ? 'Bates number' : typing.artifact.info.kind}. ${

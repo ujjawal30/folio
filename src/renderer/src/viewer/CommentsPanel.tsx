@@ -29,6 +29,7 @@ import { surfaces } from '../theme/surfaces'
 import { annotationLabel, noteAnnotation } from './annotationFactory'
 import { colorOf, withContents } from './annotationStyle'
 import { useToolStyles } from './markupTools'
+import { CommentMultiple20Regular } from '@fluentui/react-icons'
 
 const useStyles = makeStyles({
   panel: {
@@ -190,6 +191,7 @@ export function CommentsPanel({ tabId, embedded, onClose }: { tabId: string; emb
     <aside className={mergeClasses(styles.panel, embedded && styles.embedded)} aria-label="Comments">
       <PanelHeader
         title="Comments"
+        icon={<CommentMultiple20Regular />}
         onClose={onClose}
         actions={
           <>

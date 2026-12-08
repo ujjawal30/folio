@@ -5,6 +5,7 @@ import {
   CalendarLtr20Regular,
   CheckboxChecked20Regular,
   ChevronUpDown20Regular,
+  ArrowReset20Regular,
   Eye20Regular,
   Image20Regular,
   RadioButton20Regular,
@@ -15,27 +16,28 @@ import {
   TextT20Regular
 } from '@fluentui/react-icons'
 import { arrangeSelected, clearPreview, endPreview, FIELD_FILLS, startPreview, useFormAuthor, type Arrangement } from '../../store/formauthor'
+import { FontSizeField } from './TextStyleFields'
 import { useWorkspace } from '../../store/workspace'
 import { surfaces } from '../../theme/surfaces'
 import type { ToolId } from '../markupTools'
 import { ArrangeIcon } from './ArrangeIcons'
-import { ColorSwatches, PropertyGrid, PropertyRow, SectionTitle, SizeField } from '../../ui/index'
+import { ActionButton, ActionGrid, ColorSwatches, FormSection, PropertyGrid, PropertyRow, SectionTitle } from '../../ui/index'
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 },
-  section: { padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}` },
-  titleRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
   title: { padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}` },
+  tiles: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: tokens.spacingHorizontalS },
   item: {
     display: 'flex',
     alignItems: 'center',
     gap: tokens.spacingHorizontalS,
     width: '100%',
+    minWidth: 0,
     boxSizing: 'border-box',
     padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}`,
-    border: 'none',
+    border: `1px solid ${surfaces.stroke}`,
     borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: 'transparent',
+    backgroundColor: tokens.colorNeutralBackground2,
     color: tokens.colorNeutralForeground1,
     fontFamily: 'inherit',
     fontSize: tokens.fontSizeBase300,
@@ -45,13 +47,11 @@ const useStyles = makeStyles({
     ':active': { backgroundColor: surfaces.pressed }
   },
   on: { backgroundColor: surfaces.selected, color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightSemibold },
-  hint: { display: 'block', padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}`, color: tokens.colorNeutralForeground3 },
+  hint: { color: tokens.colorNeutralForeground3 },
   footer: {
     position: 'sticky',
     bottom: 0,
     marginTop: 'auto',
-    display: 'flex',
-    justifyContent: 'center',
     padding: tokens.spacingVerticalM,
     backgroundColor: surfaces.panel,
     borderTop: `1px solid ${surfaces.stroke}`
@@ -77,7 +77,6 @@ const COMPONENTS: { id: ToolId; label: string; icon: React.ReactElement }[] = [
   { id: 'form-signature', label: 'Digital signature', icon: <Signature20Regular /> }
 ]
 
-const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 24]
 
 const ARRANGE_GROUPS: { title: string; items: { label: string; icon: React.ReactElement; how: Arrangement; needs?: number }[] }[] = [
   {
@@ -159,7 +158,7 @@ function FieldDefaults(): React.JSX.Element {
           <Input size="small" aria-label="Radio group name" value={radioGroup} onChange={(_event, data) => useFormAuthor.setState({ radioGroup: data.value })} />
         </PropertyRow>
         <PropertyRow label="Text size">
-          <SizeField kind="text" label="Text size of new fields" options={SIZES} value={fontSize} onChange={(size) => useFormAuthor.setState({ fontSize: size })} />
+          <FontSizeField value={fontSize} onChange={(size) => useFormAuthor.setState({ fontSize: size })} />
         </PropertyRow>
         <PropertyRow label="Background" stacked>
           <ColorSwatches colors={FIELD_FILLS} value={fill} label="Background" itemLabel="Background" onChange={(swatch) => useFormAuthor.setState({ fill: swatch })} />
@@ -200,28 +199,24 @@ export function FormPanel({ tabId }: { tabId: string }): React.JSX.Element {
   return (
     <div className={styles.root} role="group" aria-label="Prepare a form options">
       {preview ? (
-        <div className={styles.section}>
+        <FormSection title="Preview">
           <Text className={styles.hint} size={200}>
-            Preview: the form as someone filling it in sees it. Required fields that are empty have a red outline, date fields check what is typed, an image field takes a picture when clicked, and a text box can be typed in. Nothing tried here is kept when you go back to editing.
+            The form as someone filling it in sees it. Required fields that are empty have a red outline, date fields check what is typed, an image field takes a picture when clicked, and a text box can be typed in. Nothing tried here is kept when you go back to editing.
           </Text>
-          <Button appearance="outline" size="small" onClick={() => void clearPreview(tabId)}>
-            Clear the form
-          </Button>
-        </div>
+          <ActionGrid label="Preview" columns={1}>
+            <ActionButton label="Clear the form" icon={<ArrowReset20Regular />} onClick={() => void clearPreview(tabId)} />
+          </ActionGrid>
+        </FormSection>
       ) : (
         <>
           {count >= 2 && <ArrangeGrid count={count} />}
-          <div className={styles.section}>
-            <div className={styles.title}>
-              <SectionTitle>Add content</SectionTitle>
-            </div>
-            {item('textbox', 'Text', <TextT20Regular />)}
-          </div>
-          <div className={styles.section}>
-            <div className={styles.titleRow}>
-              <div className={styles.title}>
-                <SectionTitle>Add form components</SectionTitle>
-              </div>
+          <FormSection title="Add content">
+            <div className={styles.tiles}>{item('textbox', 'Text', <TextT20Regular />)}</div>
+          </FormSection>
+          <FormSection
+            title="Add form components"
+            last
+            actions={
               <Popover positioning="below-end">
                 <PopoverTrigger disableButtonEnhancement>
                   <Tooltip content="Defaults for new fields" relationship="label">
@@ -232,26 +227,27 @@ export function FormPanel({ tabId }: { tabId: string }): React.JSX.Element {
                   <FieldDefaults />
                 </PopoverSurface>
               </Popover>
-            </div>
-            {COMPONENTS.map((component) => item(component.id, component.label, component.icon))}
+            }
+          >
+            <div className={styles.tiles}>{COMPONENTS.map((component) => item(component.id, component.label, component.icon))}</div>
             <Text className={styles.hint} size={200}>
               Choose a component, then drag on the page to place it (or click for a standard size). Choose it again to go back to selecting fields.
             </Text>
-          </div>
+          </FormSection>
         </>
       )}
       <div className={styles.footer}>
-        <Button
-          appearance={preview ? 'primary' : 'outline'}
+        <ActionGrid label="Preview mode" columns={1}>
+        <ActionButton
+          label={preview ? 'Edit' : 'Preview'}
           icon={<Eye20Regular />}
           onClick={() => {
             patchView(tabId, { tool: 'select' })
             if (preview) void endPreview(tabId)
             else startPreview(tabId)
           }}
-        >
-          {preview ? 'Edit' : 'Preview'}
-        </Button>
+        />
+        </ActionGrid>
       </div>
     </div>
   )

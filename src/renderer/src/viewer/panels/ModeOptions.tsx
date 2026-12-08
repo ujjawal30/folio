@@ -1,5 +1,5 @@
 import { Button, makeStyles, Text, tokens } from '@fluentui/react-components'
-import { Dismiss20Regular } from '@fluentui/react-icons'
+import { Delete20Regular, Dismiss20Regular, ShieldCheckmark20Regular } from '@fluentui/react-icons'
 import { deleteAnnotation, deleteAnnotations } from '../../store/edits'
 import { useMarkup } from '../../store/markup'
 import { openApplyDialog, redactionMarks } from '../../store/security'
@@ -9,16 +9,14 @@ import { EditContext } from './EditPanel'
 import { FormPanel } from './FormPanel'
 import { MeasureControls, SignHint } from '../ModeControls'
 import { hasProperties, ToolProperties } from '../ToolProperties'
-import { FormSection } from '../../ui/index'
+import { ActionButton, ActionGrid, FormSection } from '../../ui/index'
 import type { ToolMode } from '../markupTools'
 
 const useStyles = makeStyles({
   hint: { color: tokens.colorNeutralForeground3 },
-  cancel: { alignSelf: 'flex-start' },
   markList: { display: 'flex', flexDirection: 'column', maxHeight: '180px', overflowY: 'auto' },
   markRow: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center' },
-  markShow: { justifyContent: 'flex-start', minWidth: 0 },
-  actions: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalS }
+  markShow: { justifyContent: 'flex-start', minWidth: 0 }
 })
 
 /**
@@ -39,7 +37,7 @@ function RedactOptions({ tabId }: { tabId: string }): React.JSX.Element {
       <FormSection title="Marks">
         <Text size={200} className={styles.hint}>
           {count === 0
-            ? 'Nothing is marked yet. Select text or draw an area to mark it, or use Find text and redact on the toolbar. Nothing is removed until you apply the marks.'
+            ? 'Nothing is marked yet. Select text or draw an area to mark it. Nothing is removed until you apply the marks.'
             : `${count} ${count === 1 ? 'place is' : 'places are'} marked. Nothing is removed until you apply the marks.`}
         </Text>
         {count > 0 && (
@@ -54,16 +52,10 @@ function RedactOptions({ tabId }: { tabId: string }): React.JSX.Element {
             ))}
           </div>
         )}
-        <div className={styles.actions}>
-          <Button size="small" appearance="primary" disabled={count === 0} onClick={() => openApplyDialog(tabId)}>
-            {count === 0 ? 'Apply marks' : `Apply ${count} ${count === 1 ? 'mark' : 'marks'}`}
-          </Button>
-          {count > 1 && (
-            <Button size="small" appearance="subtle" onClick={() => void deleteAnnotations(tabId, marks.map((mark) => ({ page: mark.pageIndex, annotation: mark })), 'Remove marks')}>
-              Remove all marks
-            </Button>
-          )}
-        </div>
+        <ActionGrid label="Marks" columns={1}>
+          <ActionButton danger label={count === 0 ? 'Apply marks' : `Apply ${count} ${count === 1 ? 'mark' : 'marks'}`} icon={<ShieldCheckmark20Regular />} disabled={count === 0} onClick={() => openApplyDialog(tabId)} />
+          {count > 1 && <ActionButton label="Remove all marks" icon={<Delete20Regular />} onClick={() => void deleteAnnotations(tabId, marks.map((mark) => ({ page: mark.pageIndex, annotation: mark })), 'Remove marks')} />}
+        </ActionGrid>
       </FormSection>
       <ToolProperties tool="redact-area" layout="panel" />
     </>
@@ -99,7 +91,6 @@ function MeasureOptions({ tabId }: { tabId: string }): React.JSX.Element {
  * with its own Cancel.
  */
 export function ModeOptions({ tabId, mode }: { tabId: string; mode: ToolMode }): React.JSX.Element | null {
-  const styles = useStyles()
   // Prepare a form has a layout of its own (Acrobat's), with no Done button: the panel's close button ends it.
   if (mode === 'form') return <FormPanel tabId={tabId} />
   // Edit has no title or Done button of its own: it shows what the selection can be given, and the panel's close button ends it.
@@ -110,9 +101,9 @@ export function ModeOptions({ tabId, mode }: { tabId: string; mode: ToolMode }):
     return (
       <FormSection title="Digital signature" last>
         <SignHint />
-        <Button className={styles.cancel} size="small" appearance="outline" onClick={() => finishPickingArea(null)}>
-          Cancel
-        </Button>
+        <ActionGrid label="Digital signature" columns={1}>
+          <ActionButton label="Cancel" icon={<Dismiss20Regular />} onClick={() => finishPickingArea(null)} />
+        </ActionGrid>
       </FormSection>
     )
   }

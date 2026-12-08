@@ -38,6 +38,13 @@ body {
   background: transparent;
 }
 
+/* Remove spin buttons from number inputs */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 /* Dialog buttons keep their labels on one line. */
 .fui-DialogActions .fui-Button {
   white-space: nowrap;

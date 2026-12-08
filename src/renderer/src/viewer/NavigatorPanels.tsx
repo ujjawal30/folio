@@ -67,7 +67,7 @@ export function SearchResultsPanel({ tabId, onClose }: { tabId: string; onClose:
   const title = search && search.query ? `Search results` : 'Search results'
   return (
     <div className={styles.panel} aria-label="Search results">
-      <PanelHeader title={title} onClose={onClose} />
+      <PanelHeader title={title} icon={<Search20Regular />} onClose={onClose} />
       {!search?.query ? (
         <EmptyState
           icon={<Search20Regular />}
@@ -118,7 +118,7 @@ export function SignaturesPanel({ tabId, onClose }: { tabId: string; onClose: ()
   const reports = useSignatures((s) => s.reports[tabId]) ?? []
   return (
     <div className={styles.panel} aria-label="Signatures">
-      <PanelHeader title="Signatures" onClose={onClose} />
+      <PanelHeader title="Signatures" icon={<ShieldCheckmark20Regular />} onClose={onClose} />
       {reports.length === 0 ? (
         <EmptyState icon={<ShieldQuestion20Regular />} title="No digital signatures" description="This document has not been signed." />
       ) : (

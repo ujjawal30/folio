@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, makeStyles, Text, tokens } from '@fluentui/react-components'
+import { makeStyles, Text, tokens } from '@fluentui/react-components'
 import {
   ArrowRotateClockwise20Regular,
   ArrowRotateCounterclockwise20Regular,
@@ -16,17 +16,12 @@ import { frameTransform } from '../affine'
 import { arrangeSelection, deleteSelection, orderObjects, reshapeSelection, replaceImage, selectionBox, transformSelection, useActiveSelection, useObjectEdit } from '../../store/objectedit'
 import { POINTS_PER_UNIT, useSettings } from '../../store/preferences'
 import { useActiveSession } from '../../store/textedit'
-import { Disclosure, FormSection, IconTile, NumberField, PropertyGrid, PropertyRow } from '../../ui/index'
+import { ActionButton, ActionGrid, Disclosure, FormSection, NumberField, PanelContext, PropertyGrid, PropertyRow } from '../../ui/index'
 import { FormatText } from './FormatText'
 import { ArrangeGrid } from './FormPanel'
 
 const useStyles = makeStyles({
-  header: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalL}` },
-  headerText: { display: 'flex', flexDirection: 'column', minWidth: 0 },
-  oneLine: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   muted: { color: tokens.colorNeutralForeground3 },
-  actions: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: tokens.spacingHorizontalS },
-  action: { justifyContent: 'flex-start' },
   fields: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: tokens.spacingHorizontalM, rowGap: tokens.spacingVerticalS }
 })
 
@@ -55,7 +50,6 @@ const digitsOf = (unit: string): number => (unit === 'in' || unit === 'cm' ? 2 :
 
 /** What is selected, in a line: what it is and how big, so the controls below have something to be about. */
 function SelectionHeader(): React.JSX.Element | null {
-  const styles = useStyles()
   const typing = useActiveSession()
   const selection = useActiveSelection()
   const unit = useSettings((s) => s.settings.units)
@@ -87,19 +81,7 @@ function SelectionHeader(): React.JSX.Element | null {
     }
   }
   return (
-    <div className={styles.header} role="status" aria-label="Selection" data-selection-header>
-      <IconTile size={32}>{icon}</IconTile>
-      <div className={styles.headerText}>
-        <Text weight="semibold" size={300} className={styles.oneLine}>
-          {title}
-        </Text>
-        {detail && (
-          <Text size={200} className={`${styles.oneLine} ${styles.muted}`}>
-            {detail}
-          </Text>
-        )}
-      </div>
-    </div>
+    <PanelContext tile icon={icon} title={title} detail={detail} label="Selection" />
   )
 }
 
@@ -158,7 +140,6 @@ function PositionAndSize(): React.JSX.Element | null {
 
 /** What can be done to the pictures and shapes selected on the page: flip, turn, replace, line up, restack, delete. */
 function AdjustObjects(): React.JSX.Element | null {
-  const styles = useStyles()
   const selection = useActiveSelection()
   const busy = useObjectEdit((s) => s.busy)
   const [aligning, setAligning] = useState(false)
@@ -170,33 +151,29 @@ function AdjustObjects(): React.JSX.Element | null {
   const onePicture = shapesOnly && objects.length === 1 && objects[0].kind === 'image'
   const alignOpen = aligning && count >= 2
   const orderOpen = ordering && shapesOnly
-  const action = (label: string, icon: React.ReactElement, onClick: () => void, disabled: boolean): React.JSX.Element => (
-    <Button className={styles.action} appearance="subtle" size="small" icon={icon} disabled={busy || disabled} onMouseDown={(event) => event.preventDefault()} onClick={onClick}>
-      {label}
-    </Button>
-  )
+  const action = (label: string, icon: React.ReactElement, onClick: () => void, disabled: boolean): React.JSX.Element => <ActionButton label={label} icon={icon} disabled={busy || disabled} onClick={onClick} />
   return (
     <>
       <FormSection title="Transform">
-        <div className={styles.actions} role="group" aria-label="Transform">
+        <ActionGrid label="Transform">
           {action('Flip vertical', <FlipVertical20Regular />, () => void reshapeSelection(tabId, 'flip-vertical'), !shapesOnly)}
           {action('Flip horizontal', <FlipHorizontal20Regular />, () => void reshapeSelection(tabId, 'flip-horizontal'), !shapesOnly)}
           {action('Rotate left', <ArrowRotateCounterclockwise20Regular />, () => void reshapeSelection(tabId, 'turn-left'), !shapesOnly)}
           {action('Rotate right', <ArrowRotateClockwise20Regular />, () => void reshapeSelection(tabId, 'turn-right'), !shapesOnly)}
-        </div>
+        </ActionGrid>
       </FormSection>
       <FormSection title="Arrange">
-        <div className={styles.actions} role="group" aria-label="Arrange">
+        <ActionGrid label="Arrange">
           {action('Replace image', <ImageArrowCounterclockwise20Regular />, () => void replaceImage(tabId), !onePicture)}
           {action('Delete', <Delete20Regular />, () => void deleteSelection(tabId, selection.page, objects, blocks), false)}
-        </div>
+        </ActionGrid>
         <Disclosure label="Order" id="edit-order" open={orderOpen} onToggle={() => setOrdering((on) => !on)} disabled={busy || !shapesOnly} hint="Order applies to pictures and shapes, not text.">
-          <div className={styles.actions} role="group" aria-label="Order">
+          <ActionGrid label="Order">
             {action('Bring to front', <OrderIcon solid="front" steps={2} />, () => void orderObjects(tabId, selection.page, objects, 'front'), false)}
             {action('Bring forward', <OrderIcon solid="front" steps={1} />, () => void orderObjects(tabId, selection.page, objects, 'forward'), false)}
             {action('Send backward', <OrderIcon solid="back" steps={1} />, () => void orderObjects(tabId, selection.page, objects, 'backward'), false)}
             {action('Send to back', <OrderIcon solid="back" steps={2} />, () => void orderObjects(tabId, selection.page, objects, 'back'), false)}
-          </div>
+          </ActionGrid>
         </Disclosure>
         <Disclosure label="Align and size" id="edit-align-grid" open={alignOpen} onToggle={() => setAligning((on) => !on)} disabled={busy || count < 2} hint="Select two or more objects to line them up or match their size.">
           <ArrangeGrid nested count={count} onArrange={(how) => void arrangeSelection(tabId, how)} />

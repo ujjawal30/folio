@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Button, Input, makeStyles, Select, Text, tokens, Tooltip } from '@fluentui/react-components'
-import { Delete20Regular, Save20Regular } from '@fluentui/react-icons'
+import { Button, Input, makeStyles, Text, tokens, Tooltip } from '@fluentui/react-components'
+import { Call20Regular, Chat20Regular, Delete20Regular, Document20Regular, Globe20Regular, Mail20Regular, Save20Regular } from '@fluentui/react-icons'
 import {
   applyBackground,
   attachFiles,
@@ -18,9 +18,9 @@ import type { LinkStyle } from '../../engine/types'
 import { preparePicture } from '../../store/imageedit'
 import { useWorkspace } from '../../store/workspace'
 import { formatBytes } from '../../shell/DocumentProperties'
-import { ColorSwatches, FormSection, OpacityField, PropertyGrid, PropertyRow } from '../../ui/index'
+import { ColorSwatches, FormSection, NumberField, OpacityField, PropertyGrid, PropertyRow, Segmented } from '../../ui/index'
 import { usePageScope } from './ToolForms'
-import { TaskForm } from './TaskForm'
+import { AppliesTo, TaskForm } from './TaskForm'
 
 const useStyles = makeStyles({
   // Inputs and selects have a width of their own; in a narrow panel they give way to the column.
@@ -29,10 +29,20 @@ const useStyles = makeStyles({
   placing: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacingHorizontalS },
   file: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto auto', alignItems: 'center', gap: tokens.spacingHorizontalXXS },
   name: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  fileText: { display: 'flex', flexDirection: 'column', minWidth: 0 },
   pick: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: tokens.spacingHorizontalS }
 })
 
 type TargetKind = AddressKind | 'page'
+
+/** The kinds of place a link or button can go to, in the order the track offers them. */
+const TARGET_KINDS: { kind: TargetKind; label: string; icon: React.ReactElement }[] = [
+  { kind: 'web', label: 'A web address', icon: <Globe20Regular /> },
+  { kind: 'email', label: 'An email address', icon: <Mail20Regular /> },
+  { kind: 'phone', label: 'A phone number', icon: <Call20Regular /> },
+  { kind: 'sms', label: 'A text message (mobile)', icon: <Chat20Regular /> },
+  { kind: 'page', label: 'A page in this document', icon: <Document20Regular /> }
+]
 
 const ADDRESS_FIELDS: Record<AddressKind, { label: string; placeholder: string; hint: string; error: string }> = {
   web: { label: 'Web address', placeholder: 'https://example.com', hint: 'Opens in your browser (http and https).', error: 'Enter a web address such as https://example.com.' },
@@ -53,7 +63,6 @@ function startingTarget(existing: { url?: string; targetPage?: number }): { kind
 
 /** Where a link or button goes: a web address, an email address, a phone or mobile number, or a page of this document. */
 export function useTarget(pageCount: number, existing?: { url?: string; targetPage?: number }): { field: React.JSX.Element; resolve(): { url?: string; targetPage?: number } | string } {
-  const styles = useStyles()
   // Starting from a link that exists: its kind and what was typed for it.
   const start = existing ? startingTarget(existing) : null
   const [kind, setKind] = useState<TargetKind>(start?.kind ?? 'web')
@@ -63,30 +72,27 @@ export function useTarget(pageCount: number, existing?: { url?: string; targetPa
   const field = (
     <PropertyGrid>
       <PropertyRow label="Goes to">
-        <Select
-          size="small"
-          className={styles.fill}
-          aria-label="Goes to"
-          value={kind}
-          onChange={(_event, data) => {
-            setKind(data.value as TargetKind)
-            setText('')
-          }}
-        >
-          <option value="web">A web address</option>
-          <option value="email">An email address</option>
-          <option value="phone">A phone number</option>
-          <option value="sms">A text message (mobile)</option>
-          <option value="page">A page in this document</option>
-        </Select>
+        <Segmented
+          fill
+          label="Goes to"
+          items={TARGET_KINDS.map((choice) => ({
+            label: choice.label,
+            icon: choice.icon,
+            pressed: kind === choice.kind,
+            onClick: () => {
+              setKind(choice.kind)
+              setText('')
+            }
+          }))}
+        />
       </PropertyRow>
       {address ? (
         <PropertyRow label={address.label} hint={address.hint}>
-          <Input size="small" className={styles.fill} aria-label={address.label} value={text} placeholder={address.placeholder} onChange={(_event, data) => setText(data.value)} />
+          <Input size="small" aria-label={address.label} value={text} placeholder={address.placeholder} onChange={(_event, data) => setText(data.value)} />
         </PropertyRow>
       ) : (
         <PropertyRow label={`Page (1 to ${pageCount})`}>
-          <Input size="small" className={styles.fill} aria-label="Page" type="number" min={1} max={pageCount} value={page} onChange={(_event, data) => setPage(data.value)} />
+          <NumberField fill label="Page" value={page === '' ? null : Number(page)} min={1} max={pageCount} digits={0} step={1} onChange={(value) => setPage(String(value))} onClear={() => setPage('')} />
         </PropertyRow>
       )}
     </PropertyGrid>
@@ -106,17 +112,20 @@ const LINK_COLOURS = ['#0563C1', '#E81123', '#107C10', '#8764B8', '#FF8C00', '#0
 
 /** How a link shows: invisible, underlined or boxed, and in what colour. */
 export function useLinkStyle(existing?: LinkStyle): { field: React.JSX.Element; value: LinkStyle | undefined } {
-  const styles = useStyles()
   const [kind, setKind] = useState<'none' | LinkStyle['kind']>(existing?.kind ?? 'none')
   const [colour, setColour] = useState(existing ? `#${existing.color.toString(16).padStart(6, '0')}` : LINK_COLOURS[0])
   const field = (
     <PropertyGrid>
       <PropertyRow label="Appearance">
-        <Select size="small" className={styles.fill} aria-label="Appearance" value={kind} onChange={(_event, data) => setKind(data.value as typeof kind)}>
-          <option value="none">Invisible rectangle</option>
-          <option value="underline">Underline</option>
-          <option value="box">Box around it</option>
-        </Select>
+        <Segmented
+          fill
+          label="Appearance"
+          items={[
+            { label: 'Invisible rectangle', text: 'Invisible', pressed: kind === 'none', onClick: () => setKind('none') },
+            { label: 'Underline', text: 'Underline', pressed: kind === 'underline', onClick: () => setKind('underline') },
+            { label: 'Box around it', text: 'Box', pressed: kind === 'box', onClick: () => setKind('box') }
+          ]}
+        />
       </PropertyRow>
       {kind !== 'none' && (
         <PropertyRow label="Colour" stacked>
@@ -154,6 +163,9 @@ export function LinkForm({ tabId, pageCount }: { tabId: string; pageCount: numbe
   return (
     <TaskForm
       applyLabel="Draw the link on the page"
+      summary="Then drag a rectangle on the page."
+      disabled={typeof target.resolve() === 'string'}
+      disabledReason={typeof target.resolve() === 'string' ? (target.resolve() as string) : undefined}
       onApply={() => {
         const resolved = target.resolve()
         if (typeof resolved === 'string') return setError(resolved)
@@ -162,6 +174,7 @@ export function LinkForm({ tabId, pageCount }: { tabId: string; pageCount: numbe
       }}
       notices={[error ? { intent: 'danger', text: error } : null]}
     >
+      <AppliesTo tabId={tabId} />
       <FormSection title="Destination">{target.field}</FormSection>
       <FormSection title="Look" last>
         {appearance.field}
@@ -179,6 +192,9 @@ export function ButtonForm({ tabId, pageCount }: { tabId: string; pageCount: num
   return (
     <TaskForm
       applyLabel="Draw the button on the page"
+      summary="Then drag a rectangle, or click, on the page."
+      disabled={caption.trim() === '' || typeof target.resolve() === 'string'}
+      disabledReason={caption.trim() === '' ? 'Give the button a caption.' : typeof target.resolve() === 'string' ? (target.resolve() as string) : undefined}
       onApply={() => {
         const resolved = target.resolve()
         if (typeof resolved === 'string') return setError(resolved)
@@ -188,6 +204,7 @@ export function ButtonForm({ tabId, pageCount }: { tabId: string; pageCount: num
       }}
       notices={[error ? { intent: 'danger', text: error } : null]}
     >
+      <AppliesTo tabId={tabId} />
       <FormSection title="Caption">
         <Input size="small" className={styles.fill} aria-label="Caption" value={caption} onChange={(_event, data) => setCaption(data.value)} />
       </FormSection>
@@ -237,14 +254,27 @@ export function BackgroundForm({ tabId, pageCount }: { tabId: string; pageCount:
   }
 
   return (
-    <TaskForm applyLabel="Add background" onApply={() => void apply()} disabled={!!scope.error} busy={busy} notices={[error ? { intent: 'danger', text: error } : null]}>
+    <TaskForm
+      applyLabel="Add background"
+      onApply={() => void apply()}
+      disabled={!!scope.error || (source === 'picture' && !picture)}
+      busy={busy}
+      summary={scope.pages ? `Adds to ${scope.pages.length} ${scope.pages.length === 1 ? 'page' : 'pages'}` : `Adds to all ${pageCount} ${pageCount === 1 ? 'page' : 'pages'}`}
+      disabledReason={source === 'picture' && !picture ? 'Choose a picture first.' : (scope.error ?? undefined)}
+      notices={[error ? { intent: 'danger', text: error } : null]}
+    >
+      <AppliesTo tabId={tabId} />
       <FormSection title="Fill">
         <PropertyGrid>
           <PropertyRow label="Fill with">
-            <Select size="small" className={styles.fill} aria-label="Fill with" value={source} onChange={(_event, data) => setSource(data.value as 'colour' | 'picture')}>
-              <option value="colour">A colour</option>
-              <option value="picture">A picture</option>
-            </Select>
+            <Segmented
+              fill
+              label="Fill with"
+              items={[
+                { label: 'A colour', text: 'A colour', pressed: source === 'colour', onClick: () => setSource('colour') },
+                { label: 'A picture', text: 'A picture', pressed: source === 'picture', onClick: () => setSource('picture') }
+              ]}
+            />
           </PropertyRow>
           {source === 'colour' ? (
             <PropertyRow label="Colour" stacked>
@@ -284,6 +314,7 @@ export function AttachForm({ tabId }: { tabId: string }): React.JSX.Element {
   return (
     <TaskForm
       applyLabel="Attach files…"
+      summary="Adds files to this document."
       busy={busy}
       onApply={async () => {
         const files = await window.api.chooseAttachments()
@@ -293,6 +324,7 @@ export function AttachForm({ tabId }: { tabId: string }): React.JSX.Element {
         setBusy(false)
       }}
     >
+      <AppliesTo tabId={tabId} />
       <FormSection title="Attached files" last>
         {items.length === 0 ? (
           <Text className={styles.muted} size={200}>
@@ -301,9 +333,14 @@ export function AttachForm({ tabId }: { tabId: string }): React.JSX.Element {
         ) : (
           items.map((item, index) => (
             <div key={`${item.name}:${index}`} className={styles.file}>
-              <Text className={styles.name} size={200} title={item.name}>
-                {item.name} ({formatBytes(item.size)})
-              </Text>
+              <div className={styles.fileText}>
+                <Text className={styles.name} size={300} title={item.name}>
+                  {item.name}
+                </Text>
+                <Text className={styles.muted} size={200}>
+                  {formatBytes(item.size)}
+                </Text>
+              </div>
               <Tooltip content="Save a copy" relationship="label">
                 <Button size="small" appearance="subtle" icon={<Save20Regular />} aria-label={`Save ${item.name}`} onClick={() => void saveAttachment(tabId, index, item.name)} />
               </Tooltip>

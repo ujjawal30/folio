@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Field, Input, makeStyles, Select, Text, tokens } from '@fluentui/react-components'
+import { Ruler20Regular } from '@fluentui/react-icons'
 import { useFormAuthor } from '../store/formauthor'
 import {
   calibratedScale,
@@ -11,12 +12,14 @@ import {
   type WorldUnit
 } from '../store/measure'
 import { useWorkspace } from '../store/workspace'
+import { ActionButton, ActionGrid, PropertyGrid, PropertyRow } from '../ui/index'
 
 const useStyles = makeStyles({
   hint: { color: tokens.colorNeutralForeground2 },
   stack: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
   pair: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 96px', gap: tokens.spacingHorizontalXS, alignItems: 'center' },
-  actions: { display: 'flex', gap: tokens.spacingHorizontalXS }
+  actions: { display: 'flex', gap: tokens.spacingHorizontalXS },
+  subheading: { color: tokens.colorNeutralForeground2 }
 })
 
 export function EditHint(): React.JSX.Element {
@@ -103,8 +106,8 @@ export function MeasureControls({ tabId }: { tabId: string }): React.JSX.Element
 
   return (
     <div className={styles.stack}>
-      <Field label="Scale">
-        <div className={styles.stack}>
+      <PropertyGrid>
+        <PropertyRow label="On the page">
           <div className={styles.pair}>
             <Input
               size="small"
@@ -124,6 +127,8 @@ export function MeasureControls({ tabId }: { tabId: string }): React.JSX.Element
               ))}
             </Select>
           </div>
+        </PropertyRow>
+        <PropertyRow label="In real life">
           <div className={styles.pair}>
             <Input
               size="small"
@@ -143,11 +148,12 @@ export function MeasureControls({ tabId }: { tabId: string }): React.JSX.Element
               ))}
             </Select>
           </div>
-        </div>
-      </Field>
+        </PropertyRow>
+      </PropertyGrid>
 
       {calibration ? (
-        <Field label={`That line is (${formatNumber(calibration.points / 72)} in on the page)`}>
+        <div className={styles.stack}>
+          <Text size={200} weight="semibold" className={styles.subheading}>{`That line is ${formatNumber(calibration.points / 72)} in on the page. How long is it really?`}</Text>
           <div className={styles.stack}>
             <div className={styles.pair}>
               <Input
@@ -179,16 +185,11 @@ export function MeasureControls({ tabId }: { tabId: string }): React.JSX.Element
               </Button>
             </div>
           </div>
-        </Field>
+        </div>
       ) : (
-        <Button
-          size="small"
-          appearance={tool === 'measure-calibrate' ? 'primary' : 'outline'}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => patchView(tabId, { tool: 'measure-calibrate' })}
-        >
-          Set from a known length
-        </Button>
+        <ActionGrid label="Set the scale" columns={1}>
+          <ActionButton label="Set from a known length" icon={<Ruler20Regular />} onClick={() => patchView(tabId, { tool: 'measure-calibrate' })} />
+        </ActionGrid>
       )}
       {!calibration && (
         <Text className={styles.hint} size={200}>

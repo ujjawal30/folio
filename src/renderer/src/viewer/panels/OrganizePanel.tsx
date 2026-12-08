@@ -1,10 +1,11 @@
-import { makeStyles, Select, tokens } from '@fluentui/react-components'
+import { makeStyles, Text, tokens } from '@fluentui/react-components'
 import { formatPageRanges } from '../../store/pages'
 import { useWorkspace } from '../../store/workspace'
-import { CheckOption, FormSection } from '../../ui/index'
+import { CheckOption, FormSection, Segmented } from '../../ui/index'
 
 const useStyles = makeStyles({
-  field: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, '& .fui-Select': { width: '100%', minWidth: 0 } }
+  field: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
+  none: { color: tokens.colorNeutralForeground3 }
 })
 
 type Kind = 'custom' | 'all' | 'odd' | 'even'
@@ -41,12 +42,19 @@ export function OrganizePanelOptions({ tabId, hasDocument }: { tabId: string; ha
     <>
       <FormSection title="Pages selected" description="Rotate, delete, insert, replace, extract and split are on the toolbar and act on these pages." last>
         <div className={styles.field}>
-          <Select aria-label="Pages selected" disabled={!live} value={live ? kind : 'custom'} onChange={(_event, data) => choose(data.value as Kind)}>
-            {(!live || kind === 'custom') && <option value="custom">{live ? customLabel : ''}</option>}
-            <option value="all">All pages</option>
-            <option value="odd">Odd pages</option>
-            <option value="even">Even pages</option>
-          </Select>
+          <Text weight="semibold" size={300} className={chosen ? undefined : styles.none} role="status" aria-label="Pages selected">
+            {live ? customLabel : 'No pages selected'}
+          </Text>
+          <Segmented
+            fill
+            label="Select pages"
+            disabled={!live}
+            items={[
+              { label: 'All pages', text: 'All', pressed: kind === 'all', onClick: () => choose('all') },
+              { label: 'Odd pages', text: 'Odd', pressed: kind === 'odd', onClick: () => choose('odd') },
+              { label: 'Even pages', text: 'Even', pressed: kind === 'even', onClick: () => choose('even') }
+            ]}
+          />
           <CheckOption label="Enable multi page selection" disabled={!live} checked={view?.organizeMulti ?? false} onChange={(on) => patchView(tabId, { organizeMulti: on })} />
         </div>
       </FormSection>

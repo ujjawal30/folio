@@ -14,6 +14,7 @@ import { ToolPanel } from './ToolPanel'
 import { ExportForm } from './ExportForm'
 import { SignatureList } from './SignatureList'
 import { PanelHeader } from '../../ui'
+import { DocumentMultiple20Regular } from '@fluentui/react-icons'
 
 const useStyles = makeStyles({
   right: {
@@ -80,6 +81,7 @@ export function RightPanelHost({ tabId }: { tabId: string }): React.JSX.Element 
       {panel === 'pages' && (
         <PanelHeader
           title="Pages"
+          icon={<DocumentMultiple20Regular />}
           onClose={close}
           actions={
             <>

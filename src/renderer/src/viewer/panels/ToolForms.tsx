@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Input, makeStyles, Select, tokens } from '@fluentui/react-components'
+import { Input, Text, tokens } from '@fluentui/react-components'
 import type { PanelFormId } from '@shared/tools'
 import type { CompressReport, PageText, TextPosition } from '../../engine/types'
 import { enterMode } from '../../store/actions'
@@ -8,17 +8,12 @@ import { parsePageRanges } from '../../store/pages'
 import { addTextToPages } from '../../store/stampText'
 import { useWorkspace } from '../../store/workspace'
 import { formatBytes } from '../../shell/DocumentProperties'
-import { CheckOption, ChoiceList, ColorSwatches, FormSection, OpacityField, PageScopeField, PropertyGrid, PropertyRow, SizeField, StampPicker, type PageScope } from '../../ui/index'
-import { STAMPS, useStampChoice } from '../markupTools'
+import { CheckOption, ChoiceList, FormSection, NumberField, OpacityField, PageScopeField, PositionGrid, PropertyGrid, PropertyRow, Segmented, StampPicker, type PageScope } from '../../ui/index'
+import { STAMPS, stampColour, useStampChoice } from '../markupTools'
 import { AttachForm, BackgroundForm, ButtonForm, LinkForm } from './ContentForms'
 import { ProtectForm, RedactApplyForm, RedactFindForm, SanitizeForm } from './SecurityForms'
-import { TaskForm } from './TaskForm'
-
-const useStyles = makeStyles({
-  // Fluent's inputs and selects have a width of their own; inside a narrow panel they must give way to the column, or they run into each other and the panel scrolls sideways.
-  trio: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: tokens.spacingHorizontalXS, '& .fui-Field, & .fui-Input, & .fui-Select': { minWidth: 0, maxWidth: '100%' }, '& .fui-Input, & .fui-Select': { width: '100%' } },
-  fill: { '& .fui-Input, & .fui-Select': { width: '100%', minWidth: 0 } }
-})
+import { AppliesTo, plural, TaskForm } from './TaskForm'
+import { TextStyleFields, type TextStyle } from './TextStyleFields'
 
 /** "All pages" or a typed range; resolves to the pages (null for all) or an error to show. */
 export function usePageScope(pageCount: number): {
@@ -34,25 +29,39 @@ export function usePageScope(pageCount: number): {
   return { field, pages: parsed && 'pages' in parsed ? parsed.pages : null, error: all ? null : error }
 }
 
-const POSITIONS: { id: TextPosition; label: string }[] = [
-  { id: 'bottom-right', label: 'Bottom right' },
-  { id: 'bottom-center', label: 'Bottom centre' },
-  { id: 'bottom-left', label: 'Bottom left' },
-  { id: 'top-right', label: 'Top right' },
-  { id: 'top-center', label: 'Top centre' },
-  { id: 'top-left', label: 'Top left' }
-]
+/** The standard font family each family key of the text-style block stands for. */
+const FONT_OF: Record<string, NonNullable<PageText['font']>> = { 'std:Helvetica': 'Helvetica', 'std:Times': 'Times', 'std:Courier': 'Courier' }
 
-const item = (text: string, position: TextPosition, size: number): PageText => ({ text, position, size, color: [0, 0, 0], opacity: 1, angle: 0, margin: 28 })
+const textStyle = (size: number, color = '#000000'): TextStyle => ({ family: 'std:Helvetica', size, bold: false, italic: false, underline: false, color })
 
 /** "#RRGGBB" as the 0 to 1 channels the page text uses. */
 const channels = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255]
 
+/** One piece of page text in the style chosen in the form. */
+const item = (text: string, position: TextPosition, style: TextStyle, extra: Partial<PageText> = {}): PageText => ({
+  text,
+  position,
+  size: style.size,
+  color: channels(style.color),
+  opacity: 1,
+  angle: 0,
+  margin: 28,
+  font: FONT_OF[style.family] ?? 'Helvetica',
+  bold: style.bold,
+  italic: style.italic,
+  underline: style.underline,
+  ...extra
+})
+
+/** The line under a form that says what its button will do to the pages. */
+const addsTo = (pages: number[] | null, pageCount: number): string => (pages ? `Adds to ${plural(pages.length, 'page')}` : `Adds to all ${plural(pageCount, 'page')}`)
+
+const PLACES = ['Left', 'Centre', 'Right']
+
 function HeaderFooterForm({ tabId, pageCount }: { tabId: string; pageCount: number }): React.JSX.Element {
-  const styles = useStyles()
   const [header, setHeader] = useState(['', '', ''])
   const [footer, setFooter] = useState(['', '{page}', ''])
-  const [size, setSize] = useState(10)
+  const [style, setStyle] = useState<TextStyle>(textStyle(10))
   const [busy, setBusy] = useState(false)
   const scope = usePageScope(pageCount)
   const set = (list: string[], at: number, value: string): string[] => list.map((text, index) => (index === at ? value : text))
@@ -63,37 +72,36 @@ function HeaderFooterForm({ tabId, pageCount }: { tabId: string; pageCount: numb
     await addTextToPages(tabId, 'Add header and footer', {
       pages: scope.pages,
       items: [
-        item(header[0], 'top-left', size),
-        item(header[1], 'top-center', size),
-        item(header[2], 'top-right', size),
-        item(footer[0], 'bottom-left', size),
-        item(footer[1], 'bottom-center', size),
-        item(footer[2], 'bottom-right', size)
+        item(header[0], 'top-left', style),
+        item(header[1], 'top-center', style),
+        item(header[2], 'top-right', style),
+        item(footer[0], 'bottom-left', style),
+        item(footer[1], 'bottom-center', style),
+        item(footer[2], 'bottom-right', style)
       ]
     })
     setBusy(false)
   }
 
-  const trio = (label: string, values: string[], update: (next: string[]) => void): React.JSX.Element => (
-    <div className={styles.trio}>
-      {['Left', 'Centre', 'Right'].map((place, index) => (
-        <Input key={place} size="small" placeholder={place} aria-label={`${label}, ${place.toLowerCase()}`} value={values[index]} onChange={(_event, data) => update(set(values, index, data.value))} />
+  const rows = (label: string, values: string[], update: (next: string[]) => void): React.JSX.Element => (
+    <PropertyGrid>
+      {PLACES.map((place, index) => (
+        <PropertyRow key={place} label={place}>
+          <Input size="small" aria-label={`${label}, ${place.toLowerCase()}`} value={values[index]} onChange={(_event, data) => update(set(values, index, data.value))} />
+        </PropertyRow>
       ))}
-    </div>
+    </PropertyGrid>
   )
 
   return (
-    <TaskForm applyLabel="Add header and footer" onApply={() => void apply()} disabled={!any || !!scope.error} busy={busy}>
-      <FormSection title="Header">{trio('Header', header, setHeader)}</FormSection>
+    <TaskForm applyLabel="Add header and footer" onApply={() => void apply()} disabled={!any || !!scope.error} busy={busy} summary={addsTo(scope.pages, pageCount)} disabledReason={!any ? 'Type something in a header or footer first.' : (scope.error ?? undefined)}>
+      <AppliesTo tabId={tabId} />
+      <FormSection title="Header">{rows('Header', header, setHeader)}</FormSection>
       <FormSection title="Footer" description={`{page} is the page number, {pages} the page count and {date} today's date.`}>
-        {trio('Footer', footer, setFooter)}
+        {rows('Footer', footer, setFooter)}
       </FormSection>
       <FormSection title="Text">
-        <PropertyGrid>
-          <PropertyRow label="Text size">
-            <SizeField kind="text" value={size} onChange={setSize} options={[8, 9, 10, 11, 12, 14]} />
-          </PropertyRow>
-        </PropertyGrid>
+        <TextStyleFields value={style} onChange={setStyle} fonts="standard" />
       </FormSection>
       <FormSection title="Pages" last>
         {scope.field}
@@ -102,50 +110,43 @@ function HeaderFooterForm({ tabId, pageCount }: { tabId: string; pageCount: numb
   )
 }
 
-/** The watermark colours: the four it always had, and any other. */
-const WATERMARK_COLOURS = ['#808080', '#D91A1A', '#1A59CC', '#000000']
+/** The angles a watermark is offered at. */
+const ANGLES: { angle: number; label: string; short: string }[] = [
+  { angle: 45, label: '45° up', short: '↗ 45°' },
+  { angle: 0, label: 'Straight', short: 'Flat' },
+  { angle: -45, label: '45° down', short: '↘ 45°' }
+]
 
 function WatermarkForm({ tabId, pageCount }: { tabId: string; pageCount: number }): React.JSX.Element {
-  const styles = useStyles()
   const [text, setText] = useState('DRAFT')
-  const [size, setSize] = useState(72)
+  const [style, setStyle] = useState<TextStyle>(textStyle(72, '#7A7574'))
   const [opacity, setOpacity] = useState(0.25)
   const [angle, setAngle] = useState(45)
-  const [color, setColor] = useState('#808080')
   const [busy, setBusy] = useState(false)
   const scope = usePageScope(pageCount)
 
   const apply = async (): Promise<void> => {
     setBusy(true)
-    await addTextToPages(tabId, 'Add watermark', {
-      pages: scope.pages,
-      items: [{ text, position: 'center', size, color: channels(color), opacity, angle, margin: 0 }]
-    })
+    await addTextToPages(tabId, 'Add watermark', { pages: scope.pages, items: [item(text, 'center', style, { opacity, angle, margin: 0 })] })
     setBusy(false)
   }
 
   return (
-    <TaskForm applyLabel="Add watermark" onApply={() => void apply()} disabled={text.trim() === '' || !!scope.error} busy={busy}>
+    <TaskForm applyLabel="Add watermark" onApply={() => void apply()} disabled={text.trim() === '' || !!scope.error} busy={busy} summary={addsTo(scope.pages, pageCount)} disabledReason={text.trim() === '' ? 'Type the watermark text first.' : (scope.error ?? undefined)}>
+      <AppliesTo tabId={tabId} />
       <FormSection title="Text">
         <Input size="small" aria-label="Watermark text" value={text} onChange={(_event, data) => setText(data.value)} />
       </FormSection>
+      <FormSection title="Style">
+        <TextStyleFields value={style} onChange={setStyle} fonts="standard" />
+      </FormSection>
       <FormSection title="Look">
         <PropertyGrid>
-          <PropertyRow label="Colour" stacked>
-            <ColorSwatches colors={WATERMARK_COLOURS} value={color} onChange={setColor} custom />
-          </PropertyRow>
           <PropertyRow label="Opacity">
             <OpacityField value={opacity} onChange={setOpacity} />
           </PropertyRow>
-          <PropertyRow label="Text size">
-            <SizeField kind="text" value={size} onChange={setSize} options={[36, 48, 72, 96, 120]} />
-          </PropertyRow>
           <PropertyRow label="Angle">
-            <Select size="small" className={styles.fill} aria-label="Angle" value={String(angle)} onChange={(_event, data) => setAngle(Number(data.value))}>
-              <option value="45">Diagonal up</option>
-              <option value="0">Straight</option>
-              <option value="-45">Diagonal down</option>
-            </Select>
+            <Segmented fill label="Angle" items={ANGLES.map((choice) => ({ label: choice.label, text: choice.short, pressed: angle === choice.angle, onClick: () => setAngle(choice.angle) }))} />
           </PropertyRow>
         </PropertyGrid>
       </FormSection>
@@ -156,60 +157,57 @@ function WatermarkForm({ tabId, pageCount }: { tabId: string; pageCount: number 
   )
 }
 
+/** Where a header or footer text can go: the top and the bottom of the page, not the middle. */
+const EDGE_PLACES: readonly string[] = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right']
+
 function BatesForm({ tabId, pageCount }: { tabId: string; pageCount: number }): React.JSX.Element {
-  const styles = useStyles()
   const [prefix, setPrefix] = useState('')
   const [suffix, setSuffix] = useState('')
-  const [start, setStart] = useState('1')
+  const [startNumber, setStart] = useState<number | null>(1)
+  const start = startNumber ?? 0
   const [digits, setDigits] = useState(6)
   const [position, setPosition] = useState<TextPosition>('bottom-right')
+  const [style, setStyle] = useState<TextStyle>(textStyle(10))
   const [busy, setBusy] = useState(false)
   const scope = usePageScope(pageCount)
-  const first = Number.parseInt(start, 10)
-  const startValid = Number.isFinite(first) && first >= 0
 
   const apply = async (): Promise<void> => {
     setBusy(true)
     await addTextToPages(tabId, 'Add Bates numbers', {
       pages: scope.pages,
-      bates: { start: first, digits },
-      items: [item(`${prefix}{bates}${suffix}`, position, 10)]
+      bates: { start, digits },
+      items: [item(`${prefix}{bates}${suffix}`, position, style)]
     })
     setBusy(false)
   }
 
   return (
-    <TaskForm applyLabel="Add Bates numbers" onApply={() => void apply()} disabled={!startValid || !!scope.error} busy={busy}>
+    <TaskForm applyLabel="Add Bates numbers" onApply={() => void apply()} disabled={startNumber === null || !!scope.error} busy={busy} summary={addsTo(scope.pages, pageCount)} disabledReason={startNumber === null ? 'Enter a number, 0 or more.' : (scope.error ?? undefined)}>
+      <AppliesTo tabId={tabId} />
       <FormSection title="Number">
         <PropertyGrid>
-          <PropertyRow label="Before the number">
-            <Input size="small" className={styles.fill} aria-label="Before the number" value={prefix} onChange={(_event, data) => setPrefix(data.value)} />
+          <PropertyRow label="Prefix">
+            <Input size="small" aria-label="Before the number" value={prefix} onChange={(_event, data) => setPrefix(data.value)} />
           </PropertyRow>
-          <PropertyRow label="After the number">
-            <Input size="small" className={styles.fill} aria-label="After the number" value={suffix} onChange={(_event, data) => setSuffix(data.value)} />
+          <PropertyRow label="Suffix">
+            <Input size="small" aria-label="After the number" value={suffix} onChange={(_event, data) => setSuffix(data.value)} />
           </PropertyRow>
-          <PropertyRow label="Start at" hint={startValid ? undefined : 'Enter a number, 0 or more.'}>
-            <Input size="small" className={styles.fill} aria-label="Start at" value={start} onChange={(_event, data) => setStart(data.value.replace(/\D/g, ''))} />
+          <PropertyRow label="Start at">
+            <NumberField fill label="Start at" value={startNumber} min={0} max={999999999} digits={0} step={1} onChange={setStart} onClear={() => setStart(null)} />
           </PropertyRow>
           <PropertyRow label="Digits">
-            <Select size="small" className={styles.fill} aria-label="Digits" value={String(digits)} onChange={(_event, data) => setDigits(Number(data.value))}>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </Select>
-          </PropertyRow>
-          <PropertyRow label="Position">
-            <Select size="small" className={styles.fill} aria-label="Position" value={position} onChange={(_event, data) => setPosition(data.value as TextPosition)}>
-              {POSITIONS.map((choice) => (
-                <option key={choice.id} value={choice.id}>
-                  {choice.label}
-                </option>
-              ))}
-            </Select>
+            <NumberField fill label="Digits" value={digits} min={1} max={9} digits={0} step={1} onChange={setDigits} />
           </PropertyRow>
         </PropertyGrid>
+        <Text size={200} style={{ color: tokens.colorNeutralForeground3 }} data-bates-preview>
+          {`Looks like ${prefix}${String(start).padStart(digits, '0')}${suffix}`}
+        </Text>
+      </FormSection>
+      <FormSection title="Position">
+        <PositionGrid value={position} onChange={(place) => setPosition(place as TextPosition)} allowed={EDGE_PLACES} />
+      </FormSection>
+      <FormSection title="Text">
+        <TextStyleFields value={style} onChange={setStyle} fonts="standard" />
       </FormSection>
       <FormSection title="Pages" last>
         {scope.field}
@@ -217,8 +215,6 @@ function BatesForm({ tabId, pageCount }: { tabId: string; pageCount: number }): 
     </TaskForm>
   )
 }
-
-const plural = (count: number, one: string): string => `${count} ${count === 1 ? one : `${one}s`}`
 
 function CompressForm({ tabId }: { tabId: string }): React.JSX.Element {
   const info = useWorkspace((s) => s.documents[tabId])
@@ -243,6 +239,7 @@ function CompressForm({ tabId }: { tabId: string }): React.JSX.Element {
     <TaskForm
       applyLabel="Reduce file size"
       onApply={() => void run()}
+      summary="Applies to the open document. You can undo it."
       busy={busy}
       notices={[
         error ? { intent: 'danger', text: error } : null,
@@ -256,7 +253,8 @@ function CompressForm({ tabId }: { tabId: string }): React.JSX.Element {
           : null
       ]}
     >
-      <FormSection title="Quality" description={`${info.name} is ${formatBytes(info.fileSize)} on disk. The change applies to the open document and can be undone.`}>
+      <AppliesTo tabId={tabId} />
+      <FormSection title="Quality" description={`Now ${formatBytes(info.fileSize)} on disk.`}>
         <ChoiceList choices={PRESETS.map((choice) => ({ id: choice.id, title: choice.title, description: choice.description }))} value={preset} onChange={(id) => setPreset(id as PresetId)} label="Quality" />
       </FormSection>
       <FormSection last>
@@ -272,9 +270,11 @@ function StampForm({ tabId }: { tabId: string }): React.JSX.Element {
   const active = useWorkspace((s) => s.views[tabId]?.tool === 'stamp')
   return (
     <TaskForm>
+      <AppliesTo tabId={tabId} />
       <FormSection title="Stamp" description="Choose a stamp, then click the page where it goes." last>
         <StampPicker
           variant="grid"
+          colourOf={stampColour}
           stamps={STAMPS}
           value={active ? stamp : ''}
           onChange={(name) => {

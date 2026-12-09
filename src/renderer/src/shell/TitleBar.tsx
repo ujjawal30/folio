@@ -1,4 +1,4 @@
-import { Button, makeStyles, mergeClasses, Menu, MenuList, MenuPopover, MenuTrigger, tokens, Tooltip } from '@fluentui/react-components'
+import { Button, Divider, makeStyles, mergeClasses, Menu, MenuList, MenuPopover, MenuTrigger, tokens, Tooltip } from '@fluentui/react-components'
 import { Add16Regular, Navigation20Regular } from '@fluentui/react-icons'
 import { CREATE_MENU, MAIN_MENU, type MenuNode } from '../commands/menus'
 import { useCommandContext } from '../commands/registry'
@@ -25,6 +25,7 @@ const useStyles = makeStyles({
     backgroundColor: surfaces.titleBar
   },
   centred: { alignSelf: 'center', flexShrink: 0, display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
+  divider: { alignSelf: 'center', flexGrow: 0, flexShrink: 0 },
   grow: { flex: 1, minWidth: '24px', height: '100%' }
 })
 
@@ -79,6 +80,7 @@ export function TitleBar(): React.JSX.Element {
           </MenuPopover>
         </Menu>
       </div>
+      <Divider className={styles.divider} vertical />
     </header>
   )
 }

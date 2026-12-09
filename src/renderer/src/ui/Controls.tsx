@@ -126,7 +126,8 @@ export function NumberField({
   const settle = (raw: string): void => {
     const next = parse(raw)
     if (next === null) setText(shown(value))
-    else if (next !== value) onChange(next)
+    // Compare with the value as shown (rounded): leaving a box untouched must not count as typing 1.21 over 1.2134.
+    else if (next !== (value === null ? null : Number(shown(value)))) onChange(next)
   }
   return (
     <Input

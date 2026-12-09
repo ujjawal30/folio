@@ -99,7 +99,8 @@ const api: FolioApi = {
     return () => ipcRenderer.removeListener(IPC.updateChanged, handler)
   },
   testSetUpdateStatus: (status) => ipcRenderer.invoke(IPC.updateTestSet, status),
-  testUpdateInstalls: () => ipcRenderer.invoke(IPC.updateTestInstalls)
+  testUpdateInstalls: () => ipcRenderer.invoke(IPC.updateTestInstalls),
+  testUpdateFail: (stage, manual, text) => ipcRenderer.invoke(IPC.updateTestFail, stage, manual, text)
 }
 
 contextBridge.exposeInMainWorld('api', api)

@@ -16,7 +16,7 @@ import {
   ShieldCheckmark20Regular
 } from '@fluentui/react-icons'
 import appLogo from '@assets/folio.targetsize-256.png'
-import type { AccentSource, ThemeSource } from '@shared/ipc'
+import type { AccentSource, ThemeSource, UpdateStatus } from '@shared/ipc'
 import { toolById, visibleTools } from '@shared/tools'
 import { formatSince } from '../home/format'
 import { checkForUpdatesNow, openUpdateSheet, setAutoUpdate, useUpdates } from '../store/updates'
@@ -350,26 +350,43 @@ function Files(): React.JSX.Element {
   )
 }
 
-/** What the updater is doing, in a sentence, with the control that fits ("Check", or "Restart" once it is downloaded). */
+const QUIET_FAILURE_LINES = {
+  check: 'Folio couldn’t check for updates when it started. Choose Check for updates to try again.',
+  download: 'Folio couldn’t download the update when it started. Choose Check for updates to try again.'
+}
+
+/** The line for a resting updater: the last check found nothing, a start-up check failed quietly, or none has run. */
+function idleLine(status: UpdateStatus): string {
+  if (status.upToDate) return `Folio is up to date.${status.checkedAt ? ` Checked ${formatSince(status.checkedAt)}.` : ''}`
+  if (status.quietFailure) return QUIET_FAILURE_LINES[status.quietFailure]
+  return 'Not checked yet.'
+}
+
+/** What the updater is doing, in one sentence. */
+function updateStatusLine(status: UpdateStatus): string {
+  switch (status.phase) {
+    case 'unavailable':
+      return status.message ?? 'Updates aren’t available in this installation.'
+    case 'checking':
+      return 'Checking for updates…'
+    case 'downloading':
+      return `Downloading Folio ${status.version ?? ''}… ${status.percent ?? 0}%`
+    case 'ready':
+      return `Folio ${status.version ?? ''} is ready to install.`
+    case 'error':
+      return status.message ?? 'Couldn’t check for updates. Check your internet connection and try again.'
+    case 'idle':
+      return idleLine(status)
+  }
+}
+
+/** The updater's status line with the control that fits ("Check", or "Restart" once an update is downloaded). */
 function UpdatesGroup(): React.JSX.Element {
   const styles = useStyles()
   const status = useUpdates((s) => s.status)
   if (!status) return <div className={styles.group} />
   const busy = status.phase === 'checking' || status.phase === 'downloading'
-  const line =
-    status.phase === 'unavailable'
-      ? (status.message ?? 'Updates aren’t available in this installation.')
-      : status.phase === 'checking'
-        ? 'Checking for updates…'
-        : status.phase === 'downloading'
-          ? `Downloading Folio ${status.version ?? ''}… ${status.percent ?? 0}%`
-          : status.phase === 'ready'
-            ? `Folio ${status.version ?? ''} is ready to install.`
-            : status.phase === 'error'
-              ? (status.message ?? 'Couldn’t check for updates. Check your internet connection and try again.')
-              : status.upToDate
-                ? `Folio is up to date.${status.checkedAt ? ` Checked ${formatSince(status.checkedAt)}.` : ''}`
-                : 'Not checked yet.'
+  const line = updateStatusLine(status)
   return (
     <div className={styles.group} data-updates data-update-phase={status.phase}>
       <div>

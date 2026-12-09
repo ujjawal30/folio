@@ -54,6 +54,7 @@ import {
   installUpdate,
   scheduleStartupCheck,
   setAutoUpdate,
+  testFail,
   testInstallRequests,
   testSetStatus
 } from './updater'
@@ -686,6 +687,9 @@ function registerIpc(): void {
       testSetStatus(patch && typeof patch === 'object' ? (patch as Parameters<typeof testSetStatus>[0]) : {})
     )
     ipcMain.handle(IPC.updateTestInstalls, () => testInstallRequests())
+    ipcMain.handle(IPC.updateTestFail, (_event, stage: 'check' | 'download', manual: boolean, text: string) =>
+      testFail(stage, manual, text)
+    )
   }
   ipcMain.on(IPC.windowFullScreen, (_event, on: unknown) => mainWindow?.setFullScreen(on === true))
   ipcMain.handle(IPC.clipboardRead, async () => {

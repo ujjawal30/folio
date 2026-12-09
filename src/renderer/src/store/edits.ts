@@ -45,8 +45,8 @@ function pagesOf(op: HistoryOp): number[] {
 }
 
 function report(error: unknown, what: string): void {
-  const message = error instanceof Error ? error.message : String(error)
-  useWorkspace.getState().notify('error', `${what} ${message}`)
+  const message = (error instanceof Error ? error.message : String(error)).replace(/^Error:\s*/, '')
+  useWorkspace.getState().notify('error', `${what} (${message})`)
 }
 
 /** Fields every new annotation needs. */
@@ -108,7 +108,7 @@ export async function addAnnotation(
     useMarkup.getState().patch(tabId, { selectedId: annotation.id })
     return annotation.id
   } catch (error) {
-    report(error, 'Could not add the annotation.')
+    report(error, 'Couldn’t add the markup. Try again.')
     return null
   }
 }
@@ -127,7 +127,7 @@ export async function addAnnotations(
       done.push({ kind: 'create', page, annotation })
     }
   } catch (error) {
-    report(error, 'Could not add every annotation.')
+    report(error, 'Couldn’t add all of the markup. Try again.')
   }
   for (const page of new Set(done.map((op) => op.page))) await refreshPage(tabId, page)
   if (done.length > 0) pushHistory(tabId, { kind: 'group', page: done[0].page, label, ops: done })
@@ -144,7 +144,7 @@ export async function deleteAnnotations(tabId: string, items: { page: number; an
       done.push({ kind: 'remove', page, annotation, undoable: true })
     }
   } catch (error) {
-    report(error, 'Could not delete every annotation.')
+    report(error, 'Couldn’t delete all of the markup. Try again.')
   }
   if (done.length === 0) return 0
   for (const page of new Set(done.map((op) => op.page))) await refreshPage(tabId, page)
@@ -167,7 +167,7 @@ export async function changeAnnotation(tabId: string, page: number, after: PdfAn
     await refreshPage(tabId, page)
     pushHistory(tabId, { kind: 'update', page, before, after: updated })
   } catch (error) {
-    report(error, 'Could not change the annotation.')
+    report(error, 'Couldn’t change the markup. Try again.')
   }
 }
 
@@ -185,7 +185,7 @@ export async function changeAnnotations(tabId: string, page: number, afters: Pdf
       done.push({ kind: 'update', page, before, after: updated })
     }
   } catch (error) {
-    report(error, 'Could not change the annotation.')
+    report(error, 'Couldn’t change the markup. Try again.')
   }
   await refreshPage(tabId, page)
   if (done.length === 1) pushHistory(tabId, done[0])
@@ -211,7 +211,7 @@ export async function deleteAnnotation(tabId: string, page: number, annotation: 
       })
     }
   } catch (error) {
-    report(error, 'Could not delete the annotation.')
+    report(error, 'Couldn’t delete the markup. Try again.')
   }
   if (done.length === 0) return
   await refreshPage(tabId, page)
@@ -237,7 +237,7 @@ export async function setFormValue(
     await refreshPage(tabId, page)
     pushHistory(tabId, { kind: 'form', page, widgetId: widget.id, before: previous, after: value })
   } catch (error) {
-    report(error, 'Could not change the form field.')
+    report(error, 'Couldn’t change the form field. Try again.')
   }
 }
 
@@ -293,7 +293,7 @@ async function step(tabId: string, from: 'undo' | 'redo'): Promise<void> {
   try {
     const next = await run(tabId, op, from === 'undo' ? 'backward' : 'forward')
     if (!next) {
-      useWorkspace.getState().notify('warning', 'That change cannot be undone.')
+      useWorkspace.getState().notify('warning', 'That change couldn’t be undone.')
     }
     // A page change reloads the document itself; other steps only touch some pages.
     if (op.kind !== 'structure') for (const page of pagesOf(op)) await loadPageMarkup(tabId, page, true, true)
@@ -307,7 +307,7 @@ async function step(tabId: string, from: 'undo' | 'redo'): Promise<void> {
       dirty: true
     })
   } catch (error) {
-    report(error, from === 'undo' ? 'Could not undo.' : 'Could not redo.')
+    report(error, from === 'undo' ? 'Couldn’t undo that change. Try again.' : 'Couldn’t redo that change. Try again.')
   }
 }
 
@@ -335,7 +335,7 @@ export async function saveDocument(tabId: string, saveAs = false): Promise<boole
     workspace.updateDocument(tabId, { path: saved.path, name: saved.name, fileSize: bytes.byteLength, saveAsName: undefined })
     if ((useSignatures.getState().reports[tabId]?.length ?? 0) > 0) {
       // Saving rewrites the whole file, so signatures made earlier can no longer be checked.
-      workspace.notify('warning', 'This file was signed. Saving from Folio rewrites it, so its digital signatures no longer verify.')
+      workspace.notify('warning', 'Saving this signed file in Folio makes its digital signatures invalid.')
       forgetSignatures(tabId)
     }
     useMarkup.getState().patch(tabId, { dirty: false })
@@ -348,7 +348,7 @@ export async function saveDocument(tabId: string, saveAs = false): Promise<boole
   } catch (error) {
     // A failed save blocks the work, so it gets the error sheet with a way on, not a toast that fades.
     const retry = (): void => void saveDocument(tabId, saveAs)
-    failWithSheet(`Could not save ${document.name}`, error, saveAs ? [{ label: 'Try again', run: retry }] : [{ label: 'Try again', run: retry }, { label: 'Save a copy…', run: () => void saveDocument(tabId, true) }])
+    failWithSheet(`Couldn’t save ${document.name}`, error, saveAs ? [{ label: 'Try again', run: retry }] : [{ label: 'Try again', run: retry }, { label: 'Save a copy…', run: () => void saveDocument(tabId, true) }])
     return false
   }
 }

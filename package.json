@@ -2,7 +2,7 @@
   "name": "folio",
   "productName": "Folio",
   "version": "1.0.1",
-  "description": "A modern Windows 11 Fluent styled PDF viewer and editor built with Electron, Vite, React, Fluent UI, and PDFium WebAssembly.",
+  "description": "View, edit, fill, sign and redact PDF files with Folio, a PDF app built for Windows.",
   "author": {
     "name": "Ujjawal Gupta",
     "email": "ujjawalgupta1999.ug@gmail.com",

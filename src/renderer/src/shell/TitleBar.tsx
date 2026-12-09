@@ -50,7 +50,7 @@ export function TitleBar(): React.JSX.Element {
       <div className={styles.centred}>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Tooltip content="New tab" relationship="label">
+            <Tooltip content="New tab or document" relationship="label">
               <Button className="no-drag" appearance="subtle" size="small" icon={<Add16Regular />} aria-label="New tab or document" />
             </Tooltip>
           </MenuTrigger>
@@ -68,8 +68,8 @@ export function TitleBar(): React.JSX.Element {
         <ActivityButton />
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Tooltip content="Menu" relationship="label">
-              <Button className="no-drag" appearance="subtle" size="medium" icon={<Navigation20Regular />} aria-label="Menu" />
+            <Tooltip content="Main menu" relationship="label">
+              <Button className="no-drag" appearance="subtle" size="medium" icon={<Navigation20Regular />} aria-label="Main menu" />
             </Tooltip>
           </MenuTrigger>
           <MenuPopover>

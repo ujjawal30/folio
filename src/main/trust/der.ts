@@ -115,12 +115,12 @@ const SIGNATURE_HASH: Record<string, string> = {
 export function verifyRaw(hash: string, key: KeyObject, data: Buffer, signature: Buffer): boolean {
   if (key.asymmetricKeyType === 'rsa') return createVerify(hash).update(data).verify(key, signature)
   if (key.asymmetricKeyType === 'ec') return cryptoVerify(hash, data, { key, dsaEncoding: 'der' }, signature)
-  throw new Error(`The ${key.asymmetricKeyType ?? 'unknown'} key type is not supported.`)
+  throw new Error(`This signature uses a ${key.asymmetricKeyType ?? 'unknown'} key, which Folio doesn’t support yet.`)
 }
 
 export function hashForSignatureAlgorithm(oid: string): string {
   const hash = SIGNATURE_HASH[oid]
-  if (!hash) throw new Error(`The signature algorithm ${oid} is not supported.`)
+  if (!hash) throw new Error(`This signature uses an algorithm Folio doesn’t support yet (${oid}).`)
   return hash
 }
 

@@ -293,7 +293,7 @@ export function HomePage(): React.JSX.Element {
           <Button appearance="primary" icon={<ArrowRight16Regular />} iconPosition="after" onClick={() => openFile(last)}>
             Continue
           </Button>
-          <Tooltip content={last.pinned ? 'Remove from starred' : 'Add to starred'} relationship="label">
+          <Tooltip content={last.pinned ? `Unstar ${last.name}` : `Star ${last.name}`} relationship="label">
             <Button
               appearance="subtle"
               icon={last.pinned ? <Star20Filled /> : <Star20Regular />}
@@ -318,7 +318,7 @@ export function HomePage(): React.JSX.Element {
       </Text>
       <div style={{ display: 'flex', gap: tokens.spacingHorizontalS, marginTop: tokens.spacingVerticalS }}>
         <Button appearance="primary" icon={<FolderOpen20Regular />} onClick={() => void openFileDialog()}>
-          Browse files
+          Open file…
         </Button>
         <Button icon={<Add20Regular />} onClick={() => void startTool('create-pdf')}>
           New PDF
@@ -338,10 +338,10 @@ export function HomePage(): React.JSX.Element {
           <MenuPopover>
             <MenuList>
               <MenuItem icon={<FolderOpen20Regular />} onClick={() => void openFileDialog()}>
-                Open a file…
+                Open file…
               </MenuItem>
               <MenuItem onClick={() => openSettings('tools')}>Choose quick tasks…</MenuItem>
-              <MenuItem onClick={resetQuick}>Reset quick tasks</MenuItem>
+              <MenuItem onClick={resetQuick}>Restore default quick tasks</MenuItem>
             </MenuList>
           </MenuPopover>
         </Menu>
@@ -379,7 +379,7 @@ export function HomePage(): React.JSX.Element {
                 {greeting()}
               </Text>
               <Text size={400} className={styles.sub}>
-                {last ? 'Pick up a file, or start something new.' : 'Open a PDF, or start something new.'}
+                {last ? 'Jump back in, or start something new.' : 'Open a PDF, or start something new.'}
               </Text>
             </div>
           </div>
@@ -490,7 +490,7 @@ export function HomePage(): React.JSX.Element {
                     <div className={styles.bulk}>
                       <Text size={200}>{chosen.length} selected</Text>
                       <Button size="small" onClick={() => void removeChosen()}>
-                        Remove from recent
+                        Remove from recent files
                       </Button>
                       <Button size="small" appearance="subtle" onClick={() => setSelected(new Set())}>
                         Clear selection
@@ -500,7 +500,7 @@ export function HomePage(): React.JSX.Element {
                   {shown.length === 0 ? (
                     // With no files at all, the welcome card above already says what to do.
                     pivot === 'starred' && (
-                      <EmptyState title="No starred files yet" description="Star a file to keep it here. Starred files stay in Files until you remove them." />
+                      <EmptyState title="No starred files yet" description="Star a file to keep it here. Starred files are never cleared from your recent files." />
                     )
                   ) : (
                     showFiles(shown, pivot === 'starred' || groups.length <= 1)
@@ -510,10 +510,12 @@ export function HomePage(): React.JSX.Element {
                       <Button
                         appearance="transparent"
                         size="small"
-                        title="Clears recent files except the ones you starred"
+                        title="Clear all recent files except starred ones"
                         onClick={async () => {
+                          const cleared = recents.filter((recent) => !recent.pinned)
                           setRecents(await window.api.clearRecents())
                           setSelected(new Set())
+                          useWorkspace.getState().notify('info', `Cleared ${cleared.length} recent ${cleared.length === 1 ? 'file' : 'files'}.`, { label: 'Undo', run: () => void restore(cleared) })
                         }}
                       >
                         Clear recent files

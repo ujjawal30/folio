@@ -83,19 +83,19 @@ const ARRANGE_GROUPS: { title: string; items: { label: string; icon: React.React
     title: 'Align',
     items: [
       { label: 'Align left edges', icon: <ArrangeIcon name="left" />, how: { kind: 'align', edge: 'left' } },
-      { label: 'Align horizontal centres', icon: <ArrangeIcon name="hcenter" />, how: { kind: 'align', edge: 'hcenter' } },
+      { label: 'Align horizontal centers', icon: <ArrangeIcon name="hcenter" />, how: { kind: 'align', edge: 'hcenter' } },
       { label: 'Align right edges', icon: <ArrangeIcon name="right" />, how: { kind: 'align', edge: 'right' } },
       { label: 'Align top edges', icon: <ArrangeIcon name="top" />, how: { kind: 'align', edge: 'top' } },
-      { label: 'Align vertical centres', icon: <ArrangeIcon name="vcenter" />, how: { kind: 'align', edge: 'vcenter' } },
+      { label: 'Align vertical centers', icon: <ArrangeIcon name="vcenter" />, how: { kind: 'align', edge: 'vcenter' } },
       { label: 'Align bottom edges', icon: <ArrangeIcon name="bottom" />, how: { kind: 'align', edge: 'bottom' } }
     ]
   },
   {
     title: 'Center',
     items: [
-      { label: 'Centre on the page horizontally', icon: <ArrangeIcon name="center-h" />, how: { kind: 'center', axis: 'horizontal' } },
-      { label: 'Centre on the page vertically', icon: <ArrangeIcon name="center-v" />, how: { kind: 'center', axis: 'vertical' } },
-      { label: 'Centre on the page both ways', icon: <ArrangeIcon name="center-both" />, how: { kind: 'center', axis: 'both' } }
+      { label: 'Center on the page horizontally', icon: <ArrangeIcon name="center-h" />, how: { kind: 'center', axis: 'horizontal' } },
+      { label: 'Center on the page vertically', icon: <ArrangeIcon name="center-v" />, how: { kind: 'center', axis: 'vertical' } },
+      { label: 'Center horizontally and vertically', icon: <ArrangeIcon name="center-both" />, how: { kind: 'center', axis: 'both' } }
     ]
   },
   {
@@ -109,8 +109,8 @@ const ARRANGE_GROUPS: { title: string; items: { label: string; icon: React.React
   {
     title: 'Distribute',
     items: [
-      { label: 'Distribute horizontally (three or more fields)', icon: <ArrangeIcon name="distribute-h" />, how: { kind: 'distribute', axis: 'horizontal' }, needs: 3 },
-      { label: 'Distribute vertically (three or more fields)', icon: <ArrangeIcon name="distribute-v" />, how: { kind: 'distribute', axis: 'vertical' }, needs: 3 }
+      { label: 'Space evenly across (3 or more selected)', icon: <ArrangeIcon name="distribute-h" />, how: { kind: 'distribute', axis: 'horizontal' }, needs: 3 },
+      { label: 'Space evenly down (3 or more selected)', icon: <ArrangeIcon name="distribute-v" />, how: { kind: 'distribute', axis: 'vertical' }, needs: 3 }
     ]
   }
 ]
@@ -119,7 +119,7 @@ const ARRANGE_GROUPS: { title: string; items: { label: string; icon: React.React
 export function ArrangeGrid({ count, onArrange, nested }: { count: number; onArrange?: (how: Arrangement) => void; nested?: boolean }): React.JSX.Element {
   const styles = useStyles()
   return (
-    <div className={mergeClasses(styles.arrange, nested && styles.arrangeNested)} role="group" aria-label="Arrange the selected fields">
+    <div className={mergeClasses(styles.arrange, nested && styles.arrangeNested)} role="group" aria-label="Align and size the selected items">
       {ARRANGE_GROUPS.map((group) => (
         <div key={group.title} className={styles.group}>
           <Text size={200} weight="semibold" className={styles.groupTitle}>
@@ -154,14 +154,14 @@ function FieldDefaults(): React.JSX.Element {
     <div className={styles.defaults}>
       <SectionTitle>New field defaults</SectionTitle>
       <PropertyGrid>
-        <PropertyRow label="New radio buttons join">
-          <Input size="small" aria-label="Radio group name" value={radioGroup} onChange={(_event, data) => useFormAuthor.setState({ radioGroup: data.value })} />
+        <PropertyRow label="Radio group for new buttons">
+          <Input size="small" aria-label="Radio group for new buttons" value={radioGroup} onChange={(_event, data) => useFormAuthor.setState({ radioGroup: data.value })} />
         </PropertyRow>
         <PropertyRow label="Text size">
           <FontSizeField value={fontSize} onChange={(size) => useFormAuthor.setState({ fontSize: size })} />
         </PropertyRow>
-        <PropertyRow label="Background" stacked>
-          <ColorSwatches colors={FIELD_FILLS} value={fill} label="Background" itemLabel="Background" onChange={(swatch) => useFormAuthor.setState({ fill: swatch })} />
+        <PropertyRow label="Background color" stacked>
+          <ColorSwatches colors={FIELD_FILLS} value={fill} label="Background color" itemLabel="Background" onChange={(swatch) => useFormAuthor.setState({ fill: swatch })} />
         </PropertyRow>
       </PropertyGrid>
     </div>
@@ -197,11 +197,11 @@ export function FormPanel({ tabId }: { tabId: string }): React.JSX.Element {
   )
 
   return (
-    <div className={styles.root} role="group" aria-label="Prepare a form options">
+    <div className={styles.root} role="group" aria-label="Prepare a form: options">
       {preview ? (
         <FormSection title="Preview">
           <Text className={styles.hint} size={200}>
-            The form as someone filling it in sees it. Required fields that are empty have a red outline, date fields check what is typed, an image field takes a picture when clicked, and a text box can be typed in. Nothing tried here is kept when you go back to editing.
+            This is how the form looks to the person filling it in. Required fields that are empty have a red outline, date fields check what is typed, an image field takes an image when clicked, and a text box can be typed in. Nothing tried here is kept when you go back to editing.
           </Text>
           <ActionGrid label="Preview" columns={1}>
             <ActionButton label="Clear the form" icon={<ArrowReset20Regular />} onClick={() => void clearPreview(tabId)} />
@@ -231,7 +231,7 @@ export function FormPanel({ tabId }: { tabId: string }): React.JSX.Element {
           >
             <div className={styles.tiles}>{COMPONENTS.map((component) => item(component.id, component.label, component.icon))}</div>
             <Text className={styles.hint} size={200}>
-              Choose a component, then drag on the page to place it (or click for a standard size). Choose it again to go back to selecting fields.
+              Choose a field type, then drag on the page to place it, or click for a standard size. Choose it again to go back to selecting fields.
             </Text>
           </FormSection>
         </>
@@ -239,7 +239,7 @@ export function FormPanel({ tabId }: { tabId: string }): React.JSX.Element {
       <div className={styles.footer}>
         <ActionGrid label="Preview mode" columns={1}>
         <ActionButton
-          label={preview ? 'Edit' : 'Preview'}
+          label={preview ? 'Back to editing' : 'Preview'}
           icon={<Eye20Regular />}
           onClick={() => {
             patchView(tabId, { tool: 'select' })

@@ -63,8 +63,8 @@ export function pickPageTool(tabId: string, tool: ToolId, mode: Exclude<ToolMode
 export const TOOL_HOTKEYS: Record<string, { label: string; run(tabId: string): void }> = {
   v: { label: 'Select', run: (tabId) => pickViewTool(tabId, 'select') },
   h: { label: 'Pan', run: (tabId) => pickViewTool(tabId, 'pan') },
-  n: { label: 'Add a comment', run: (tabId) => pickPageTool(tabId, 'note', 'comment') },
-  t: { label: 'Add text comment', run: (tabId) => pickPageTool(tabId, 'textbox', 'comment') }
+  n: { label: 'Add note', run: (tabId) => pickPageTool(tabId, 'note', 'comment') },
+  t: { label: 'Add text box', run: (tabId) => pickPageTool(tabId, 'textbox', 'comment') }
 }
 
 /** The hotkey of a tool, for its tooltip. */

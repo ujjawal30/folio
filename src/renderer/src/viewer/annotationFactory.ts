@@ -395,7 +395,7 @@ export async function renderStamp(name: StampName): Promise<{ data: ArrayBuffer;
   ctx.textBaseline = 'middle'
   ctx.fillText(name, width / 2, height / 2 + 3)
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-  if (!blob) throw new Error('Could not draw the stamp.')
+  if (!blob) throw new Error('The stamp image couldn’t be created.')
   return { data: await blob.arrayBuffer(), width, height }
 }
 
@@ -403,9 +403,9 @@ export const toolAnnotationName: Partial<Record<ToolId, string>> = {
   highlight: 'Highlight',
   underline: 'Underline',
   strikeout: 'Strikethrough',
-  squiggly: 'Squiggly underline',
-  'redact-text': 'Redaction',
-  'redact-area': 'Redaction',
+  squiggly: 'Wavy underline',
+  'redact-text': 'Redaction mark',
+  'redact-area': 'Redaction mark',
   note: 'Note',
   textbox: 'Text box',
   pen: 'Drawing',
@@ -416,7 +416,7 @@ export const toolAnnotationName: Partial<Record<ToolId, string>> = {
   stamp: 'Stamp',
   'fs-text': 'Text',
   'fs-check': 'Check mark',
-  'fs-cross': 'Cross',
+  'fs-cross': 'Cross mark',
   'fs-date': 'Date',
   'fs-signature': 'Signature',
   'fs-initials': 'Initials',
@@ -434,7 +434,7 @@ export function annotationLabel(annotation: PdfAnnotationObject): string {
     case PdfAnnotationSubtype.STRIKEOUT:
       return 'Strikethrough'
     case PdfAnnotationSubtype.SQUIGGLY:
-      return 'Squiggly underline'
+      return 'Wavy underline'
     case PdfAnnotationSubtype.TEXT:
       return 'Note'
     case PdfAnnotationSubtype.FREETEXT:
@@ -450,16 +450,16 @@ export function annotationLabel(annotation: PdfAnnotationObject): string {
     case PdfAnnotationSubtype.STAMP:
       return 'Stamp'
     case PdfAnnotationSubtype.POLYGON:
-      return 'Polygon'
+      return 'Shape'
     case PdfAnnotationSubtype.POLYLINE:
-      return 'Polyline'
+      return 'Shape'
     case PdfAnnotationSubtype.CARET:
-      return 'Caret'
+      return 'Insertion mark'
     case PdfAnnotationSubtype.REDACT:
-      return 'Redaction'
+      return 'Redaction mark'
     case PdfAnnotationSubtype.FILEATTACHMENT:
       return 'Attachment'
     default:
-      return 'Annotation'
+      return 'Markup'
   }
 }

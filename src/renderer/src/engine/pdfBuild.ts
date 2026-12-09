@@ -153,12 +153,12 @@ export function editOutline(doc: PDFDocument, edit: OutlineEdit): void {
     let siblings = outlineKids(doc, parent)
     for (let depth = 0; depth < path.length - 1; depth += 1) {
       parentRef = siblings[path[depth]]
-      if (!parentRef) throw new Error('That bookmark no longer exists.')
+      if (!parentRef) throw new Error('That bookmark is no longer in the document. Check the bookmark list and try again.')
       parent = context.lookup(parentRef, PDFDict)
       siblings = outlineKids(doc, parent)
     }
     const index = path[path.length - 1]
-    if (!siblings[index]) throw new Error('That bookmark no longer exists.')
+    if (!siblings[index]) throw new Error('That bookmark is no longer in the document. Check the bookmark list and try again.')
     return { parentRef, parent, siblings, index }
   }
   const relink = (parentRef: PDFRef, parent: PDFDict, siblings: PDFRef[]): void => linkOutline(doc, parentRef, parent, siblings)
@@ -169,7 +169,7 @@ export function editOutline(doc: PDFDocument, edit: OutlineEdit): void {
       let parent = root
       for (const step of edit.parent) {
         const kids = outlineKids(doc, parent)
-        if (!kids[step]) throw new Error('That bookmark no longer exists.')
+        if (!kids[step]) throw new Error('That bookmark is no longer in the document. Check the bookmark list and try again.')
         parentRef = kids[step]
         parent = context.lookup(parentRef, PDFDict)
       }
@@ -468,8 +468,8 @@ function drawDisplayedText(
 /** Draws a picture on an unrotated page, filling the given box (displayed points from the top-left). */
 export async function addPicture(doc: PDFDocument, image: NewImage): Promise<void> {
   const page = doc.getPages()[image.page]
-  if (!page) throw new PdfError('invalid', 'The page does not exist.')
-  if (page.getRotation().angle % 360 !== 0) throw new PdfError('invalid', 'A picture cannot be added to a rotated page yet.')
+  if (!page) throw new PdfError('invalid', 'That page isn’t in the document. Go back and try again.')
+  if (page.getRotation().angle % 360 !== 0) throw new PdfError('invalid', 'Images can’t be added to rotated pages yet. Set the page’s rotation to 0° and try again.')
   const picture = image.format === 'jpg' ? await doc.embedJpg(image.data) : await doc.embedPng(image.data)
   const { height } = page.getSize()
   // A picture Fill & Sign puts down carries a mark, which is how it is told from the page's own pictures later.
@@ -484,8 +484,8 @@ type Page = ReturnType<PDFDocument['getPages']>[number]
 
 function unrotatedPage(doc: PDFDocument, index: number, what: string): Page {
   const page = doc.getPages()[index]
-  if (!page) throw new PdfError('invalid', 'The page does not exist.')
-  if (page.getRotation().angle % 360 !== 0) throw new PdfError('invalid', `${what} cannot be added to a rotated page yet.`)
+  if (!page) throw new PdfError('invalid', 'That page isn’t in the document. Go back and try again.')
+  if (page.getRotation().angle % 360 !== 0) throw new PdfError('invalid', `${what} can’t be added to a rotated page yet. Set the page’s rotation to 0° and try again.`)
   return page
 }
 
@@ -500,7 +500,7 @@ function userBox(page: Page, rect: PageRect): [number, number, number, number] {
 function actionFor(doc: PDFDocument, link: NewLink): PDFDict {
   if (link.url !== undefined) return doc.context.obj({ S: 'URI', URI: PDFString.of(link.url) }) as PDFDict
   const target = doc.getPages()[link.targetPage ?? 0]
-  if (!target) throw new PdfError('invalid', 'The page to go to does not exist.')
+  if (!target) throw new PdfError('invalid', 'The page this link points to isn’t in the document. Choose a different page.')
   return doc.context.obj({ S: 'GoTo', D: [target.ref, 'Fit'] }) as PDFDict
 }
 
@@ -532,7 +532,7 @@ export function addLink(doc: PDFDocument, link: NewLink): void {
 export function removeLink(doc: PDFDocument, pageIndex: number, rect: PageRect): void {
   const page = doc.getPages()[pageIndex]
   const annots = page?.node.Annots()
-  if (!page || !annots) throw new PdfError('nothing-to-do', 'The link was not found.')
+  if (!page || !annots) throw new PdfError('nothing-to-do', 'Couldn’t find that link. It may have been removed already.')
   const [left, bottom, right, top] = userBox(page, rect)
   for (let index = 0; index < annots.size(); index++) {
     const annotation = annots.lookupMaybe(index, PDFDict)
@@ -545,7 +545,7 @@ export function removeLink(doc: PDFDocument, pageIndex: number, rect: PageRect):
       return
     }
   }
-  throw new PdfError('nothing-to-do', 'The link was not found.')
+  throw new PdfError('nothing-to-do', 'Couldn’t find that link. It may have been removed already.')
 }
 
 /**
@@ -669,7 +669,7 @@ export async function addFormField(doc: PDFDocument, field: NewFormField): Promi
   } catch {
     // A form with a dangling entry cannot be listed; the name was made unique by the caller anyway.
   }
-  if (taken) throw new PdfError('invalid', `A field named ${field.name} already exists.`)
+  if (taken) throw new PdfError('invalid', `A field named “${field.name}” already exists. Choose a different name.`)
   const font = await doc.embedFont(StandardFonts.Helvetica)
   const [left, bottom, right, top] = userBox(page, field.rect)
   const box = { x: left, y: bottom, width: right - left, height: top - bottom, font, borderWidth: 1, borderColor: rgb(0.31, 0.31, 0.31) }

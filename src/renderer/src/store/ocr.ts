@@ -75,7 +75,7 @@ export async function recognizeTab(
       },
       () => cancelled() || job.isCancelled()
     )
-    job.finish(outcome.ok ? { ...outcome, message: `${outcome.summary.words} words on ${outcome.summary.pages} ${outcome.summary.pages === 1 ? 'page' : 'pages'}` } : outcome)
+    job.finish(outcome.ok ? { ...outcome, message: `${outcome.summary.words} ${outcome.summary.words === 1 ? 'word' : 'words'} on ${outcome.summary.pages} ${outcome.summary.pages === 1 ? 'page' : 'pages'}` } : outcome)
     return outcome
   } catch (error) {
     job.fail(error instanceof Error ? error.message : String(error))
@@ -89,9 +89,9 @@ async function recognizeNow(
   progress: (fraction: number) => void,
   cancelled: () => boolean
 ): Promise<Outcome<{ summary: OcrSummary }>> {
-  if (!guard(tabId, 'modify')) return { ok: false, message: 'Editing is not allowed on this document.' }
+  if (!guard(tabId, 'modify')) return { ok: false, message: 'The document owner has turned off editing. Open Protect > Protect with password and enter the owner password to unlock.' }
   const info = useWorkspace.getState().documents[tabId]
-  if (!info) return { ok: false, message: 'The document is no longer open.' }
+  if (!info) return { ok: false, message: 'This document was closed. Reopen it and try again.' }
   const engine = getEngine()
 
   const wanted = settings.pages ?? Array.from({ length: info.pageCount }, (_, index) => index)
@@ -110,7 +110,7 @@ async function recognizeNow(
   const stopListening = window.api.onOcrProgress((count) => progress((done + count) / targets.length))
   try {
     for (let start = 0; start < targets.length; start += BATCH) {
-      if (cancelled()) return { ok: false, message: 'Cancelled.', code: 'cancelled' }
+      if (cancelled()) return { ok: false, message: 'Canceled', code: 'cancelled' }
       const batch = targets.slice(start, start + BATCH)
       const images: Uint8Array[] = []
       for (const page of batch) {
@@ -122,11 +122,11 @@ async function recognizeNow(
         result = await window.api.ocrRun(images, settings.language)
       } catch (error) {
         const message = error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') : String(error)
-        if (message.includes('cancelled')) return { ok: false, message: 'Cancelled.', code: 'cancelled' }
+        if (message.includes('cancelled')) return { ok: false, message: 'Canceled', code: 'cancelled' }
         return {
           ok: false,
           message: message.includes('no-engine')
-            ? 'Windows has no text recognition language installed for this account. Add one under Settings, Time & language, Language & region.'
+            ? 'No text recognition language is installed in Windows. Open Windows Settings > Time & language > Language & region, add a language, and try again.'
             : message
         }
       }
@@ -165,7 +165,7 @@ async function recognizeNow(
   if (protectionRemoved) {
     useWorkspace
       .getState()
-      .notify('warning', 'The password protection was removed from this file. Use Protect to set it again before saving.')
+      .notify('warning', 'Password protection was removed from this file. To add it back, choose Protect before you save.')
   }
   return { ok: true, summary: { words: placed, pages: layers.length, skipped } }
 }

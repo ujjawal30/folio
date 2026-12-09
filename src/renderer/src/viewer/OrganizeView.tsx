@@ -257,10 +257,10 @@ export function OrganizeView({ tabId }: { tabId: string }): React.JSX.Element | 
           {dropAt === index + 1 && <div className={styles.dropBar} style={{ right: -(GAP / 2 + 2) }} />}
           {hovered === index && !busy && (
             <div className={styles.actions} onClick={(event) => event.stopPropagation()}>
-              <Tooltip content="Rotate left" relationship="label">
+              <Tooltip content="Rotate page left" relationship="label">
                 <Button size="small" appearance="subtle" icon={<ArrowRotateCounterclockwise20Regular />} onClick={() => void rotatePages(tabId, [index], 3)} />
               </Tooltip>
-              <Tooltip content="Rotate right" relationship="label">
+              <Tooltip content="Rotate page right" relationship="label">
                 <Button size="small" appearance="subtle" icon={<ArrowRotateClockwise20Regular />} onClick={() => void rotatePages(tabId, [index], 1)} />
               </Tooltip>
               <Tooltip content="Delete page" relationship="label">
@@ -312,7 +312,7 @@ export function OrganizeView({ tabId }: { tabId: string }): React.JSX.Element | 
       </div>
 
       <div className={styles.zoom}>
-        <Text size={200}>{chosen.length > 0 ? `${chosen.length} of ${pageCount} selected` : `${pageCount} ${pageCount === 1 ? 'page' : 'pages'}`}</Text>
+        <Text size={200}>{chosen.length > 0 ? `${chosen.length} of ${pageCount} pages selected` : `${pageCount} ${pageCount === 1 ? 'page' : 'pages'}`}</Text>
         <Slider
           className={styles.slider}
           size="small"

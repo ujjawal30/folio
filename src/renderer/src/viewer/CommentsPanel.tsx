@@ -195,7 +195,7 @@ export function CommentsPanel({ tabId, embedded, onClose }: { tabId: string; emb
         onClose={onClose}
         actions={
           <>
-            <Text size={200} className={styles.total} aria-label={`${everything.length} comments`}>
+            <Text size={200} className={styles.total} aria-label={`${everything.length} ${everything.length === 1 ? 'comment' : 'comments'}`}>
               {everything.length}
             </Text>
         <Tooltip content="Search comments" relationship="label">
@@ -231,7 +231,7 @@ export function CommentsPanel({ tabId, embedded, onClose }: { tabId: string; emb
               <MenuItem onClick={() => setCollapsed(new Set(byPage.map(([page]) => page)))}>Collapse all pages</MenuItem>
               <MenuDivider />
               <MenuItem disabled={hiddenTypes.length === 0} onClick={() => setHiddenTypes([])}>
-                Show every type
+                Show all types
               </MenuItem>
             </MenuList>
           </MenuPopover>
@@ -266,7 +266,7 @@ export function CommentsPanel({ tabId, embedded, onClose }: { tabId: string; emb
       <div className={styles.list}>
         {!doc?.complete && <Spinner size="tiny" label="Reading comments…" style={{ padding: tokens.spacingHorizontalM }} />}
         {doc?.complete && items.length === 0 && (
-          <div className={styles.empty}>{filter || hiddenTypes.length > 0 ? 'No matching comments.' : 'This document has no comments yet. Type one above, or pick a tool from the quick palette.'}</div>
+          <div className={styles.empty}>{filter || hiddenTypes.length > 0 ? 'No comments match your search or filter.' : 'No comments yet. Type one above, or choose a markup tool from the toolbar.'}</div>
         )}
         {byPage.map(([page, group]) => (
           <section key={page}>
@@ -334,7 +334,7 @@ function CommentItem({ tabId, annotation, selected, onOpen, classes }: CommentIt
             <MenuList>
               <MenuItem onClick={onOpen}>Go to comment</MenuItem>
               <MenuItem icon={<Delete20Regular />} onClick={() => void deleteAnnotation(tabId, annotation.pageIndex, annotation)}>
-                Delete
+                Delete comment
               </MenuItem>
             </MenuList>
           </MenuPopover>

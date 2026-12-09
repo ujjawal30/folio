@@ -56,7 +56,7 @@ export function LeftPanelHost({ tabId }: { tabId: string }): React.JSX.Element |
     return (
       <ToolPanel
         key="esign"
-        tool={asPanel('fill-sign', 'E-Sign', { panel: [] })}
+        tool={asPanel('fill-sign', 'E-sign', { panel: [] })}
         onClose={close}
         intro={<SignatureList tabId={tabId} hasDocument />}
       />
@@ -85,12 +85,12 @@ export function RightPanelHost({ tabId }: { tabId: string }): React.JSX.Element 
           onClose={close}
           actions={
             <>
-            <Tooltip content="Insert a blank page after this one" relationship="label">
+            <Tooltip content="Insert blank page after this one" relationship="label">
               <Button
                 appearance="subtle"
                 size="small"
                 icon={<DocumentAdd20Regular />}
-                aria-label="Insert a blank page"
+                aria-label="Insert blank page after this one"
                 onClick={() => void insertBlankPages(tabId, useWorkspace.getState().views[tabId]?.currentPage ?? 0)}
               />
             </Tooltip>
@@ -101,7 +101,7 @@ export function RightPanelHost({ tabId }: { tabId: string }): React.JSX.Element 
               <MenuPopover>
                 <MenuList>
                   <MenuItem onClick={() => runCommand('pages.organize')}>Organize pages</MenuItem>
-                  <MenuItem onClick={() => runCommand('pages.insertFromFile')}>Insert pages from a file…</MenuItem>
+                  <MenuItem onClick={() => runCommand('pages.insertFromFile')}>Insert pages from file…</MenuItem>
                   <MenuItem onClick={() => runCommand('pages.extract')}>Extract pages…</MenuItem>
                   <MenuItem onClick={() => runCommand('pages.split')}>Split document…</MenuItem>
                 </MenuList>

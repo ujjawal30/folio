@@ -544,7 +544,7 @@ export async function commitText(): Promise<boolean> {
       return { data: result.data, password: pwd.password }
     })
     if (error) {
-      useWorkspace.getState().notify('error', `Could not edit the text. ${error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`)
+      useWorkspace.getState().notify('error', `Couldn’t edit the text. Try again. (${error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')})`)
       return false
     }
     for (const note of notes) useWorkspace.getState().notify('warning', note)
@@ -552,7 +552,7 @@ export async function commitText(): Promise<boolean> {
     useTextEdit.getState().cancel()
     return true
   } catch (error) {
-    useWorkspace.getState().notify('error', `Could not edit the text. ${error instanceof Error ? error.message : String(error)}`)
+    useWorkspace.getState().notify('error', `Couldn’t edit the text. Try again. (${error instanceof Error ? error.message : String(error)})`)
     return false
   } finally {
     useTextEdit.setState({ busy: false })

@@ -128,7 +128,7 @@ export function TaskHeader({ toolId, title, description }: { toolId?: string; ti
 export function DropTarget({
   title = 'Drop a PDF here',
   description,
-  browseLabel = 'Select a file',
+  browseLabel = 'Choose a file',
   onPaths,
   onBrowse,
   children
@@ -173,7 +173,7 @@ export function RecentPicker({ limit = 6, onPick }: { limit?: number; onPick: (f
   if (shown.length === 0) return null
   return (
     <div className={styles.recentList} data-frame="recent-picker">
-      <Eyebrow>Or pick a recent file</Eyebrow>
+      <Eyebrow>Or choose a recent file</Eyebrow>
       {shown.map((file) => (
         <button key={file.path} type="button" className={styles.recent} data-recent={file.path} onClick={() => onPick(file)}>
           <Document20Regular />

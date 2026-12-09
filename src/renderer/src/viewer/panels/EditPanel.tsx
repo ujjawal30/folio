@@ -43,7 +43,7 @@ function OrderIcon({ solid, steps }: { solid: 'front' | 'back'; steps: 1 | 2 }):
   )
 }
 
-const KIND_NAMES = { image: 'Picture', path: 'Shape', shading: 'Gradient', form: 'Group' } as const
+const KIND_NAMES = { image: 'Image', path: 'Shape', shading: 'Gradient', form: 'Group' } as const
 
 /** The digits to show a length in a unit. */
 const digitsOf = (unit: string): number => (unit === 'in' || unit === 'cm' ? 2 : 1)
@@ -131,7 +131,7 @@ function PositionAndSize(): React.JSX.Element | null {
       </PropertyGrid>
       {textOnly && (
         <Text size={200} className={styles.muted}>
-          Text takes the height its lines need.
+          Text height adjusts to fit its lines.
         </Text>
       )}
     </FormSection>
@@ -162,13 +162,13 @@ function AdjustObjects(): React.JSX.Element | null {
           {action('Rotate right', <ArrowRotateClockwise20Regular />, () => void reshapeSelection(tabId, 'turn-right'), !shapesOnly)}
         </ActionGrid>
       </FormSection>
-      <FormSection title="Arrange">
-        <ActionGrid label="Arrange">
+      <FormSection title="Objects">
+        <ActionGrid label="Objects">
           {action('Replace image', <ImageArrowCounterclockwise20Regular />, () => void replaceImage(tabId), !onePicture)}
           {action('Delete', <Delete20Regular />, () => void deleteSelection(tabId, selection.page, objects, blocks), false)}
         </ActionGrid>
-        <Disclosure label="Order" id="edit-order" open={orderOpen} onToggle={() => setOrdering((on) => !on)} disabled={busy || !shapesOnly} hint="Order applies to pictures and shapes, not text.">
-          <ActionGrid label="Order">
+        <Disclosure label="Stacking order" id="edit-order" open={orderOpen} onToggle={() => setOrdering((on) => !on)} disabled={busy || !shapesOnly} hint="Stacking order works on images and shapes, not text.">
+          <ActionGrid label="Stacking order">
             {action('Bring to front', <OrderIcon solid="front" steps={2} />, () => void orderObjects(tabId, selection.page, objects, 'front'), false)}
             {action('Bring forward', <OrderIcon solid="front" steps={1} />, () => void orderObjects(tabId, selection.page, objects, 'forward'), false)}
             {action('Send backward', <OrderIcon solid="back" steps={1} />, () => void orderObjects(tabId, selection.page, objects, 'backward'), false)}

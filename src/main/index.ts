@@ -281,13 +281,17 @@ function registerIpc(): void {
     const parent = BrowserWindow.fromWebContents(event.sender) ?? undefined
     const options: Electron.OpenDialogOptions = { title: 'Attach files', properties: ['openFile', 'multiSelections'] }
     const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
-    if (result.canceled) return []
+    if (result.canceled) return { files: [], tooLarge: [] }
     const files: { name: string; data: Uint8Array }[] = []
+    const tooLarge: string[] = []
     for (const path of result.filePaths) {
-      if ((await stat(path)).size > 50 * 1024 * 1024) continue
+      if ((await stat(path)).size > 50 * 1024 * 1024) {
+        tooLarge.push(basename(path))
+        continue
+      }
       files.push({ name: basename(path), data: new Uint8Array(await readFile(path)) })
     }
-    return files
+    return { files, tooLarge }
   })
 
   const describeSource = (path: string): SourceFile | null => {
@@ -334,16 +338,16 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.convertToPdf, async (_event, path: unknown, options: ConvertOptions) => {
-    if (typeof path !== 'string' || !sourcePaths.has(path)) return { error: 'Choose the file again.' }
+    if (typeof path !== 'string' || !sourcePaths.has(path)) return { error: 'Folio can’t find that file any more. Choose it again.' }
     const kind = sourceKind(path)
-    if (!kind) return { error: 'This kind of file cannot be converted.' }
+    if (!kind) return { error: 'Folio can’t convert this type of file. Try a PDF, image, Word, Excel, PowerPoint, text or HTML file.' }
     return convertToPdf(path, kind, { pageSize: options?.pageSize === 'a4' ? 'a4' : 'letter' })
   })
   ipcMain.handle(IPC.converters, () => detectConverters())
   ipcMain.on(IPC.convertCancel, () => cancelConvert())
 
   ipcMain.handle(IPC.pdfToWord, (_event, pdf: unknown) => {
-    if (!(pdf instanceof Uint8Array)) return { error: 'Invalid request.' }
+    if (!(pdf instanceof Uint8Array)) return { error: 'Something went wrong with that request. Try again.' }
     return pdfToWord(pdf)
   })
 
@@ -359,10 +363,10 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.exportFile, async (event, request: ExportRequest) => {
     if (!request || !(request.data instanceof Uint8Array) || typeof request.suggestedName !== 'string') {
-      throw new Error('Invalid save request.')
+      throw new Error('Folio couldn’t save the file. Try again.')
     }
     const extension = extname(request.suggestedName).toLowerCase()
-    if (!EXPORT_FILE_EXTENSIONS.has(extension)) throw new Error('This kind of file cannot be saved.')
+    if (!EXPORT_FILE_EXTENSIONS.has(extension)) throw new Error('Folio can’t save this type of file.')
     const testFolder = process.env['FOLIO_TEST_FOLDER']
     let target: string
     if (testFolder) {
@@ -423,7 +427,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.signInspectCertificate, async (_event, path: unknown, password: unknown) => {
     try {
-      if (typeof path !== 'string' || !certificatePaths.has(path) || typeof password !== 'string') throw new Error('Choose the digital ID again.')
+      if (typeof path !== 'string' || !certificatePaths.has(path) || typeof password !== 'string') throw new Error('Folio can’t find that digital ID. Choose it again.')
       return inspectCertificate(new Uint8Array(await readFile(path)), password)
     } catch (error) {
       return failure(error)
@@ -433,7 +437,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.signSign, async (_event, pdf: unknown, options: SignRequestOptions) => {
     try {
       if (!(pdf instanceof Uint8Array) || !options || typeof options.certPath !== 'string' || !certificatePaths.has(options.certPath)) {
-        throw new Error('Choose the digital ID again.')
+        throw new Error('Folio can’t find that digital ID. Choose it again.')
       }
       const identity = new Uint8Array(await readFile(options.certPath))
       return { data: await signPdf(pdf, identity, options) }
@@ -450,9 +454,9 @@ function registerIpc(): void {
     // Chromium's network stack follows the Windows proxy settings, which Node's own fetch does not (Acrobat does the same through WinINET).
     fetchBytes: async (url) => {
       const response = await net.fetch(url, { signal: AbortSignal.timeout(15_000) })
-      if (!response.ok) throw new Error(`The server answered ${response.status}.`)
+      if (!response.ok) throw new Error(`The server returned an error (${response.status}).`)
       const bytes = Buffer.from(await response.arrayBuffer())
-      if (bytes.length > 32 * 1024 * 1024) throw new Error('The download is too large.')
+      if (bytes.length > 32 * 1024 * 1024) throw new Error('The download was too large to use.')
       return bytes
     }
   }
@@ -506,7 +510,7 @@ function registerIpc(): void {
       let added = 0
       let skipped = 0
       for (const path of result.filePaths.slice(0, 20)) {
-        if ((await stat(path)).size > 64 * 1024 * 1024) throw new Error(`${basename(path)} is too large to be a certificate file.`)
+        if ((await stat(path)).size > 64 * 1024 * 1024) throw new Error(`“${basename(path)}” is too large to be a certificate file. Choose a smaller file.`)
         const found = certificatesInFile(new Uint8Array(await readFile(path)))
         const counts = await trustStore.add(found, 'file', `a file you imported (${basename(path)})`)
         added += counts.added
@@ -521,7 +525,7 @@ function registerIpc(): void {
     await trustReady
     const base = join(process.env['APPDATA'] ?? '', 'Adobe', 'Acrobat')
     const path = ['DC', 'Reader'].map((edition) => join(base, edition, 'Security', 'addressbook.acrodata')).find((candidate) => existsSync(candidate))
-    if (!path) return failure(new Error('Adobe Acrobat’s trusted-certificate list was not found for this Windows user.'))
+    if (!path) return failure(new Error('Folio couldn’t find Adobe Acrobat’s trusted certificates for this Windows account. Install Acrobat or Reader, or import certificates from a file instead.'))
     try {
       const found = certificatesInFile(new Uint8Array(await readFile(path)))
       const counts = await trustStore.add(found, 'acrobat', 'Adobe Acrobat')
@@ -532,7 +536,7 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.exportFolder, async (event, files: { name: string; data: Uint8Array }[]) => {
-    if (!Array.isArray(files) || files.length === 0 || files.length > 5000) throw new Error('Invalid save request.')
+    if (!Array.isArray(files) || files.length === 0 || files.length > 5000) throw new Error('Folio couldn’t save the file. Try again.')
     const parent = BrowserWindow.fromWebContents(event.sender) ?? undefined
     const options: Electron.OpenDialogOptions = {
       title: 'Choose a folder for the images',
@@ -548,8 +552,8 @@ function registerIpc(): void {
     const folder = result.filePaths[0]
     let written = 0
     for (const file of files) {
-      if (!(file.data instanceof Uint8Array) || typeof file.name !== 'string') throw new Error('Invalid save request.')
-      if (!EXPORT_IMAGE_EXTENSIONS.has(extname(file.name).toLowerCase())) throw new Error('Only image files can be saved here.')
+      if (!(file.data instanceof Uint8Array) || typeof file.name !== 'string') throw new Error('Folio couldn’t save the file. Try again.')
+      if (!EXPORT_IMAGE_EXTENSIONS.has(extname(file.name).toLowerCase())) throw new Error('Only PNG and JPEG images can be saved here.')
       await writeFile(uniquePath(folder, file.name), file.data)
       written++
     }
@@ -559,7 +563,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.ocrLanguages, () => ocrLanguages())
   ipcMain.handle(IPC.ocrRun, (event, pages: unknown, language: unknown) => {
     if (!Array.isArray(pages) || !pages.every((page) => page instanceof Uint8Array) || typeof language !== 'string') {
-      throw new Error('Invalid text recognition request.')
+      throw new Error('Folio couldn’t start text recognition. Try again.')
     }
     return runOcr(pages as Uint8Array[], language, (done, total) => {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.ocrProgress, done, total)
@@ -581,7 +585,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveFile, async (event, request: SaveRequest): Promise<SaveResult | null> => {
     if (!request || !(request.data instanceof Uint8Array) || typeof request.suggestedName !== 'string') {
-      throw new Error('Invalid save request.')
+      throw new Error('Folio couldn’t save the file. Try again.')
     }
     let target = request.path
     // Only overwrite a file the user opened or saved in this session.
@@ -601,7 +605,7 @@ function registerIpc(): void {
       target = extname(result.filePath).toLowerCase() === '.pdf' ? result.filePath : `${result.filePath}.pdf`
     }
     if (!isAbsolute(target) || extname(target).toLowerCase() !== '.pdf') {
-      throw new Error('Only PDF files can be saved.')
+      throw new Error('Folio can only save PDF files here.')
     }
     // Write beside the target and rename, so a failed save never leaves a half-written file.
     const temporary = `${target}.${process.pid}.tmp`
@@ -619,7 +623,7 @@ function registerIpc(): void {
   ipcMain.handle(
     IPC.saveFilesToFolder,
     async (event, files: FolderFile[]): Promise<{ folder: string; written: number } | null> => {
-      if (!Array.isArray(files) || files.length === 0 || files.length > 5000) throw new Error('Invalid save request.')
+      if (!Array.isArray(files) || files.length === 0 || files.length > 5000) throw new Error('Folio couldn’t save the file. Try again.')
       const parent = BrowserWindow.fromWebContents(event.sender) ?? undefined
       const options: Electron.OpenDialogOptions = {
         title: 'Choose a folder for the files',
@@ -636,7 +640,7 @@ function registerIpc(): void {
       const folder = result.filePaths[0]
       let written = 0
       for (const file of files) {
-        if (!(file.data instanceof Uint8Array) || typeof file.name !== 'string') throw new Error('Invalid save request.')
+        if (!(file.data instanceof Uint8Array) || typeof file.name !== 'string') throw new Error('Folio couldn’t save the file. Try again.')
         // Only a plain file name is accepted, so nothing can be written outside the chosen folder.
         const safe = basename(file.name).replace(INVALID_FILE_NAME_CHARACTERS, '_')
         const stem = safe.replace(/\.pdf$/i, '') || 'document'

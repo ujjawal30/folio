@@ -51,16 +51,42 @@ const useStyles = makeStyles({
   choiceBody: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS, paddingLeft: '36px', marginTop: '6px', marginBottom: tokens.spacingVerticalS }
 })
 
+const COLOR_NAMES: Record<string, string> = {
+  transparent: 'Transparent',
+  '#000000': 'Black',
+  '#1f1f1f': 'Charcoal',
+  '#7a7574': 'Gray',
+  '#eeeeee': 'Light gray',
+  '#ffffff': 'White',
+  '#ffd400': 'Yellow',
+  '#ffffe0': 'Light yellow',
+  '#fff4ce': 'Warm cream',
+  '#ff8c00': 'Orange',
+  '#e81123': 'Red',
+  '#e3008c': 'Magenta',
+  '#8764b8': 'Purple',
+  '#f3e5f5': 'Light purple',
+  '#0078d4': 'Blue',
+  '#0563c1': 'Blue',
+  '#e0f0ff': 'Light blue',
+  '#e6f2ff': 'Light blue',
+  '#107c10': 'Green',
+  '#e6f4ea': 'Light green',
+  '#e8f5e9': 'Light green'
+}
+
+const colorName = (color: string): string => COLOR_NAMES[color.toLowerCase()] ?? color
+
 /**
- * A row of colour dots (`transparent` shows as a struck-through dot). `colors` is the palette (the ink colours or the redaction fills); every dot is a button named
- * "Colour #RRGGBB" (or `itemLabel`), pressed when it is the current one. Mouse down does not take focus, so a text
- * selection on the page survives a click. `custom` adds a picker for any other colour.
+ * A row of color dots (`transparent` shows as a struck-through dot). `colors` is the palette (the ink colors or the redaction fills); every dot is a button named
+ * "<itemLabel>: <color name>", pressed when it is the current one. Mouse down does not take focus, so a text
+ * selection on the page survives a click. `custom` adds a picker for any other color.
  */
 export function ColorSwatches({
   colors,
   value,
   onChange,
-  label = 'Colour',
+  label = 'Color',
   itemLabel = label,
   custom,
   disabled
@@ -70,7 +96,7 @@ export function ColorSwatches({
   onChange: (color: string) => void
   /** Names the group for a screen reader. */
   label?: string
-  /** Names each dot: "<itemLabel> #RRGGBB". */
+  /** Names each dot: "<itemLabel>: <color name>". */
   itemLabel?: string
   custom?: boolean
   disabled?: boolean
@@ -79,22 +105,26 @@ export function ColorSwatches({
   const current = (value ?? '').toLowerCase()
   return (
     <div className={styles.swatches} role="group" aria-label={label}>
-      {colors.map((color) => (
-        <button
-          key={color}
-          type="button"
-          aria-label={`${itemLabel} ${color}`}
-          aria-pressed={current === color.toLowerCase()}
-          disabled={disabled}
-          className={mergeClasses(styles.swatch, current === color.toLowerCase() && styles.swatchOn)}
-          style={color === 'transparent' ? { backgroundImage: 'linear-gradient(135deg, transparent 45%, #C50F1F 45%, #C50F1F 55%, transparent 55%)' } : { backgroundColor: color }}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => onChange(color)}
-        />
-      ))}
+      {colors.map((color) => {
+        const name = colorName(color)
+        return (
+          <button
+            key={color}
+            type="button"
+            title={name}
+            aria-label={`${itemLabel}: ${name}`}
+            aria-pressed={current === color.toLowerCase()}
+            disabled={disabled}
+            className={mergeClasses(styles.swatch, current === color.toLowerCase() && styles.swatchOn)}
+            style={color === 'transparent' ? { backgroundImage: 'linear-gradient(135deg, transparent 45%, #C50F1F 45%, #C50F1F 55%, transparent 55%)' } : { backgroundColor: color }}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onChange(color)}
+          />
+        )
+      })}
       {custom && (
         <span className={styles.customWrap}>
-          <input type="color" className={styles.custom} aria-label="Other colour" disabled={disabled} value={/^#[0-9a-f]{6}$/i.test(current) ? current : '#000000'} onChange={(event) => onChange(event.target.value.toUpperCase())} />
+          <input type="color" className={styles.custom} aria-label="Custom color" disabled={disabled} value={/^#[0-9a-f]{6}$/i.test(current) ? current : '#000000'} onChange={(event) => onChange(event.target.value.toUpperCase())} />
         </span>
       )}
     </div>
@@ -214,7 +244,7 @@ export function PageScopeField({ pageCount, value, onChange, error, disabled }: 
           { label: 'Only these pages', text: 'Only these pages', pressed: value.scope === 'range', onClick: () => onChange({ ...value, scope: 'range' }) }
         ]}
       />
-      {value.scope === 'range' && <Input size="small" aria-label="Pages" placeholder="For example 1-3, 5" value={value.range} disabled={disabled} onChange={(_event, data) => onChange({ ...value, range: data.value })} />}
+      {value.scope === 'range' && <Input size="small" aria-label="Page range" placeholder="1-3, 5" value={value.range} disabled={disabled} onChange={(_event, data) => onChange({ ...value, range: data.value })} />}
       {value.scope === 'range' && error && value.range !== '' && (
         <Text size={200} className={styles.problem} role="alert">
           {error}

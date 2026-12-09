@@ -319,7 +319,7 @@ function TextWidget({ tabId, page, widget, box, fontPx, readOnly, className, inv
   const props = {
     'aria-label': field.alternateName || field.name,
     'aria-invalid': invalid || undefined,
-    title: invalid ? `Enter a date as ${dateFormat}` : undefined,
+    title: invalid ? `Enter a valid date in the format ${dateFormat}.` : undefined,
     className: invalid ? `${className} ${invalidClass}` : className,
     style: { ...box, fontSize: fontPx, color: widget.fontColor || '#000000' },
     value: text,
@@ -441,7 +441,7 @@ function SignatureWidget({ tabId, page, widget, box, className, highlight }: Sig
       <div
         role="button"
         tabIndex={0}
-        aria-label={digital ? 'Digitally signed. Show the signature details' : signed ? 'Signed. Replace or clear the signature' : 'Sign here'}
+        aria-label={digital ? 'Digitally signed. View signature details' : signed ? 'Signed. Replace or clear signature' : 'Sign here'}
         title={digital ? 'Digitally signed. Click to see who signed and whether the signature is valid' : signed ? 'Signed. Click to replace or clear the signature' : 'Click to sign'}
         className={className}
         style={box}
@@ -472,11 +472,11 @@ function SignatureWidget({ tabId, page, widget, box, className, highlight }: Sig
           <MenuPopover>
             <MenuList>
               <Text style={{ display: 'block', padding: '4px 12px' }} size={200}>
-                {signed ? 'Replace with' : 'Sign with'}
+                {signed ? 'Replace with' : 'Sign using'}
               </Text>
-              {mine.map((signature) => (
+              {mine.map((signature, signatureIndex) => (
                 <MenuItem key={signature.id} onClick={() => choose(signature)}>
-                  <img src={signature.dataUrl} alt="Saved signature" style={{ display: 'block', height: 28, maxWidth: 160, objectFit: 'contain', background: '#ffffff', padding: 2, borderRadius: 2 }} />
+                  <img src={signature.dataUrl} alt={`Saved signature ${signatureIndex + 1}`} style={{ display: 'block', height: 28, maxWidth: 160, objectFit: 'contain', background: '#ffffff', padding: 2, borderRadius: 2 }} />
                 </MenuItem>
               ))}
               <MenuItem
@@ -485,7 +485,7 @@ function SignatureWidget({ tabId, page, widget, box, className, highlight }: Sig
                   openDialog(true, 'signature')
                 }}
               >
-                Add a new signature…
+                Create signature…
               </MenuItem>
               {signed && (
                 <>
@@ -496,7 +496,7 @@ function SignatureWidget({ tabId, page, widget, box, className, highlight }: Sig
                       void clear()
                     }}
                   >
-                    Clear signature
+                    Remove signature
                   </MenuItem>
                 </>
               )}

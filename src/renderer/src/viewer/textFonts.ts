@@ -177,7 +177,7 @@ export function ensureLoaded(font: ResolvedFont): Promise<void> {
   if (pending) return pending
   const job = (async () => {
     const bytes = await window.api.readSystemFont(id)
-    if (!bytes) throw new Error('The font could not be read.')
+    if (!bytes) throw new Error('Folio couldn’t read this font. Choose a different font.')
     const copy = bytes.slice().buffer
     bytesById.set(id, copy)
     const face = new FontFace(`folio-font-${id}`, copy.slice(0))
@@ -193,7 +193,7 @@ export function ensureLoaded(font: ResolvedFont): Promise<void> {
 export function engineFont(font: ResolvedFont): TextFontChoice {
   if ('standard' in font.choice) return { standard: font.choice.standard }
   const bytes = bytesById.get(font.choice.fontId)
-  if (!bytes) throw new Error('The font has not been loaded.')
+  if (!bytes) throw new Error('The font hasn’t loaded yet. Try again in a moment.')
   return { data: bytes.slice(0) }
 }
 

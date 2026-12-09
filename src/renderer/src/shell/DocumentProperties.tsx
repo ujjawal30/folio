@@ -25,7 +25,7 @@ export function formatPdfDate(raw: string | undefined): string | undefined {
 }
 
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} bytes`
+  if (bytes < 1024) return `${bytes} B`
   const units = ['KB', 'MB', 'GB']
   let value = bytes / 1024
   let unit = 0
@@ -43,7 +43,7 @@ export function pageSizeLabel(info: DocumentInfo): string {
   const mm = (points: number): string => ((points / 72) * 25.4).toFixed(0)
   const same = info.pages.every((page) => page.width === first.width && page.height === first.height)
   const size = `${inches(first.width)} × ${inches(first.height)} in (${mm(first.width)} × ${mm(first.height)} mm)`
-  return same ? size : `${size}, and other sizes`
+  return same ? size : `${size} (some pages differ)`
 }
 
 export function DocumentProperties(): React.JSX.Element | null {

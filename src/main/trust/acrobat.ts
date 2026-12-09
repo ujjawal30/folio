@@ -44,7 +44,7 @@ function literal(text: string, at: number): { bytes: Buffer; end: number } {
     out.push(code)
     i++
   }
-  throw new Error('The trust list ends inside a certificate.')
+  throw new Error('Adobe Acrobat’s trusted-certificate list is damaged or in an unexpected format, so it couldn’t be imported.')
 }
 
 export function isAcrobatTrustList(bytes: Uint8Array): boolean {

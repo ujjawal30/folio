@@ -152,7 +152,7 @@ export function AllTabsMenu(): React.JSX.Element {
       <PopoverSurface className={styles.list} aria-label="All tabs">
         {tabs.length > 6 && <Input size="small" contentBefore={<Search16Regular />} placeholder="Search tabs" aria-label="Search tabs" value={query} onChange={(_event, data) => setQuery(data.value)} />}
         <div className={styles.rows} role="listbox" aria-label="Open tabs">
-          {shown.length === 0 && <Text className={styles.empty}>No tab matches.</Text>}
+          {shown.length === 0 && <Text className={styles.empty}>No matching tabs</Text>}
           {shown.map((tab) => (
             <button
               key={tab.id}

@@ -27,7 +27,7 @@ export function FontPicker({ value, onPick, disabled, loading, standardOnly }: {
   const all = [...STANDARD_FAMILIES, ...installed]
   const current = value ? all.find((family) => family.key === value) : undefined
   // A family the file uses that is not in the list still shows as chosen.
-  const shownName = value === null ? '(several fonts)' : (current?.label ?? value.replace(/^(std|sys):/, ''))
+  const shownName = value === null ? 'Mixed fonts' : (current?.label ?? value.replace(/^(std|sys):/, ''))
   const needle = (query ?? '').trim().toLowerCase()
   const match = (family: FontFamily): boolean => needle === '' || family.label.toLowerCase().includes(needle)
   const standard = STANDARD_FAMILIES.filter(match)
@@ -59,7 +59,7 @@ export function FontPicker({ value, onPick, disabled, loading, standardOnly }: {
     >
       {standard.length > 0 && <OptionGroup label="Standard PDF fonts">{standard.map(option)}</OptionGroup>}
       {rest.length > 0 && <OptionGroup label={loading ? 'Fonts on this computer (loading)' : 'Fonts on this computer'}>{rest.map(option)}</OptionGroup>}
-      {standard.length + rest.length === 0 && <Option value="" disabled text="">No font by that name</Option>}
+      {standard.length + rest.length === 0 && <Option value="" disabled text="">No fonts match your search</Option>}
     </Combobox>
   )
 }

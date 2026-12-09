@@ -135,7 +135,7 @@ export function EditSelectionLayer({ tabId, page, scale }: { tabId: string; page
         const step = event.shiftKey ? 10 : 1
         const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0
         const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0
-        void transformSelection(current.tabId, current.page, current.objects, current.blocks, translate(dx, dy), 'Move objects')
+        void transformSelection(current.tabId, current.page, current.objects, current.blocks, translate(dx, dy), 'Move selection')
       }
     }
     document.addEventListener('keydown', onKey)
@@ -319,7 +319,7 @@ export function EditSelectionLayer({ tabId, page, scale }: { tabId: string; page
           {!busy && picture && (
             <>
               <div style={{ position: 'absolute', left: '50%', top: -KNOB_ARM, width: 1, height: KNOB_ARM - 5, backgroundColor: tokens.colorBrandStroke1, pointerEvents: 'none' }} />
-              <Handle round cursor="grab" title="Drag to rotate (hold Shift for steps of 15°)" style={{ left: 'calc(50% - 5px)', top: -KNOB_ARM - 5 }} onPointerDown={(event) => beginGrip(event, 'rotate')} />
+              <Handle round cursor="grab" title="Drag to rotate. Hold Shift to snap to 15°." style={{ left: 'calc(50% - 5px)', top: -KNOB_ARM - 5 }} onPointerDown={(event) => beginGrip(event, 'rotate')} />
             </>
           )}
         </div>

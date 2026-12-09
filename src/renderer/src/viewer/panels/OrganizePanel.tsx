@@ -40,7 +40,7 @@ export function OrganizePanelOptions({ tabId, hasDocument }: { tabId: string; ha
 
   return (
     <>
-      <FormSection title="Pages selected" description="Rotate, delete, insert, replace, extract and split are on the toolbar and act on these pages." last>
+      <FormSection title="Pages selected" description="Use the toolbar to rotate, delete, insert, replace, extract or split these pages." last>
         <div className={styles.field}>
           <Text weight="semibold" size={300} className={chosen ? undefined : styles.none} role="status" aria-label="Pages selected">
             {live ? customLabel : 'No pages selected'}
@@ -55,7 +55,7 @@ export function OrganizePanelOptions({ tabId, hasDocument }: { tabId: string; ha
               { label: 'Even pages', text: 'Even', pressed: kind === 'even', onClick: () => choose('even') }
             ]}
           />
-          <CheckOption label="Enable multi page selection" disabled={!live} checked={view?.organizeMulti ?? false} onChange={(on) => patchView(tabId, { organizeMulti: on })} />
+          <CheckOption label="Select several pages at once" disabled={!live} checked={view?.organizeMulti ?? false} onChange={(on) => patchView(tabId, { organizeMulti: on })} />
         </div>
       </FormSection>
     </>

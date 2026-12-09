@@ -81,7 +81,7 @@ export async function stageImage(name: string, bytes: Uint8Array): Promise<Stage
     context.fillRect(0, 0, canvas.width, canvas.height)
     context.drawImage(bitmap, 0, 0)
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY))
-    if (!blob) throw new Error('The image could not be converted.')
+    if (!blob) throw new Error('This image couldn’t be processed. Try a PNG or JPEG file.')
 
     const preview = document.createElement('canvas')
     preview.width = PREVIEW_WIDTH
@@ -105,7 +105,7 @@ export async function stageImage(name: string, bytes: Uint8Array): Promise<Stage
 
 function fail(error: unknown, what: string): void {
   const message = error instanceof Error ? error.message : String(error)
-  useWorkspace.getState().notify('error', `${what} ${message}`)
+  useWorkspace.getState().notify('error', `${what} (${message})`)
 }
 
 async function addFiles(files: { name: string; data: Uint8Array }[]): Promise<number> {
@@ -114,7 +114,7 @@ async function addFiles(files: { name: string; data: Uint8Array }[]): Promise<nu
     try {
       added.push(await stageImage(file.name, file.data))
     } catch (error) {
-      fail(error, `Could not read ${file.name}.`)
+      fail(error, `Couldn’t read ${file.name}. Make sure it’s a supported image and try again.`)
     }
   }
   if (added.length > 0) useScanDialog.setState((state) => ({ staged: [...state.staged, ...added] }))
@@ -133,7 +133,7 @@ export async function scanPage(): Promise<string | null> {
   if ('cancelled' in result) return null
   if ('error' in result) return result.error
   const count = await addFiles([{ name: `Scan ${useScanDialog.getState().staged.length + 1}`, data: result.data }])
-  return count === 0 ? 'The scanned image could not be read.' : null
+  return count === 0 ? 'Folio couldn’t read the scan. Try scanning again.' : null
 }
 
 export function removeStaged(id: number): void {
@@ -157,7 +157,7 @@ export async function createPdfFromStaged(options: ImagesToPdfOptions): Promise<
     useScanDialog.setState({ staged: [] })
     return tabId
   } catch (error) {
-    fail(error, 'Could not make the PDF.')
+    fail(error, 'Couldn’t make the PDF. Try again.')
     return null
   }
 }

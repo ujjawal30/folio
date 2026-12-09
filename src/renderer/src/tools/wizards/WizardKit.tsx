@@ -149,7 +149,7 @@ export function FileTile({
       {...(onDropPaths ? dropProps(onDropPaths, setOver) : {})}
     >
       {icon ?? <DocumentText48Regular />}
-      {onClick && <span>{onDropPaths ? 'Select a file or drop one here' : 'Select a file'}</span>}
+      {onClick && <span>{onDropPaths ? 'Choose a file or drop one here' : 'Choose a file'}</span>}
     </button>
   )
 }

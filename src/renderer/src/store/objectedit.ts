@@ -137,7 +137,7 @@ export function matchBlocks(blocks: TextBlock[], targets: { text: string; box: P
 }
 
 function failure(error: Error, what: string): void {
-  useWorkspace.getState().notify('error', `${what} ${error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`)
+  useWorkspace.getState().notify('error', `${what} (${error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')})`)
 }
 
 interface Plan {
@@ -185,7 +185,7 @@ async function change(tabId: string, page: number, objects: PageObject[], blocks
       return { data, password: current.password }
     })
     if (error) {
-      failure(error, `Could not ${plan.label.toLowerCase()}.`)
+      failure(error, `Couldn’t ${plan.label.toLowerCase()}. Try again.`)
       return false
     }
     for (const note of notes) useWorkspace.getState().notify('warning', note)
@@ -363,13 +363,13 @@ export async function replaceImage(tabId: string): Promise<boolean> {
       return { data: result.data, password: info.password }
     })
     if (error) {
-      failure(error, 'Could not replace the image.')
+      failure(error, 'Couldn’t replace the image. Try again.')
       return false
     }
     useObjectEdit.setState({ selection: null, pending: { tabId, page: selection.page, targets: [{ ...object, ...rect, angle: 0 }], blocks: [] } })
     return true
   } catch (error) {
-    failure(error instanceof Error ? error : new Error(String(error)), 'Could not replace the image.')
+    failure(error instanceof Error ? error : new Error(String(error)), 'Couldn’t replace the image. Try again.')
     return false
   } finally {
     useObjectEdit.setState({ busy: false })

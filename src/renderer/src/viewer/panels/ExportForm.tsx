@@ -12,11 +12,11 @@ const useStyles = makeStyles({
 })
 
 const OPTIONS: { kind: ExportKind; title: string; description: string }[] = [
-  { kind: 'docx', title: 'Microsoft Word', description: 'Paragraphs, headings, tables and pictures rebuilt from the page. Layout is approximate.' },
+  { kind: 'docx', title: 'Microsoft Word', description: 'Paragraphs, headings, tables and images rebuilt from the page. Layout is approximate.' },
   { kind: 'pptx', title: 'Microsoft PowerPoint', description: 'One slide per page.' },
   { kind: 'xlsx', title: 'Microsoft Excel', description: 'One sheet per page. Tables become cells; other text goes in column A.' },
-  { kind: 'images', title: 'Image format', description: 'One picture of each page.' },
-  { kind: 'txt', title: 'Text', description: 'The text only, in reading order.' }
+  { kind: 'images', title: 'Images (PNG or JPEG)', description: 'One image of each page.' },
+  { kind: 'txt', title: 'Plain text', description: 'The text only, in reading order.' }
 ]
 
 /** The Convert panel's content: pick the format, set its options, and export, all in place. */
@@ -69,13 +69,13 @@ export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | nu
     else setCancelled(true)
   }
 
-  const label = kind === 'docx' ? 'DOCX' : kind === 'pptx' ? 'PPTX' : kind === 'xlsx' ? 'XLSX' : kind === 'txt' ? 'text' : 'images'
+  const label = kind === 'docx' ? 'Word' : kind === 'pptx' ? 'PowerPoint' : kind === 'xlsx' ? 'Excel' : kind === 'txt' ? 'text' : 'images'
 
   return (
     <TaskForm
       applyLabel={`Convert to ${label}`}
       onApply={() => void run()}
-      summary="Saves a copy. The PDF itself is not changed."
+      summary="Saves a copy. The PDF itself isn’t changed."
       disabledReason={rangeError ?? undefined}
       disabled={!!rangeError}
       busy={running}
@@ -85,14 +85,14 @@ export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | nu
         summary
           ? {
               intent: 'success',
-              text: `Saved ${summary.what} to ${summary.where}.${summary.report ? ` ${plural(summary.report.pages, 'page')}, ${plural(summary.report.words, 'word')}${summary.report.tables > 0 ? `, ${plural(summary.report.tables, 'table')}` : ''}${summary.report.images > 0 ? `, ${plural(summary.report.images, 'picture')}` : ''}.` : ''}`
+              text: `Saved ${summary.what} to ${summary.where}.${summary.report ? ` ${plural(summary.report.pages, 'page')}, ${plural(summary.report.words, 'word')}${summary.report.tables > 0 ? `, ${plural(summary.report.tables, 'table')}` : ''}${summary.report.images > 0 ? `, ${plural(summary.report.images, 'image')}` : ''}.` : ''}`
             }
           : null,
-        cancelled ? { intent: 'info', text: 'Nothing was saved.' } : null
+        cancelled ? { intent: 'info', text: 'Conversion canceled. Nothing was saved.' } : null
       ]}
     >
       <AppliesTo tabId={tabId} />
-      <FormSection title="Export to">
+      <FormSection title="Convert to">
         <ChoiceList
           label="Format"
           describe="chosen"
@@ -112,7 +112,7 @@ export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | nu
                         fill
                         label="Image format"
                         items={[
-                          { label: 'PNG (sharp, larger)', text: 'PNG', pressed: imageFormat === 'png', onClick: () => setImageFormat('png') },
+                          { label: 'PNG (sharper, larger files)', text: 'PNG', pressed: imageFormat === 'png', onClick: () => setImageFormat('png') },
                           { label: 'JPEG (smaller)', text: 'JPEG', pressed: imageFormat === 'jpeg', onClick: () => setImageFormat('jpeg') }
                         ]}
                       />
@@ -122,9 +122,9 @@ export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | nu
                         fill
                         label="Resolution"
                         items={[
-                          { label: '72 dpi (screen)', text: '72', pressed: dpi === 72, onClick: () => setDpi(72) },
-                          { label: '150 dpi', text: '150', pressed: dpi === 150, onClick: () => setDpi(150) },
-                          { label: '300 dpi (print)', text: '300', pressed: dpi === 300, onClick: () => setDpi(300) }
+                          { label: '72 DPI (screen)', text: '72', pressed: dpi === 72, onClick: () => setDpi(72) },
+                          { label: '150 DPI', text: '150', pressed: dpi === 150, onClick: () => setDpi(150) },
+                          { label: '300 DPI (print)', text: '300', pressed: dpi === 300, onClick: () => setDpi(300) }
                         ]}
                       />
                     </PropertyRow>
@@ -135,10 +135,10 @@ export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | nu
                 </>
               ) : option.kind === 'docx' ? (
                 <>
-                  <CheckOption label="Include the pictures" checked={includeImages} disabled={useWord} onChange={setIncludeImages} />
+                  <CheckOption label="Include the images" checked={includeImages} disabled={useWord} onChange={setIncludeImages} />
                   <CheckOption
                     label="Let Microsoft Word do the conversion"
-                    description={wordAvailable ? 'Usually the best layout. Word opens and asks you to confirm.' : 'Microsoft Word is not installed.'}
+                    description={wordAvailable ? 'Usually gives the best layout. Word opens and asks you to confirm.' : 'Microsoft Word is not installed on this computer.'}
                     checked={useWord && wordAvailable}
                     disabled={!wordAvailable}
                     onChange={setUseWord}
@@ -151,11 +151,11 @@ export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | nu
                     label="Slides"
                     items={[
                       { label: 'Slides that look like the pages', text: 'Like the pages', pressed: slides === 'pictures', onClick: () => setSlides('pictures') },
-                      { label: 'Editable text boxes and pictures', text: 'Editable', pressed: slides === 'editable', onClick: () => setSlides('editable') }
+                      { label: 'Editable text boxes and images', text: 'Editable', pressed: slides === 'editable', onClick: () => setSlides('editable') }
                     ]}
                   />
                   <Text className={styles.muted} size={200}>
-                    {slides === 'pictures' ? 'Each slide is a picture of the page, with its text hidden underneath so it can be searched.' : 'Each line becomes a text box where it was on the page. Fonts and spacing are approximate.'}
+                    {slides === 'pictures' ? 'Each slide is an image of the page, with its text hidden underneath so it can be searched.' : 'Each line becomes a text box where it was on the page. Fonts and spacing are approximate.'}
                   </Text>
                 </>
               ) : undefined

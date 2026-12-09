@@ -213,13 +213,13 @@ export const PAGE_PLACES = ['top-left', 'top-center', 'top-right', 'center-left'
 
 const PLACE_NAMES: Record<string, string> = {
   'top-left': 'Top left',
-  'top-center': 'Top centre',
+  'top-center': 'Top center',
   'top-right': 'Top right',
   'center-left': 'Middle left',
-  center: 'Centre',
+  center: 'Middle center',
   'center-right': 'Middle right',
   'bottom-left': 'Bottom left',
-  'bottom-center': 'Bottom centre',
+  'bottom-center': 'Bottom center',
   'bottom-right': 'Bottom right'
 }
 

@@ -40,13 +40,13 @@ const TARGET_KINDS: { kind: TargetKind; label: string; icon: React.ReactElement 
   { kind: 'web', label: 'A web address', icon: <Globe20Regular /> },
   { kind: 'email', label: 'An email address', icon: <Mail20Regular /> },
   { kind: 'phone', label: 'A phone number', icon: <Call20Regular /> },
-  { kind: 'sms', label: 'A text message (mobile)', icon: <Chat20Regular /> },
+  { kind: 'sms', label: 'A text message', icon: <Chat20Regular /> },
   { kind: 'page', label: 'A page in this document', icon: <Document20Regular /> }
 ]
 
 const ADDRESS_FIELDS: Record<AddressKind, { label: string; placeholder: string; hint: string; error: string }> = {
-  web: { label: 'Web address', placeholder: 'https://example.com', hint: 'Opens in your browser (http and https).', error: 'Enter a web address such as https://example.com.' },
-  email: { label: 'Email address', placeholder: 'name@example.com', hint: 'Starts a new message. Add ?subject=Hello after the address for a subject.', error: 'Enter an email address such as name@example.com.' },
+  web: { label: 'Web address', placeholder: 'https://example.com', hint: 'Opens in your default browser. Use an http or https address.', error: 'Enter a web address such as https://example.com.' },
+  email: { label: 'Email address', placeholder: 'name@example.com', hint: 'Opens a new message in your email app. To add a subject, type ?subject=Hello after the address.', error: 'Enter an email address such as name@example.com.' },
   phone: { label: 'Phone number', placeholder: '+1 555 123 4567', hint: 'Starts a call in the phone app on this computer, if there is one.', error: 'Enter a phone number of 5 to 18 digits, such as +1 555 123 4567.' },
   sms: { label: 'Mobile number', placeholder: '+1 555 123 4567', hint: 'Starts a text message, if this computer has an app for it.', error: 'Enter a mobile number of 5 to 18 digits, such as +1 555 123 4567.' }
 }
@@ -71,10 +71,10 @@ export function useTarget(pageCount: number, existing?: { url?: string; targetPa
   const address = kind === 'page' ? null : ADDRESS_FIELDS[kind]
   const field = (
     <PropertyGrid>
-      <PropertyRow label="Goes to">
+      <PropertyRow label="Destination type">
         <Segmented
           fill
-          label="Goes to"
+          label="Destination type"
           items={TARGET_KINDS.map((choice) => ({
             label: choice.label,
             icon: choice.icon,
@@ -121,15 +121,15 @@ export function useLinkStyle(existing?: LinkStyle): { field: React.JSX.Element; 
           fill
           label="Appearance"
           items={[
-            { label: 'Invisible rectangle', text: 'Invisible', pressed: kind === 'none', onClick: () => setKind('none') },
+            { label: 'No outline', text: 'Invisible', pressed: kind === 'none', onClick: () => setKind('none') },
             { label: 'Underline', text: 'Underline', pressed: kind === 'underline', onClick: () => setKind('underline') },
-            { label: 'Box around it', text: 'Box', pressed: kind === 'box', onClick: () => setKind('box') }
+            { label: 'Box outline', text: 'Box', pressed: kind === 'box', onClick: () => setKind('box') }
           ]}
         />
       </PropertyRow>
       {kind !== 'none' && (
-        <PropertyRow label="Colour" stacked>
-          <ColorSwatches colors={LINK_COLOURS} value={colour} onChange={setColour} label="Link colour" itemLabel="Colour" custom />
+        <PropertyRow label="Color" stacked>
+          <ColorSwatches colors={LINK_COLOURS} value={colour} onChange={setColour} label="Link color" itemLabel="Color" custom />
         </PropertyRow>
       )}
     </PropertyGrid>
@@ -146,7 +146,7 @@ function PlacingNote({ kind }: { kind: 'link' | 'button' }): React.JSX.Element |
     <FormSection last>
       <div className={styles.placing}>
         <Text className={styles.muted} size={200}>
-          {kind === 'link' ? 'Drag a rectangle on the page.' : 'Drag a rectangle, or click, on the page.'} Esc cancels.
+          {kind === 'link' ? 'Drag a rectangle on the page.' : 'Drag a rectangle, or click, on the page.'} Press Esc to cancel.
         </Text>
         <Button size="small" appearance="subtle" onClick={stopPlacement}>
           Cancel
@@ -162,8 +162,8 @@ export function LinkForm({ tabId, pageCount }: { tabId: string; pageCount: numbe
   const [error, setError] = useState<string | null>(null)
   return (
     <TaskForm
-      applyLabel="Draw the link on the page"
-      summary="Then drag a rectangle on the page."
+      applyLabel="Add link"
+      summary="Next, drag a rectangle on the page to place the link."
       disabled={typeof target.resolve() === 'string'}
       disabledReason={typeof target.resolve() === 'string' ? (target.resolve() as string) : undefined}
       onApply={() => {
@@ -176,7 +176,7 @@ export function LinkForm({ tabId, pageCount }: { tabId: string; pageCount: numbe
     >
       <AppliesTo tabId={tabId} />
       <FormSection title="Destination">{target.field}</FormSection>
-      <FormSection title="Look" last>
+      <FormSection title="Appearance" last>
         {appearance.field}
       </FormSection>
       <PlacingNote kind="link" />
@@ -191,14 +191,14 @@ export function ButtonForm({ tabId, pageCount }: { tabId: string; pageCount: num
   const [error, setError] = useState<string | null>(null)
   return (
     <TaskForm
-      applyLabel="Draw the button on the page"
-      summary="Then drag a rectangle, or click, on the page."
+      applyLabel="Add button"
+      summary="Next, drag a rectangle, or click, on the page to place the button."
       disabled={caption.trim() === '' || typeof target.resolve() === 'string'}
-      disabledReason={caption.trim() === '' ? 'Give the button a caption.' : typeof target.resolve() === 'string' ? (target.resolve() as string) : undefined}
+      disabledReason={caption.trim() === '' ? 'Enter a caption for the button.' : typeof target.resolve() === 'string' ? (target.resolve() as string) : undefined}
       onApply={() => {
         const resolved = target.resolve()
         if (typeof resolved === 'string') return setError(resolved)
-        if (caption.trim() === '') return setError('Give the button a caption.')
+        if (caption.trim() === '') return setError('Enter a caption for the button.')
         setError(null)
         startPlacement({ tabId, kind: 'button', caption: caption.trim(), ...resolved })
       }}
@@ -237,12 +237,12 @@ export function BackgroundForm({ tabId, pageCount }: { tabId: string; pageCount:
       setPicture({ name: files[0].name, data: prepared.data, format: prepared.format })
       setError(null)
     } catch (problem) {
-      setError(`${files[0].name} could not be read. ${problem instanceof Error ? problem.message : ''}`)
+      setError(`Folio couldn’t read ${files[0].name}. Choose a PNG or JPEG image and try again.${problem instanceof Error && problem.message ? ` (${problem.message})` : ''}`)
     }
   }
 
   const apply = async (): Promise<void> => {
-    if (source === 'picture' && !picture) return setError('Choose a picture first.')
+    if (source === 'picture' && !picture) return setError('Choose an image first.')
     setBusy(true)
     await applyBackground(tabId, {
       color: source === 'colour' ? rgb(colour) : undefined,
@@ -260,7 +260,7 @@ export function BackgroundForm({ tabId, pageCount }: { tabId: string; pageCount:
       disabled={!!scope.error || (source === 'picture' && !picture)}
       busy={busy}
       summary={scope.pages ? `Adds to ${scope.pages.length} ${scope.pages.length === 1 ? 'page' : 'pages'}` : `Adds to all ${pageCount} ${pageCount === 1 ? 'page' : 'pages'}`}
-      disabledReason={source === 'picture' && !picture ? 'Choose a picture first.' : (scope.error ?? undefined)}
+      disabledReason={source === 'picture' && !picture ? 'Choose an image first.' : (scope.error ?? undefined)}
       notices={[error ? { intent: 'danger', text: error } : null]}
     >
       <AppliesTo tabId={tabId} />
@@ -271,20 +271,20 @@ export function BackgroundForm({ tabId, pageCount }: { tabId: string; pageCount:
               fill
               label="Fill with"
               items={[
-                { label: 'A colour', text: 'A colour', pressed: source === 'colour', onClick: () => setSource('colour') },
-                { label: 'A picture', text: 'A picture', pressed: source === 'picture', onClick: () => setSource('picture') }
+                { label: 'A color', text: 'A color', pressed: source === 'colour', onClick: () => setSource('colour') },
+                { label: 'An image', text: 'An image', pressed: source === 'picture', onClick: () => setSource('picture') }
               ]}
             />
           </PropertyRow>
           {source === 'colour' ? (
-            <PropertyRow label="Colour" stacked>
-              <ColorSwatches colors={BACKGROUND_COLOURS} value={colour} onChange={setColour} label="Background colour" itemLabel="Colour" custom />
+            <PropertyRow label="Color" stacked>
+              <ColorSwatches colors={BACKGROUND_COLOURS} value={colour} onChange={setColour} label="Background color" itemLabel="Color" custom />
             </PropertyRow>
           ) : (
-            <PropertyRow label="Picture" stacked>
+            <PropertyRow label="Image" stacked>
               <div className={styles.pick}>
                 <Text className={styles.name} size={200} title={picture?.name}>
-                  {picture ? picture.name : 'No picture chosen'}
+                  {picture ? picture.name : 'No image chosen'}
                 </Text>
                 <Button size="small" onClick={() => void choose()}>
                   Choose…
@@ -317,7 +317,10 @@ export function AttachForm({ tabId }: { tabId: string }): React.JSX.Element {
       summary="Adds files to this document."
       busy={busy}
       onApply={async () => {
-        const files = await window.api.chooseAttachments()
+        const { files, tooLarge } = await window.api.chooseAttachments()
+        if (tooLarge.length > 0) {
+          useWorkspace.getState().notify('warning', tooLarge.length === 1 ? `“${tooLarge[0]}” is over 50 MB, so it wasn’t attached.` : `${tooLarge.length} files are over 50 MB, so they weren’t attached.`)
+        }
         if (files.length === 0) return
         setBusy(true)
         await attachFiles(tabId, files)
@@ -328,7 +331,7 @@ export function AttachForm({ tabId }: { tabId: string }): React.JSX.Element {
       <FormSection title="Attached files" last>
         {items.length === 0 ? (
           <Text className={styles.muted} size={200}>
-            No files are attached to this document.
+            No files attached yet. Choose Attach files to add some.
           </Text>
         ) : (
           items.map((item, index) => (
@@ -341,11 +344,11 @@ export function AttachForm({ tabId }: { tabId: string }): React.JSX.Element {
                   {formatBytes(item.size)}
                 </Text>
               </div>
-              <Tooltip content="Save a copy" relationship="label">
-                <Button size="small" appearance="subtle" icon={<Save20Regular />} aria-label={`Save ${item.name}`} onClick={() => void saveAttachment(tabId, index, item.name)} />
+              <Tooltip content={`Save a copy of ${item.name}`} relationship="label">
+                <Button size="small" appearance="subtle" icon={<Save20Regular />} aria-label={`Save a copy of ${item.name}`} onClick={() => void saveAttachment(tabId, index, item.name)} />
               </Tooltip>
-              <Tooltip content="Remove from the document" relationship="label">
-                <Button size="small" appearance="subtle" icon={<Delete20Regular />} aria-label={`Remove ${item.name}`} disabled={busy} onClick={() => void removeAttachment(tabId, index)} />
+              <Tooltip content={`Remove ${item.name} from this document`} relationship="label">
+                <Button size="small" appearance="subtle" icon={<Delete20Regular />} aria-label={`Remove ${item.name} from this document`} disabled={busy} onClick={() => void removeAttachment(tabId, index)} />
               </Tooltip>
             </div>
           ))

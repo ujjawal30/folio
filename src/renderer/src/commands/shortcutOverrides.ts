@@ -76,7 +76,7 @@ export function startShortcuts(): () => void {
 
 /** Saves a new combo for a command (or the default again, with null). Returns the reason it was refused, or null. */
 export function rebind(id: string, combo: string | null): string | null {
-  if (!isRebindable(id)) return 'These keys cannot be changed.'
+  if (!isRebindable(id)) return 'These keys can’t be changed.'
   const next = { ...useSettings.getState().settings.shortcuts }
   if (combo === null || combo === defaultShortcutOf(id)) delete next[id]
   else {

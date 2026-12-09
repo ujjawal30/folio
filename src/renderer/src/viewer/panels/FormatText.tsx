@@ -141,7 +141,7 @@ export function FormatText(): React.JSX.Element {
         <FontPicker value={s?.family ?? null} disabled={off} loading={state !== 'ready'} onPick={(family) => target?.apply({ family })} />
         {substituted && (
           <Text className={styles.muted} size={200} role="status" data-font-substitute>
-            {`The font in this file, ${fileFontName}, is not installed here, so ${standInName} is used.`}
+            {`${fileFontName} isn’t installed on this computer, so ${standInName} is used instead.`}
           </Text>
         )}
         <div className={styles.row}>
@@ -173,7 +173,7 @@ export function FormatText(): React.JSX.Element {
             disabled={off}
             items={[
               align('left', 'Align left', <TextAlignLeft20Regular />),
-              align('center', 'Align centre', <TextAlignCenter20Regular />),
+              align('center', 'Align center', <TextAlignCenter20Regular />),
               align('right', 'Align right', <TextAlignRight20Regular />),
               align('justify', 'Justify', <TextAlignJustify20Regular />)
             ]}
@@ -182,8 +182,8 @@ export function FormatText(): React.JSX.Element {
             label="Lists"
             disabled={off}
             items={[
-              { label: 'Bullets', icon: <TextBulletListLtr20Regular />, pressed: target?.list === 'bullet', onClick: () => target?.toggleList('bullet') },
-              { label: 'Numbering', icon: <TextNumberListLtr20Regular />, pressed: target?.list === 'number', onClick: () => target?.toggleList('number') }
+              { label: 'Bulleted list', icon: <TextBulletListLtr20Regular />, pressed: target?.list === 'bullet', onClick: () => target?.toggleList('bullet') },
+              { label: 'Numbered list', icon: <TextNumberListLtr20Regular />, pressed: target?.list === 'number', onClick: () => target?.toggleList('number') }
             ]}
           />
         </div>
@@ -191,21 +191,21 @@ export function FormatText(): React.JSX.Element {
           <PropertyRow label="Line spacing">
             <NumberField label="Line spacing" value={target?.lineSpacing ?? null} min={0.5} max={5} step={0.05} unit="×" disabled={off} onChange={(value) => target?.setSpacing({ lineSpacing: value })} />
           </PropertyRow>
-          <PropertyRow label="Space after">
-            <NumberField label="Paragraph spacing" value={target?.paragraphSpacing ?? null} min={0} max={200} step={1} unit="pt" disabled={off} onChange={(value) => target?.setSpacing({ paragraphSpacing: value })} />
+          <PropertyRow label="Space after paragraph">
+            <NumberField label="Space after paragraph" value={target?.paragraphSpacing ?? null} min={0} max={200} step={1} unit="pt" disabled={off} onChange={(value) => target?.setSpacing({ paragraphSpacing: value })} />
           </PropertyRow>
           <PropertyRow label="Character width">
-            <NumberField label="Horizontal scale" value={target ? target.hscale * 100 : null} min={25} max={400} step={5} unit="%" disabled={off} onChange={(value) => target?.setSpacing({ hscale: value / 100 })} />
+            <NumberField label="Character width" value={target ? target.hscale * 100 : null} min={25} max={400} step={5} unit="%" disabled={off} onChange={(value) => target?.setSpacing({ hscale: value / 100 })} />
           </PropertyRow>
         </PropertyGrid>
       </FormSection>
 
-      <FormSection title="Colour" last={!typing?.artifact}>
+      <FormSection title="Color" last={!typing?.artifact}>
         <ColorSwatches
           colors={TEXT_SWATCHES}
           value={s?.color != null ? hex(s.color) : null}
-          label="Text colour"
-          itemLabel="Colour"
+          label="Text color"
+          itemLabel="Color"
           custom
           disabled={off}
           onChange={(color) => target?.apply({ color: parseInt(color.slice(1), 16) })}
@@ -216,12 +216,12 @@ export function FormatText(): React.JSX.Element {
         <FormSection title="Applies to" last>
           <CheckOption
             checked={typing.artifact.scope === 'all'}
-            label={`Apply to all ${typing.artifact.pages ? `${typing.artifact.pages.length} pages` : 'pages'} that have it`}
+            label={typing.artifact.pages ? `Apply to all ${typing.artifact.pages.length} ${typing.artifact.pages.length === 1 ? 'page' : 'pages'} that have this text` : 'Apply to every page that has this text'}
             onChange={(on) => setScope(on ? 'all' : 'page')}
           />
           <Text className={styles.muted} size={200}>
             {`This is a ${typing.artifact.info.kind === 'bates' ? 'Bates number' : typing.artifact.info.kind}. ${
-              typing.artifact.scope === 'all' ? 'Use {page}, {pages} and {date} for what changes from page to page.' : 'Only this page changes.'
+              typing.artifact.scope === 'all' ? 'Use {page}, {pages} and {date} for what changes from page to page.' : 'Changes apply to this page only.'
             }`}
           </Text>
         </FormSection>

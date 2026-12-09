@@ -91,11 +91,11 @@ export function DocumentInspector({ tabId, onClose }: { tabId: string; onClose: 
         />
         {!info.meta.Title && !info.meta.Author && !info.meta.Subject && !info.meta.Creator && !info.meta.Producer && (
           <Text size={200} className={styles.muted}>
-            This file carries no title or author.
+            No title or author is set.
           </Text>
         )}
       </FormSection>
-      <FormSection title="Protection" description={info.security.encrypted ? (restricted ? 'Password protected. The owner limits what you can do:' : 'Password protected. You opened it as the owner, so nothing is limited.') : 'Not protected: anyone can open it and do anything.'}>
+      <FormSection title="Protection" description={info.security.encrypted ? (restricted ? 'Password protected. The owner has limited what you can do:' : 'Password protected. You opened it as the owner, so there are no restrictions.') : 'Not protected. Anyone can open and edit this document.'}>
         {info.security.encrypted && (
           <ul className={styles.list}>
             {PERMISSION_CHOICES.map((choice) => {

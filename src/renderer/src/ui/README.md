@@ -19,7 +19,7 @@ The shared components every screen builds from, so spacing, shape and states sta
 | `Kbd` | A keyboard shortcut as key caps |
 | `Sheet` | The one dialog wrapper, in three widths. `alert` makes it a question (outside clicks do not dismiss it), `onSubmit` makes it a form. Use it only for what must block |
 | `ChoiceList` | A choice among a few options that need an explanation: boxed rows, the chosen one outlined, its own settings under it |
-| `ColorSwatches` | A row of colour dots: `colors` (the ink palette or the redaction fills), named `Colour #RRGGBB` or `Fill #RRGGBB`, pressed when current; `custom` adds an Other colour picker. Mouse down does not take focus, so a page selection survives |
+| `ColorSwatches` | A row of colour dots: `colors` (the ink palette or the redaction fills), named `Color #RRGGBB` or `Fill #RRGGBB`, pressed when current; `custom` adds a Custom color picker. Mouse down does not take focus, so a page selection survives |
 | `OpacityField`, `SizeField` | Opacity as a slider with its percent; a line width or a text size as a select named "Line width" or "Text size" (the current value is always offered) |
 | `PropertyGrid`, `PropertyRow` | Labelled properties: label at the left, control at the right (a text box or select fills its column; a `NumberField` stays short); `stacked` puts the label above a control that needs the width (colour dots) |
 | `SectionTitle` | The title of a group of controls in a panel: sentence case, semibold. Do not write small capital labels |

@@ -63,7 +63,7 @@ export async function protectTab(
     password: settings.ownerPassword
   }))
   if (error) return failed(error)
-  notify('info', 'Protection added. Save the file to keep it.')
+  notify('info', 'Password protection added. Save to keep the change.')
   return { ok: true }
 }
 
@@ -73,19 +73,19 @@ export async function removeProtectionTab(tabId: string, currentOwnerPassword?: 
     password: ''
   }))
   if (error) return failed(error)
-  notify('info', 'Protection removed. Save the file to keep the change.')
+  notify('info', 'Password protection removed. Save to keep the change.')
   return { ok: true }
 }
 
 /** Lifts the restrictions on an open document by checking the owner password. */
 export async function unlockTab(tabId: string, ownerPassword: string): Promise<Outcome> {
   const info = useWorkspace.getState().documents[tabId]
-  if (!info) return { ok: false, message: 'The document is no longer open.' }
+  if (!info) return { ok: false, message: 'This document was closed. Reopen it and try again.' }
   try {
     const security = await getEngine().unlockOwner(info.engineId, ownerPassword)
     // Reopening later (after a page change, say) must keep the owner's access.
     useWorkspace.getState().updateDocument(tabId, { security, password: ownerPassword })
-    notify('info', 'Restrictions lifted for this session.')
+    notify('info', 'Restrictions lifted while this file is open.')
     return { ok: true }
   } catch (error) {
     return failed(error instanceof Error ? error : new Error(String(error)))
@@ -107,7 +107,7 @@ function describe(report: CleanReport): string {
     parts.push(`${report.marks} ${report.marks === 1 ? 'mark' : 'marks'} applied on ${report.pages} ${report.pages === 1 ? 'page' : 'pages'}`)
   }
   if (report.removedAnnotations > 0) {
-    parts.push(`${report.removedAnnotations} comment${report.removedAnnotations === 1 ? '' : 's'}, link${report.removedAnnotations === 1 ? '' : 's'} or field${report.removedAnnotations === 1 ? '' : 's'} under them removed`)
+    parts.push(`Removed ${report.removedAnnotations} comment${report.removedAnnotations === 1 ? '' : 's'}, link${report.removedAnnotations === 1 ? '' : 's'} or field${report.removedAnnotations === 1 ? '' : 's'} under the redactions`)
   }
   if (report.removedGraphics > 0) {
     parts.push(`${report.removedGraphics} shape${report.removedGraphics === 1 ? '' : 's'} removed`)
@@ -116,10 +116,10 @@ function describe(report: CleanReport): string {
   return parts.join('; ')
 }
 
-function announce(report: CleanReport, what: string, saving = 'Save the file to keep the change.', action?: { label: string; run(): void }): void {
+function announce(report: CleanReport, what: string, saving = 'Save to keep the change.', action?: { label: string; run(): void }): void {
   notify('info', `${what}: ${describe(report)}. ${saving}`, action)
   if (report.protectionRemoved) {
-    notify('warning', 'The password protection was removed from this file. Use Protect to set it again before saving.')
+    notify('warning', 'Password protection was removed from this file. Open Protect > Protect with password before you save to add it back.')
   }
   for (const warning of report.warnings) notify('warning', warning)
 }
@@ -131,19 +131,19 @@ export function applyRedactionsTab(tabId: string, hidden?: HiddenOptions): Promi
 }
 
 async function applyRedactionsNow(tabId: string, hidden?: HiddenOptions): Promise<Outcome<{ report: CleanReport }>> {
-  if (!guard(tabId, 'modify')) return { ok: false, message: 'Redaction is not allowed on this document.' }
+  if (!guard(tabId, 'modify')) return { ok: false, message: 'The document owner has turned off editing. Open Protect > Protect with password and enter the owner password to unlock.' }
   let report: CleanReport | undefined
   const error = await runChange(tabId, 'Apply redactions', async (before, info) => {
     const result = await getEngine().applyRedactions({ data: before, password: info.password }, { hidden })
     report = result.report
     return { data: result.data, password: result.report.protectionRemoved ? '' : info.password }
   })
-  if (error || !report) return failed(error ?? new Error('Nothing was changed.'))
+  if (error || !report) return failed(error ?? new Error('No changes were made. Place redaction marks first, then apply them.'))
   // As Acrobat does, the redacted file is saved as a copy (name_redacted.pdf); the original stays as it was.
   const redacted = useWorkspace.getState().documents[tabId]
   const copyName = redacted ? `${redacted.name.replace(/.pdf$/i, '')}_redacted.pdf` : undefined
   if (copyName) useWorkspace.getState().updateDocument(tabId, { saveAsName: copyName })
-  announce(report, 'Redaction complete', copyName ? `Saving makes a copy named ${copyName}; the original file is not changed.` : undefined, { label: 'Undo', run: () => void import('./edits').then((edits) => edits.undo(tabId)) })
+  announce(report, 'Redactions applied', copyName ? `Saving creates a copy named ${copyName}. Your original file stays unchanged.` : undefined, { label: 'Undo', run: () => void import('./edits').then((edits) => edits.undo(tabId)) })
   return { ok: true, report }
 }
 
@@ -151,7 +151,7 @@ async function applyRedactionsNow(tabId: string, hidden?: HiddenOptions): Promis
 
 export async function inspectHiddenTab(tabId: string): Promise<HiddenInspection> {
   const info = useWorkspace.getState().documents[tabId]
-  if (!info) throw new Error('The document is no longer open.')
+  if (!info) throw new Error('This document was closed. Reopen it and try again.')
   const engine = getEngine()
   const data = await engine.save(info.engineId)
   return engine.inspectHidden({ data, password: info.password })
@@ -159,7 +159,7 @@ export async function inspectHiddenTab(tabId: string): Promise<HiddenInspection>
 
 /** Removes the chosen kinds of hidden information. Resolves with what was found and removed. */
 export async function removeHiddenTab(tabId: string, options: HiddenOptions): Promise<Outcome<{ report: CleanReport }>> {
-  if (!guard(tabId, 'modify')) return { ok: false, message: 'Editing is not allowed on this document.' }
+  if (!guard(tabId, 'modify')) return { ok: false, message: 'The document owner has turned off editing. Open Protect > Protect with password and enter the owner password to unlock.' }
   let report: CleanReport | undefined
   const error = await runChange(tabId, 'Remove hidden information', async (before, info) => {
     const result = await getEngine().removeHidden({ data: before, password: info.password }, options)
@@ -168,7 +168,7 @@ export async function removeHiddenTab(tabId: string, options: HiddenOptions): Pr
     if (result.report.removed.length === 0) return null
     return { data: result.data, password: result.report.protectionRemoved ? '' : info.password }
   })
-  if (error || !report) return failed(error ?? new Error('Nothing was changed.'))
+  if (error || !report) return failed(error ?? new Error('No hidden information was found to remove.'))
   if (report.removed.length > 0) announce(report, 'Hidden information removed')
   return { ok: true, report }
 }

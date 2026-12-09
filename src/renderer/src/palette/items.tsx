@@ -61,7 +61,7 @@ export function flattenOutline(items: OutlineItem[], trail: string[] = []): Flat
 const REASONS: Record<string, string> = {
   'edit.undo': 'Nothing to undo',
   'edit.redo': 'Nothing to redo',
-  'redact.apply': 'No redaction marks yet',
+  'redact.apply': 'Mark something for redaction first',
   'view.previousView': 'No earlier view',
   'view.coverPage': 'Switch to two-page view first',
   'window.reopenClosedTab': 'No closed tab to reopen'
@@ -70,7 +70,7 @@ const REASONS: Record<string, string> = {
 /** Why a command cannot run now, or undefined if it can. */
 export function disabledReason(command: Command, ctx: CommandContext): string | undefined {
   if (isEnabled(command, ctx)) return undefined
-  if (command.needsDocument && !ctx.hasDocument) return 'Open a file first'
+  if (command.needsDocument && !ctx.hasDocument) return 'Open a PDF first'
   return REASONS[command.id] ?? 'Not available right now'
 }
 
@@ -112,15 +112,15 @@ function settingChoices(): { key: string; title: string; current: boolean; run()
   const density = useDensity.getState().density
   const restore = useSettings.getState().settings.restoreSession
   return [
-    { key: 'theme:system', title: 'Theme: use my Windows setting', current: appearance.themeSource === 'system', run: () => void chooseThemeSource('system') },
+    { key: 'theme:system', title: 'Theme: match Windows', current: appearance.themeSource === 'system', run: () => void chooseThemeSource('system') },
     { key: 'theme:light', title: 'Theme: light', current: appearance.themeSource === 'light', run: () => void chooseThemeSource('light') },
     { key: 'theme:dark', title: 'Theme: dark', current: appearance.themeSource === 'dark', run: () => void chooseThemeSource('dark') },
-    { key: 'accent:folio', title: 'Accent colour: Folio orange', current: appearance.accentSource === 'folio', run: () => void chooseAccentSource('folio') },
-    { key: 'accent:system', title: 'Accent colour: my Windows accent', current: appearance.accentSource === 'system', run: () => void chooseAccentSource('system') },
+    { key: 'accent:folio', title: 'Accent color: Folio orange', current: appearance.accentSource === 'folio', run: () => void chooseAccentSource('folio') },
+    { key: 'accent:system', title: 'Accent color: match Windows accent', current: appearance.accentSource === 'system', run: () => void chooseAccentSource('system') },
     { key: 'density:comfortable', title: 'Density: comfortable', current: density === 'comfortable', run: () => useDensity.getState().set('comfortable') },
     { key: 'density:compact', title: 'Density: compact', current: density === 'compact', run: () => useDensity.getState().set('compact') },
-    { key: 'session:on', title: 'Reopen my documents at start: on', current: restore, run: () => useSettings.getState().set({ restoreSession: true }) },
-    { key: 'session:off', title: 'Reopen my documents at start: off', current: !restore, run: () => useSettings.getState().set({ restoreSession: false }) }
+    { key: 'session:on', title: 'Reopen documents at startup: on', current: restore, run: () => useSettings.getState().set({ restoreSession: true }) },
+    { key: 'session:off', title: 'Reopen documents at startup: off', current: !restore, run: () => useSettings.getState().set({ restoreSession: false }) }
   ]
 }
 
@@ -165,7 +165,7 @@ export function buildPaletteItems({ query, ctx, files, recentCommands, bookmarks
     key: 'search:document',
     section: 'search',
     title: `Find “${body}” in this document`,
-    detail: 'Search the text of the pages',
+    detail: 'Search the document’s text',
     icon: <Search20Regular />,
     score: 0,
     run: () => {
@@ -176,19 +176,19 @@ export function buildPaletteItems({ query, ctx, files, recentCommands, bookmarks
 
   if (prefix === '#') {
     const n = Number.parseInt(body, 10)
-    if (!ctx.hasDocument) return { items, note: 'Open a file to go to a page' }
+    if (!ctx.hasDocument) return { items, note: 'Open a PDF to go to a page' }
     if (Number.isFinite(n) && n >= 1 && n <= pageCount) items.push(pageItem(n))
     return { items, note: items.length === 0 ? `Type a page number from 1 to ${pageCount}` : undefined }
   }
 
   if (prefix === '/') {
-    if (!ctx.hasDocument) return { items, note: 'Open a file to search it' }
+    if (!ctx.hasDocument) return { items, note: 'Open a PDF to search it' }
     if (body) items.push(searchItem())
-    return { items, note: body ? undefined : 'Type what to find in this document' }
+    return { items, note: body ? undefined : 'Type to search this document' }
   }
 
   if (prefix === '@') {
-    if (!ctx.hasDocument) return { items, note: 'Open a file to see its bookmarks' }
+    if (!ctx.hasDocument) return { items, note: 'Open a PDF to see its bookmarks' }
     if (bookmarks === null) return { items, note: 'Reading the bookmarks…' }
     for (const bookmark of bookmarks) {
       const score = scoreAny([bookmark.title, bookmark.trail], body)
@@ -262,7 +262,7 @@ export function buildPaletteItems({ query, ctx, files, recentCommands, bookmarks
     }
   }
   if (ctx.hasDocument) items.push(searchItem())
-  return { items: finish(items), note: items.length === 0 ? 'Nothing matches' : undefined }
+  return { items: finish(items), note: items.length === 0 ? 'No results' : undefined }
 }
 
 const LIMITS: Record<PaletteSection, number> = { recent: 12, pages: 1, commands: 8, tools: 5, files: 5, settings: 5, bookmarks: 3, search: 1 }

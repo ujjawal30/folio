@@ -56,15 +56,15 @@ export function ScanWizard({ tabId }: { tabId: string }): React.JSX.Element {
   }
 
   return (
-    <WizardPage tabId={tabId} title="Scan & OCR" onDropPaths={(paths) => void dropFile(paths)}>
-      <WizardHeading>Select a file or scan a document to recognize text</WizardHeading>
+    <WizardPage tabId={tabId} title="Scan and recognize text" onDropPaths={(paths) => void dropFile(paths)}>
+      <WizardHeading>Choose a file or scan a document to make its text searchable</WizardHeading>
       <div className={styles.tiles}>
         <div className={styles.choice}>
-          <button type="button" className={mergeClasses(styles.tile, !!file && styles.chosen)} aria-label="Select a file" onClick={() => void choose()}>
+          <button type="button" className={mergeClasses(styles.tile, !!file && styles.chosen)} aria-label="Choose a file" onClick={() => void choose()}>
             <DocumentText48Regular />
           </button>
           <Text weight="semibold" align="center">
-            {file ? file.name : 'Select a file'}
+            {file ? file.name : 'Choose a file'}
           </Text>
         </div>
         <div className={styles.choice}>
@@ -76,7 +76,7 @@ export function ScanWizard({ tabId }: { tabId: string }): React.JSX.Element {
       </div>
       <div className={styles.after}>
         <Button appearance="primary" size="large" disabled={!file} onClick={() => void start()}>
-          Start
+          Recognize text
         </Button>
       </div>
     </WizardPage>

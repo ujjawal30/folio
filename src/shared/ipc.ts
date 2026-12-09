@@ -104,6 +104,7 @@ export interface UpdateStatus {
 export interface SystemFont {
   id: number
   family: string
+  /** The font's PostScript name (what a PDF calls it, such as "Arial-BoldMT"), or "" when it has none. */
   postscript: string
   bold: boolean
   italic: boolean
@@ -396,8 +397,8 @@ export interface FolioApi {
   closeNow(): void
   /** Asks for image files (PNG, JPEG, GIF, BMP, WebP). */
   openImagesDialog(): Promise<ImageFile[]>
-  /** Asks for any files to attach to a document (each up to 50 MB). */
-  chooseAttachments(): Promise<ImageFile[]>
+  /** Asks for any files to attach to a document (each up to 50 MB). `tooLarge` names the chosen files that were over the limit and left out. */
+  chooseAttachments(): Promise<{ files: ImageFile[]; tooLarge: string[] }>
   /** Language tags Windows can recognise text in, such as "en-US". Empty when text recognition is unavailable. */
   ocrLanguages(): Promise<string[]>
   /** Recognises the text on each PNG image. Rejects with "cancelled" when `ocrCancel` was called. */

@@ -33,9 +33,9 @@ export function PasswordDialog(): React.JSX.Element {
       }
     >
       <Field
-        label={`Enter the password to open ${request?.name ?? 'this document'}`}
+        label={`Enter the password to open ${request?.name ?? 'this file'}`}
         validationState={request?.retry ? 'error' : 'none'}
-        validationMessage={request?.retry ? 'That password is incorrect. Try again.' : undefined}
+        validationMessage={request?.retry ? 'That password isn’t correct. Try again.' : undefined}
       >
         <Input type="password" autoFocus value={password} onChange={(_event, data) => setPassword(data.value)} />
       </Field>

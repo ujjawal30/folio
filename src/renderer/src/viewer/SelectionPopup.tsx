@@ -126,20 +126,20 @@ export function SelectionPopup({ tabId, container }: { tabId: string; container:
   }
 
   return (
-    <div className={styles.popup} style={{ left: position.x, top: position.y }} data-selection-popup="" onMouseDown={keep} role="toolbar" aria-label="Selected text">
+    <div className={styles.popup} style={{ left: position.x, top: position.y }} data-selection-popup="" onMouseDown={keep} role="toolbar" aria-label="Selected text actions">
       <div className={styles.icons}>
-        {icon('Add a comment', <Comment20Regular />, () => void comment())}
+        {icon('Add note',<Comment20Regular />, () => void comment())}
         {icon('Highlight', <Highlight20Regular />, () => void applyTextMarkup(tabId, 'highlight'))}
         {icon('Underline', <TextUnderline20Regular />, () => void applyTextMarkup(tabId, 'underline'))}
         {icon('Strikethrough', <TextStrikethrough20Regular />, () => void applyTextMarkup(tabId, 'strikeout'))}
-        {icon('Squiggly underline', <TextEditStyle20Regular />, () => void applyTextMarkup(tabId, 'squiggly'))}
+        {icon('Wavy underline',<TextEditStyle20Regular />, () => void applyTextMarkup(tabId, 'squiggly'))}
         {icon('Mark for redaction', <EyeOff20Regular />, () => void applyTextRedaction(tabId).then((ok) => ok && enterMode(tabId, 'redact')))}
       </div>
       <button
         type="button"
         className={styles.row}
         disabled={!canCopy}
-        title={canCopy ? undefined : 'The document owner does not allow copying'}
+        title={canCopy ? undefined : 'Copying is turned off by the document owner'}
         onMouseDown={keep}
         onClick={() => {
           document.execCommand('copy')
@@ -147,7 +147,7 @@ export function SelectionPopup({ tabId, container }: { tabId: string; container:
         }}
       >
         <CopySelect20Regular />
-        <Text>Copy text</Text>
+        <Text>Copy</Text>
       </button>
       <button type="button" className={styles.row} onMouseDown={keep} onClick={() => enterMode(tabId, 'edit', 'edit-text')}>
         <TextEditStyle20Regular />

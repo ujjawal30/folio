@@ -22,12 +22,12 @@ const NAMES = new Map<PdfAnnotationSubtype, string>([
   [PdfAnnotationSubtype.HIGHLIGHT, 'Highlight'],
   [PdfAnnotationSubtype.UNDERLINE, 'Underline'],
   [PdfAnnotationSubtype.STRIKEOUT, 'Strikethrough'],
-  [PdfAnnotationSubtype.SQUIGGLY, 'Squiggly underline'],
-  [PdfAnnotationSubtype.TEXT, 'Comment'],
+  [PdfAnnotationSubtype.SQUIGGLY, 'Wavy underline'],
+  [PdfAnnotationSubtype.TEXT, 'Note'],
   [PdfAnnotationSubtype.FREETEXT, 'Text box'],
   [PdfAnnotationSubtype.INK, 'Drawing'],
   [PdfAnnotationSubtype.SQUARE, 'Rectangle'],
-  [PdfAnnotationSubtype.CIRCLE, 'Circle'],
+  [PdfAnnotationSubtype.CIRCLE, 'Ellipse'],
   [PdfAnnotationSubtype.LINE, 'Line'],
   [PdfAnnotationSubtype.POLYGON, 'Shape'],
   [PdfAnnotationSubtype.POLYLINE, 'Shape'],
@@ -71,7 +71,7 @@ export function AnnotationInspector({ tabId, annotation, onClose }: { tabId: str
   const showOpacity = opacity !== undefined && OPACITY_TYPES.has(annotation.type)
   const tool = TOOL_OF_TYPE[annotation.type]
   const [comment, setComment] = useState(typeof annotation.contents === 'string' ? annotation.contents : '')
-  const name = NAMES.get(annotation.type) ?? 'Annotation'
+  const name = NAMES.get(annotation.type) ?? 'Markup'
   const change = (next: PdfAnnotationObject): void => void changeAnnotation(tabId, page, next)
 
   // Saves what is in the box as it is left (not what the component last remembered, which a re-render in between can leave behind).
@@ -86,12 +86,12 @@ export function AnnotationInspector({ tabId, annotation, onClose }: { tabId: str
         <FormSection title="Appearance">
           <PropertyGrid>
             {(isMark || color !== undefined) && (
-              <PropertyRow label={isMark ? 'Fill' : 'Colour'} stacked>
+              <PropertyRow label={isMark ? 'Fill' : 'Color'} stacked>
                 {isMark ? (
                   <ColorSwatches
                     colors={REDACT_FILLS}
                     value={fill}
-                    label="Colour"
+                    label="Color"
                     itemLabel="Fill"
                     onChange={(swatch) => {
                       const value = Number.parseInt(swatch.slice(1), 16)
@@ -139,7 +139,7 @@ export function AnnotationInspector({ tabId, annotation, onClose }: { tabId: str
               resize="vertical"
               rows={3}
               aria-label={annotation.type === PdfAnnotationSubtype.FREETEXT ? 'Text' : 'Comment'}
-              placeholder={annotation.type === PdfAnnotationSubtype.FREETEXT ? 'Type the text' : 'Add a comment'}
+              placeholder={annotation.type === PdfAnnotationSubtype.FREETEXT ? 'Enter text' : 'Add a comment'}
               value={comment}
               onChange={(_event, data) => setComment(data.value)}
               onBlur={(event) => saveComment(event.target.value)}

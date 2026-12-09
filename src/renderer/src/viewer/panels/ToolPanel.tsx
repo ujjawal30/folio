@@ -21,7 +21,7 @@ const FORM_TITLES: Record<PanelFormId, string> = {
   button: 'Button',
   attach: 'Attach file',
   background: 'Background',
-  compress: 'Compress a PDF',
+  compress: 'Reduce file size',
   stamp: 'Stamps',
   protect: 'Protect with password',
   sanitize: 'Remove hidden information',

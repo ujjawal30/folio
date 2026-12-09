@@ -19,12 +19,12 @@ async function put(tabId: string, label: string, page: number, make: (source: { 
   if (!guard(tabId, 'forms')) return false
   const info = useWorkspace.getState().documents[tabId]
   if (info?.rotated[page]) {
-    useWorkspace.getState().notify('warning', `Page ${page + 1} is turned, so ${label.toLowerCase()} cannot be added to it yet.`)
+    useWorkspace.getState().notify('warning', `Page ${page + 1} is rotated, so ${label.toLowerCase()} can’t be added to it yet.`)
     return false
   }
   const error = await runChange(tabId, label, async (before, current) => ({ data: await make({ data: before, password: current.password }), password: current.password }))
   if (error) {
-    useWorkspace.getState().notify('error', `Could not ${label.toLowerCase()}. ${plain(error.message)}`)
+    useWorkspace.getState().notify('error', `Couldn’t ${label.toLowerCase()}. Try again. (${plain(error.message)})`)
     return false
   }
   return true
@@ -107,7 +107,7 @@ export function markShapes(tool: ToolId, at: { x: number; y: number }, style: To
 
 const MARK_LABEL: Partial<Record<ToolId, string>> = {
   'fs-check': 'Add check mark',
-  'fs-cross': 'Add cross',
+  'fs-cross': 'Add cross mark',
   'fs-dot': 'Add dot',
   'fs-rect': 'Add rectangle',
   'fs-line': 'Add line'
@@ -139,5 +139,5 @@ export async function addSignaturePicture(tabId: string, page: number, rect: Pag
 
 /** Takes the picture in `rect` off the page (a signature being cleared or replaced). */
 export function removeSignaturePicture(tabId: string, page: number, rect: PageRect): Promise<boolean> {
-  return put(tabId, 'Clear signature', page, async (source) => (await getEngine().editImages(source, [{ page, from: rect, to: null }])).data)
+  return put(tabId, 'Remove signature', page, async (source) => (await getEngine().editImages(source, [{ page, from: rect, to: null }])).data)
 }

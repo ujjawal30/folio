@@ -39,7 +39,7 @@ export function guard(tabId: string, permission: Permission): boolean {
     .getState()
     .notify(
       'warning',
-      `The owner of this document does not allow ${WORDS[permission]}. Choose Protect, then Unlock, to enter the owner password.`
+      `The document owner has turned off ${WORDS[permission]}. Open Protect > Protect with password and enter the owner password to unlock.`
     )
   return false
 }

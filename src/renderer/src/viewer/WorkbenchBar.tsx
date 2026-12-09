@@ -200,7 +200,7 @@ export function WorkbenchBar({ tabId }: { tabId: string }): React.JSX.Element | 
             className={compact ? undefined : styles.search}
             appearance={compact ? 'subtle' : 'outline'}
             icon={<Search20Regular />}
-            aria-label="Search and commands"
+            aria-label="Search or run a command"
             onClick={() => openPalette()}
           >
             {!compact && (
@@ -215,19 +215,19 @@ export function WorkbenchBar({ tabId }: { tabId: string }): React.JSX.Element | 
         {action('edit.redo', <ArrowRedo20Regular />, 'Redo')}
         {action('file.save', <Save20Regular />, 'Save', dirty)}
         {action('file.print', <Print20Regular />, 'Print')}
-        <Tooltip content={dockOpen ? 'Hide the side panel' : 'Show document details'} relationship="label">
+        <Tooltip content={dockOpen ? 'Hide side panel' : 'Show side panel'} relationship="label">
           <Button
             appearance={dockOpen ? 'secondary' : 'subtle'}
             icon={<PanelRight20Regular />}
-            aria-label="Document details"
+            aria-label="Side panel"
             aria-pressed={dockOpen}
             onClick={() => patchView(tabId, dockOpen ? { leftPanel: null, inspectorOpen: false } : { inspectorOpen: true })}
           />
         </Tooltip>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Tooltip content="More" relationship="label">
-              <Button appearance="subtle" icon={<MoreHorizontal20Regular />} aria-label="More document actions" />
+            <Tooltip content="More actions" relationship="label">
+              <Button appearance="subtle" icon={<MoreHorizontal20Regular />} aria-label="More actions" />
             </Tooltip>
           </MenuTrigger>
           <MenuPopover>

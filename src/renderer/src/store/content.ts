@@ -14,7 +14,7 @@ async function change(tabId: string, label: string, make: (source: PdfSource) =>
   if (!guard(tabId, 'modify')) return false
   const error = await runChange(tabId, label, async (before, info) => ({ data: await make({ data: before, password: info.password }), password: info.password }))
   if (error) {
-    useWorkspace.getState().notify('error', `Could not ${label.toLowerCase()}. ${plain(error.message)}`)
+    useWorkspace.getState().notify('error', `Couldn’t ${label.toLowerCase()}. Try again. (${plain(error.message)})`)
     return false
   }
   return true
@@ -51,7 +51,7 @@ export async function saveAttachment(tabId: string, index: number, name: string)
     const data = await getEngine().getAttachment(info.engineId, index)
     await window.api.saveFile({ suggestedName: name, data })
   } catch (error) {
-    useWorkspace.getState().notify('error', `Could not save ${name}. ${plain(error instanceof Error ? error.message : String(error))}`)
+    useWorkspace.getState().notify('error', `Couldn’t save ${name}. Try again. (${plain(error instanceof Error ? error.message : String(error))})`)
   }
 }
 

@@ -128,7 +128,7 @@ async function runOffice(kind: 'word' | 'excel' | 'powerpoint' | 'pdf2docx', inp
     child.stdout.on('data', (chunk: string) => (stdout += chunk))
     child.on('error', (error) => {
       clearTimeout(timer)
-      reject(new Error(`Could not start Windows PowerShell: ${error.message}`))
+      reject(new Error(`Folio couldn’t start Windows PowerShell (${error.message}). Check that it’s available and not blocked by your organization.`))
     })
     child.on('close', (code, signal) => {
       clearTimeout(timer)
@@ -141,8 +141,8 @@ async function runOffice(kind: 'word' | 'excel' | 'powerpoint' | 'pdf2docx', inp
         // Handled below.
       }
       if (result.ok && code === 0) resolve()
-      else if (signal) reject(new Error('The conversion was stopped or took too long.'))
-      else reject(new Error(result.error?.trim() || `The conversion failed (code ${code}).`))
+      else if (signal) reject(new Error('The conversion was canceled or took too long. Try again, or try a smaller file.'))
+      else reject(new Error(result.error?.trim() || `Folio couldn’t convert the file (error ${code}). Try again, or open it in its own app and save it as a PDF.`))
     })
   })
 }
@@ -157,13 +157,13 @@ async function runLibreOffice(exe: string, input: string, dir: string): Promise<
     const timer = setTimeout(() => child.kill(), TIMEOUT_MS)
     child.on('error', (error) => {
       clearTimeout(timer)
-      reject(new Error(`Could not start LibreOffice: ${error.message}`))
+      reject(new Error(`Folio couldn’t start LibreOffice (${error.message}). Try again, or reinstall LibreOffice.`))
     })
     child.on('close', (code) => {
       clearTimeout(timer)
       if (running === child) running = null
       if (code === 0) resolve()
-      else reject(new Error(`LibreOffice could not convert the file (code ${code}).`))
+      else reject(new Error(`LibreOffice couldn’t convert the file (error ${code}). Try again, or open it in its own app and save it as a PDF.`))
     })
   })
   return join(dir, `${basename(input, extname(input))}.pdf`)
@@ -221,7 +221,7 @@ export async function convertToPdf(path: string, kind: SourceKind, options: Conv
       return { data: await printHtml(pathToFileURL(page).href, options) }
     }
     if (kind === 'html') return { data: await printHtml(pathToFileURL(path).href, options) }
-    if (kind === 'image') return { error: 'Images are converted in the app.' }
+    if (kind === 'image') return { error: 'Images can’t be converted this way. Use “Add image files” instead.' }
 
     const converters = await detectConverters()
     const output = join(dir, 'out.pdf')
@@ -232,7 +232,7 @@ export async function convertToPdf(path: string, kind: SourceKind, options: Conv
     const libre = findLibreOffice()
     if (libre) return { data: new Uint8Array(await readFile(await runLibreOffice(libre, path, dir))) }
     const program = kind === 'word' ? 'Microsoft Word' : kind === 'excel' ? 'Microsoft Excel' : 'Microsoft PowerPoint'
-    return { error: `Converting this file needs ${program} or LibreOffice, and neither is installed.` }
+    return { error: `Converting this file needs ${program} or LibreOffice, and neither is installed. Install one of them, then try again.` }
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   } finally {

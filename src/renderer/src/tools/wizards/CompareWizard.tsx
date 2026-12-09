@@ -83,11 +83,11 @@ export function CompareWizard({ tabId }: { tabId: string }): React.JSX.Element {
   const side = (label: string, file: Chosen | null, set: (file: Chosen | null) => void): React.JSX.Element => (
     <div className={styles.side}>
       <Text>{label}</Text>
-      <FileTile onClick={() => void fromDisk(set)} label={`Select the ${label.toLowerCase()}`} />
+      <FileTile onClick={() => void fromDisk(set)} label={`Choose the ${label.toLowerCase()}`} />
       <Muted>{file ? file.name : 'No file chosen'}</Muted>
       <div className={styles.buttons}>
         <Button size="small" appearance="outline" onClick={() => void fromDisk(set)}>
-          Select File
+          Choose file
         </Button>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
@@ -95,7 +95,7 @@ export function CompareWizard({ tabId }: { tabId: string }): React.JSX.Element {
           </MenuTrigger>
           <MenuPopover>
             <MenuList>
-              {Object.entries(documents).length === 0 && <MenuItem disabled>No files are open</MenuItem>}
+              {Object.entries(documents).length === 0 && <MenuItem disabled>No open files</MenuItem>}
               {Object.entries(documents).map(([id, info]) => (
                 <MenuItem key={id} onClick={() => void fromOpen(id, set)}>
                   {info.name}
@@ -110,9 +110,9 @@ export function CompareWizard({ tabId }: { tabId: string }): React.JSX.Element {
 
   return (
     <WizardPage tabId={tabId} title="Compare files" onDropPaths={(paths) => void dropFiles(paths)}>
-      <WizardHeading>Select Files to Compare</WizardHeading>
+      <WizardHeading>Choose the files to compare</WizardHeading>
       <div className={styles.row}>
-        {side('Old File', oldFile, setOldFile)}
+        {side('Old file', oldFile, setOldFile)}
         <Tooltip content="Swap the files" relationship="label">
           <Button
             className={styles.swap}
@@ -126,11 +126,11 @@ export function CompareWizard({ tabId }: { tabId: string }): React.JSX.Element {
             }}
           />
         </Tooltip>
-        {side('New File', newFile, setNewFile)}
+        {side('New file', newFile, setNewFile)}
       </div>
       <div className={styles.after}>
-        {working && <ProgressRow label="Comparing the words…" />}
-        <Muted>The words of the two files are compared in reading order. Pictures and layout are not compared.</Muted>
+        {working && <ProgressRow label="Comparing text…" />}
+        <Muted>Folio compares the text of both files in reading order. Images and layout aren’t compared.</Muted>
         <Button appearance="primary" size="large" disabled={!oldFile || !newFile || working} onClick={() => void compare()}>
           Compare
         </Button>

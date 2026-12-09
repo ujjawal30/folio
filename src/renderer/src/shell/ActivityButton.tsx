@@ -67,7 +67,7 @@ function JobRow({ job }: { job: Job }): React.JSX.Element {
           )}
           {tabOpen && job.status !== 'failed' && (
             <Button size="small" appearance="subtle" onClick={() => job.tabId && setActiveTab(job.tabId)}>
-              Show
+              Go to tab
             </Button>
           )}
           {job.path && job.status === 'done' && (
@@ -120,7 +120,7 @@ export function ActivityButton(): React.JSX.Element {
           </Button>
         </div>
         {jobs.length === 0 ? (
-          <EmptyState title="Nothing yet" description="Jobs that take a while, such as reading text, exporting, combining and printing, show here while they run and after." />
+          <EmptyState title="No activity yet" description="Longer tasks, like recognizing text, exporting, combining and printing, appear here while they run and after they finish." />
         ) : (
           <div className={styles.list} role="list">
             {jobs.map((job) => (

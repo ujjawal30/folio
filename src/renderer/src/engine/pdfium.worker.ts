@@ -129,7 +129,7 @@ function loadModule(): Promise<Engine> {
       return { pdfium, native }
     } catch (error) {
       modulePromise = null
-      throw new PdfError('init', `Could not start the PDF engine: ${String(error)}`)
+      throw new PdfError('init', `Folio couldn’t start its PDF engine. Restart Folio and try again. (${String(error)})`)
     }
   })()
   return modulePromise
@@ -146,7 +146,7 @@ function heap(pdfium: WrappedPdfiumModule): Uint8Array {
 
 function getDocument(docId: number): LoadedDocument {
   const document = documents.get(docId)
-  if (!document) throw new PdfError('render', 'The document is no longer open.')
+  if (!document) throw new PdfError('render', 'This document was closed. Reopen it and try again.')
   return document
 }
 
@@ -189,10 +189,10 @@ async function openNative(
     if (reason?.code === FPDF_ERR_PASSWORD) {
       throw new PdfError(
         password ? 'wrong-password' : 'password-required',
-        password ? 'The password is incorrect.' : 'This document is password protected.'
+        password ? 'That password isn’t correct. Try again.' : 'This document is password protected. Enter the password to open it.'
       )
     }
-    throw new PdfError('invalid', 'This file is not a valid PDF, or it is damaged.')
+    throw new PdfError('invalid', 'Folio can’t open this file. It isn’t a valid PDF, or it’s damaged. Try another copy.')
   }
 }
 
@@ -205,7 +205,7 @@ async function openDocument(data: ArrayBuffer, password: string): Promise<OpenRe
   const doc = await openNative(native, id, data, password)
 
   const handle = (native as unknown as NativeInternals).cache.getContext(id)?.docPtr
-  if (!handle) throw new PdfError('invalid', 'The document could not be opened.')
+  if (!handle) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
 
   const pages: PageSize[] = []
   const out = malloc(8)
@@ -239,7 +239,7 @@ async function renderPage(request: RenderRequest): Promise<ImageBitmap> {
   const pdfium = await getPdfium()
   const document = documents.get(request.docId)
   const size = document?.pages[request.pageIndex]
-  if (!document || !size) throw new PdfError('render', 'The page is no longer available.')
+  if (!document || !size) throw new PdfError('render', 'This page isn’t available any more. Reopen the document and try again.')
 
   const aspect = size.height / size.width
   let width = Math.max(1, Math.round(request.width))
@@ -269,14 +269,14 @@ async function renderPage(request: RenderRequest): Promise<ImageBitmap> {
   // page comes from PdfiumNative's cache, the same copy annotation and form edits are made on.
   const { native } = await loadModule()
   const context = (native as unknown as NativeInternals).cache.getContext(document.doc.id)
-  if (!context) throw new PdfError('render', 'The page is no longer available.')
+  if (!context) throw new PdfError('render', 'This page isn’t available any more. Reopen the document and try again.')
   const pageContext = context.acquirePage(request.pageIndex)
   const page = pageContext.pagePtr
   // BGRx bitmap with a white background.
   const bitmap = pdfium.FPDFBitmap_Create(width, height, 0)
   if (!bitmap) {
     pageContext.release()
-    throw new PdfError('render', 'Not enough memory to render this page.')
+    throw new PdfError('render', 'Not enough memory to show this page. Close other tabs or apps, or zoom out, and try again.')
   }
   try {
     pdfium.FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xffffffff)
@@ -345,7 +345,7 @@ async function getPageText(docId: number, pageIndex: number): Promise<TextLine[]
   const document = getDocument(docId)
   const size = document.pages[pageIndex]
   const page = pdfium.FPDF_LoadPage(document.handle, pageIndex)
-  if (!page || !size) throw new PdfError('render', 'The page could not be loaded.')
+  if (!page || !size) throw new PdfError('render', 'Couldn’t load this page. Try again, or reopen the document.')
   const textPage = pdfium.FPDFText_LoadPage(page)
   const { malloc, free } = pdfium.pdfium.wasmExports
   const box = malloc(32)
@@ -432,7 +432,7 @@ async function getPageLinks(docId: number, pageIndex: number): Promise<PageLink[
   const document = getDocument(docId)
   const size = document.pages[pageIndex]
   const page = pdfium.FPDF_LoadPage(document.handle, pageIndex)
-  if (!page || !size) throw new PdfError('render', 'The page could not be loaded.')
+  if (!page || !size) throw new PdfError('render', 'Couldn’t load this page. Try again, or reopen the document.')
   const { malloc, free } = pdfium.pdfium.wasmExports
   const getValue = pdfium.pdfium.getValue
   const position = malloc(4)
@@ -550,13 +550,13 @@ async function getAttachment(docId: number, index: number): Promise<Uint8Array> 
   const out = malloc(8)
   try {
     const attachment = pdfium.FPDFDoc_GetAttachment(handle, index)
-    if (!attachment) throw new PdfError('invalid', 'The attachment was not found.')
+    if (!attachment) throw new PdfError('invalid', 'Couldn’t find that attachment. It may have been removed.')
     pdfium.pdfium.setValue(out, 0, 'i32')
     pdfium.FPDFAttachment_GetFile(attachment, 0, 0, out)
     const length = pdfium.pdfium.getValue(out, 'i32')
     const data = malloc(Math.max(1, length))
     try {
-      if (!pdfium.FPDFAttachment_GetFile(attachment, data, length, out)) throw new PdfError('invalid', 'The attachment could not be read.')
+      if (!pdfium.FPDFAttachment_GetFile(attachment, data, length, out)) throw new PdfError('invalid', 'Couldn’t read that attachment. The file may be damaged.')
       return heap(pdfium).slice(data, data + length)
     } finally {
       free(data)
@@ -573,7 +573,7 @@ async function editAttachments(source: PdfSource, change: AttachmentChange): Pro
   try {
     const { native, doc } = temp
     const context = (native as unknown as NativeInternals).cache.getContext(temp.id)
-    if (!context) throw new PdfError('invalid', 'The document could not be opened.')
+    if (!context) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
     const { malloc, free } = pdfium.pdfium.wasmExports
     for (const index of [...(change.remove ?? [])].sort((a, b) => b - a)) pdfium.FPDFDoc_DeleteAttachment(context.docPtr, index)
     for (const file of change.add ?? []) {
@@ -586,7 +586,7 @@ async function editAttachments(source: PdfSource, change: AttachmentChange): Pro
         view[file.name.length] = 0
         heap(pdfium).set(bytes, data)
         const attachment = pdfium.FPDFDoc_AddAttachment(context.docPtr, name)
-        if (!attachment || !pdfium.FPDFAttachment_SetFile(attachment, context.docPtr, data, bytes.length)) throw new PdfError('invalid', `${file.name} could not be attached.`)
+        if (!attachment || !pdfium.FPDFAttachment_SetFile(attachment, context.docPtr, data, bytes.length)) throw new PdfError('invalid', `Couldn’t attach ${file.name}. Try again, or choose a different file.`)
       } finally {
         free(name)
         free(data)
@@ -650,7 +650,7 @@ async function getPageImages(docId: number, pageIndex: number): Promise<PageImag
   const document = getDocument(docId)
   const size = document.pages[pageIndex]
   const page = pdfium.FPDF_LoadPage(document.handle, pageIndex)
-  if (!page || !size) throw new PdfError('render', 'The page could not be loaded.')
+  if (!page || !size) throw new PdfError('render', 'Couldn’t load this page. Try again, or reopen the document.')
   const { malloc, free } = pdfium.pdfium.wasmExports
   const bounds = malloc(16)
   const mapper = createPageMapper(pdfium, page, size)
@@ -691,7 +691,7 @@ async function editImages(source: PdfSource, edits: ImageEdit[]): Promise<{ data
   try {
     const { native, doc } = temp
     const context = (native as unknown as NativeInternals).cache.getContext(temp.id)
-    if (!context) throw new PdfError('invalid', 'The document could not be opened.')
+    if (!context) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
     const { malloc, free } = pdfium.pdfium.wasmExports
     const getValue = pdfium.pdfium.getValue
     const buffer = malloc(48)
@@ -705,7 +705,7 @@ async function editImages(source: PdfSource, edits: ImageEdit[]): Promise<{ data
       const page = doc.pages[pageIndex]
       if (!page) continue
       if (page.rotation !== 0) {
-        notes.push(`Page ${pageIndex + 1} is rotated, so its pictures cannot be edited yet.`)
+        notes.push(`Page ${pageIndex + 1} is rotated, so its pictures can’t be edited yet.`)
         continue
       }
       const pageContext = context.acquirePage(pageIndex)
@@ -743,7 +743,7 @@ async function editImages(source: PdfSource, edits: ImageEdit[]): Promise<{ data
             }
           }
           if (!best || bestError > 6) {
-            notes.push(`Page ${pageIndex + 1}: the picture was not found.`)
+            notes.push(`Page ${pageIndex + 1}: couldn’t find the picture. It may have moved or been edited already.`)
             continue
           }
           if (edit.to === null) {
@@ -777,7 +777,7 @@ async function editImages(source: PdfSource, edits: ImageEdit[]): Promise<{ data
     free(buffer)
     free(scratch)
     free(matrix)
-    if (edited === 0) throw new PdfError('nothing-to-do', notes[0] ?? 'Nothing was changed.')
+    if (edited === 0) throw new PdfError('nothing-to-do', notes[0] ?? 'No changes were made. Check your selection and try again.')
     return { data: await native.saveAsCopy(doc).toPromise(), edited, notes }
   } finally {
     await temp.close()
@@ -879,7 +879,7 @@ async function getPageObjects(docId: number, pageIndex: number): Promise<PageObj
   const document = getDocument(docId)
   const size = document.pages[pageIndex]
   const page = pdfium.FPDF_LoadPage(document.handle, pageIndex)
-  if (!page || !size) throw new PdfError('render', 'The page could not be loaded.')
+  if (!page || !size) throw new PdfError('render', 'Couldn’t load this page. Try again, or reopen the document.')
   const { malloc, free } = pdfium.pdfium.wasmExports
   const getValue = pdfium.pdfium.getValue
   const bounds = malloc(16)
@@ -969,7 +969,7 @@ async function editObjects(source: PdfSource, edits: ObjectEdit[]): Promise<{ da
   try {
     const { native, doc } = temp
     const context = (native as unknown as NativeInternals).cache.getContext(temp.id)
-    if (!context) throw new PdfError('invalid', 'The document could not be opened.')
+    if (!context) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
     const { malloc, free } = pdfium.pdfium.wasmExports
     const getValue = pdfium.pdfium.getValue
     const buffer = malloc(64)
@@ -982,7 +982,7 @@ async function editObjects(source: PdfSource, edits: ObjectEdit[]): Promise<{ da
       const page = doc.pages[pageIndex]
       if (!page) continue
       if (page.rotation !== 0) {
-        notes.push(`Page ${pageIndex + 1} is rotated, so its objects cannot be edited yet.`)
+        notes.push(`Page ${pageIndex + 1} is rotated, so its shapes and lines can’t be edited yet.`)
         continue
       }
       const pageContext = context.acquirePage(pageIndex)
@@ -1026,14 +1026,14 @@ async function editObjects(source: PdfSource, edits: ObjectEdit[]): Promise<{ da
         const found: { edit: ObjectEdit; object: number }[] = []
         for (const edit of pageEdits) {
           if (edit.index < 0 || edit.index >= count) {
-            notes.push(`Page ${pageIndex + 1}: an object was not found.`)
+            notes.push(`Page ${pageIndex + 1}: couldn’t find the shape or line. It may have moved or been edited already.`)
             continue
           }
           const object = pdfium.FPDFPage_GetObject(pagePtr, edit.index)
           const frame = frameOf(pdfium, object, mapper, buffer + 16, matrix)
           const error = frame ? Math.abs(frame.x - edit.frame.x) + Math.abs(frame.y - edit.frame.y) + Math.abs(frame.width - edit.frame.width) + Math.abs(frame.height - edit.frame.height) : Infinity
           if (error > 6) {
-            notes.push(`Page ${pageIndex + 1}: an object was not found where it was expected.`)
+            notes.push(`Page ${pageIndex + 1}: couldn’t find the shape or line where it was expected. It may have moved or been edited already.`)
             continue
           }
           found.push({ edit, object })
@@ -1079,7 +1079,7 @@ async function editObjects(source: PdfSource, edits: ObjectEdit[]): Promise<{ da
     }
     free(buffer)
     free(matrix)
-    if (edited === 0) throw new PdfError('nothing-to-do', notes[0] ?? 'Nothing was changed.')
+    if (edited === 0) throw new PdfError('nothing-to-do', notes[0] ?? 'No changes were made. Check your selection and try again.')
     return { data: await native.saveAsCopy(doc).toPromise(), edited, notes }
   } finally {
     await temp.close()
@@ -1323,7 +1323,7 @@ async function getTextBlocks(docId: number, pageIndex: number): Promise<TextBloc
   const document = getDocument(docId)
   const size = document.pages[pageIndex]
   const page = pdfium.FPDF_LoadPage(document.handle, pageIndex)
-  if (!page || !size) throw new PdfError('render', 'The page could not be loaded.')
+  if (!page || !size) throw new PdfError('render', 'Couldn’t load this page. Try again, or reopen the document.')
   const textPage = pdfium.FPDFText_LoadPage(page)
   const { malloc, free } = pdfium.pdfium.wasmExports
   const box = malloc(32)
@@ -1782,7 +1782,7 @@ async function openRaw(source: PdfSource): Promise<RawDocument> {
   const { malloc, free } = pdfium.pdfium.wasmExports
   const length = source.data.byteLength
   const buffer = malloc(length)
-  if (!buffer) throw new PdfError('too-large', 'This file is too large to open.')
+  if (!buffer) throw new PdfError('too-large', 'Not enough memory to open this file. Close other documents or apps and try again.')
   heap(pdfium).set(new Uint8Array(source.data), buffer)
   const ptr = pdfium.FPDF_LoadMemDocument(buffer, length, source.password)
   if (!ptr) {
@@ -1791,10 +1791,10 @@ async function openRaw(source: PdfSource): Promise<RawDocument> {
     if (code === FPDF_ERR_PASSWORD) {
       throw new PdfError(
         source.password ? 'wrong-password' : 'password-required',
-        source.password ? 'The password is incorrect.' : 'This document is password protected.'
+        source.password ? 'That password isn’t correct. Try again.' : 'This document is password protected. Enter the password to open it.'
       )
     }
-    throw new PdfError('invalid', 'This file is not a valid PDF, or it is damaged.')
+    throw new PdfError('invalid', 'Folio can’t open this file. It isn’t a valid PDF, or it’s damaged. Try another copy.')
   }
   return {
     ptr,
@@ -1838,7 +1838,7 @@ function importPages(pdfium: WrappedPdfiumModule, target: number, source: number
   const ok = withInts(pdfium, pages, (pointer) =>
     pdfium.FPDF_ImportPagesByIndex(target, source, pointer, pages.length, at)
   )
-  if (!ok) throw new PdfError('unknown', 'The pages could not be copied.')
+  if (!ok) throw new PdfError('unknown', 'Couldn’t copy the pages. Try again.')
 }
 
 const unique = (pages: number[]): number[] => [...new Set(pages)].sort((a, b) => a - b)
@@ -1852,13 +1852,13 @@ function applyOperation(
   const count = pdfium.FPDF_GetPageCount(scratch.ptr)
   const inRange = (pages: number[]): number[] => {
     const valid = unique(pages)
-    if (valid.some((page) => page < 0 || page >= count)) throw new PdfError('unknown', 'A page number is out of range.')
+    if (valid.some((page) => page < 0 || page >= count)) throw new PdfError('unknown', 'One of the page numbers isn’t in this document. Check the page range and try again.')
     return valid
   }
   switch (operation.type) {
     case 'delete': {
       const pages = inRange(operation.pages)
-      if (pages.length >= count) throw new PdfError('unknown', 'A document must keep at least one page.')
+      if (pages.length >= count) throw new PdfError('unknown', 'A document needs at least one page, so you can’t remove them all. Select fewer pages.')
       // Delete from the end so earlier page numbers stay valid.
       for (const page of [...pages].reverse()) pdfium.FPDFPage_Delete(scratch.ptr, page)
       break
@@ -1866,7 +1866,7 @@ function applyOperation(
     case 'rotate':
       for (const index of inRange(operation.pages)) {
         const page = pdfium.FPDF_LoadPage(scratch.ptr, index)
-        if (!page) throw new PdfError('unknown', 'A page could not be loaded.')
+        if (!page) throw new PdfError('unknown', 'Couldn’t load one of the pages. Reopen the document and try again.')
         pdfium.FPDFPage_SetRotation(page, (pdfium.FPDFPage_GetRotation(page) + operation.quarterTurns) % 4)
         pdfium.FPDF_ClosePage(page)
       }
@@ -1875,24 +1875,24 @@ function applyOperation(
       const pages = inRange(operation.pages)
       const to = Math.max(0, Math.min(count - pages.length, operation.to))
       const ok = withInts(pdfium, pages, (pointer) => pdfium.FPDF_MovePages(scratch.ptr, pointer, pages.length, to))
-      if (!ok) throw new PdfError('unknown', 'The pages could not be moved.')
+      if (!ok) throw new PdfError('unknown', 'Couldn’t move the pages. Try again.')
       break
     }
     case 'insertBlank': {
       const at = Math.max(0, Math.min(count, operation.at))
       for (let i = 0; i < operation.count; i++) {
         const page = pdfium.FPDFPage_New(scratch.ptr, at + i, operation.width, operation.height)
-        if (!page) throw new PdfError('unknown', 'A blank page could not be added.')
+        if (!page) throw new PdfError('unknown', 'Couldn’t add the blank page. Try again.')
         pdfium.FPDF_ClosePage(page)
       }
       break
     }
     case 'insertPages': {
       const source = sources.get(operation)
-      if (!source) throw new PdfError('unknown', 'The source file is missing.')
+      if (!source) throw new PdfError('unknown', 'The file you’re inserting pages from is no longer available. Choose it again.')
       const available = pdfium.FPDF_GetPageCount(source.ptr)
       if (operation.pages.some((page) => page < 0 || page >= available)) {
-        throw new PdfError('unknown', 'A page number is out of range.')
+        throw new PdfError('unknown', 'One of the page numbers isn’t in this document. Check the page range and try again.')
       }
       importPages(pdfium, scratch.ptr, source.ptr, operation.pages, Math.max(0, Math.min(count, operation.at)))
       break
@@ -1929,10 +1929,10 @@ async function extractGroups(source: PdfSource, groups: number[][]): Promise<Arr
     const files: ArrayBuffer[] = []
     for (const group of groups) {
       if (group.length === 0 || group.some((page) => page < 0 || page >= available)) {
-        throw new PdfError('unknown', 'A page number is out of range.')
+        throw new PdfError('unknown', 'One of the page numbers isn’t in this document. Check the page range and try again.')
       }
       const created = pdfium.FPDF_CreateNewDocument()
-      if (!created) throw new PdfError('unknown', 'A new document could not be created.')
+      if (!created) throw new PdfError('unknown', 'Couldn’t create the new document. Try again.')
       try {
         importPages(pdfium, created, scratch.ptr, group, 0)
         files.push(await saveScratch({ ptr: created }))
@@ -1950,7 +1950,7 @@ async function extractGroups(source: PdfSource, groups: number[][]): Promise<Arr
  * fully fillable in the base, because PDFium does not carry other files' field structure across.
  */
 async function mergeDocuments(sources: MergeSource[]): Promise<ArrayBuffer> {
-  if (sources.length === 0) throw new PdfError('unknown', 'There is nothing to combine.')
+  if (sources.length === 0) throw new PdfError('unknown', 'Add at least one file to combine.')
   const pdfium = await getPdfium()
   // Imported form fields still refer to their source document, so every file stays open
   // until the combined file has been saved.
@@ -1965,7 +1965,7 @@ async function mergeDocuments(sources: MergeSource[]): Promise<ArrayBuffer> {
       const available = pdfium.FPDF_GetPageCount(open[index].ptr)
       const pages = sources[index].pages ?? Array.from({ length: available }, (_, i) => i)
       if (pages.some((page) => page < 0 || page >= available)) {
-        throw new PdfError('unknown', 'A page number is out of range.')
+        throw new PdfError('unknown', 'One of the page numbers isn’t in this document. Check the page range and try again.')
       }
       return pages
     }
@@ -1975,7 +1975,7 @@ async function mergeDocuments(sources: MergeSource[]): Promise<ArrayBuffer> {
     const drop: number[] = []
     for (let page = pdfium.FPDF_GetPageCount(base.ptr) - 1; page >= 0; page--) if (!keep.has(page)) drop.push(page)
     if (drop.length >= pdfium.FPDF_GetPageCount(base.ptr)) {
-      throw new PdfError('unknown', 'A document must keep at least one page.')
+      throw new PdfError('unknown', 'A document needs at least one page, so you can’t remove them all. Select fewer pages.')
     }
     for (const page of drop) pdfium.FPDFPage_Delete(base.ptr, page)
 
@@ -2084,7 +2084,7 @@ function outlineOf(bookmarks: PdfBookmarkObject[]): OutlineItem[] {
 function pageObject(docId: number, pageIndex: number): { doc: PdfDocumentObject; page: PdfPageObject } {
   const { doc } = getDocument(docId)
   const page = doc.pages[pageIndex]
-  if (!page) throw new PdfError('render', 'The page does not exist.')
+  if (!page) throw new PdfError('render', 'That page isn’t in the document. Go back and try again.')
   return { doc, page }
 }
 
@@ -2174,7 +2174,7 @@ async function requireOwner(temp: TempDocument, ownerPassword: string | undefine
     throw new PdfError('owner-password-required', "Enter the owner password to change this document's protection.")
   }
   if (!(await temp.native.unlockOwnerPermissions(temp.doc, ownerPassword).toPromise())) {
-    throw new PdfError('wrong-owner-password', 'The owner password is incorrect.')
+    throw new PdfError('wrong-owner-password', 'That owner password isn’t correct. Check it and try again.')
   }
 }
 
@@ -2183,16 +2183,16 @@ async function protectDocument(source: PdfSource, request: ProtectRequest): Prom
   try {
     await requireOwner(temp, request.currentOwnerPassword)
     if (request.mode === 'remove') {
-      if (!temp.doc.isEncrypted) throw new PdfError('nothing-to-do', 'This document is not protected.')
+      if (!temp.doc.isEncrypted) throw new PdfError('nothing-to-do', 'This document isn’t password protected, so there’s nothing to remove.')
       await temp.native.removeEncryption(temp.doc).toPromise()
     } else {
       if (request.ownerPassword.length === 0) {
-        throw new PdfError('unknown', 'An owner password is needed to protect a document.')
+        throw new PdfError('unknown', 'Enter an owner password to protect this document.')
       }
       const ok = await temp.native
         .setDocumentEncryption(temp.doc, request.userPassword, request.ownerPassword, request.permissions)
         .toPromise()
-      if (!ok) throw new PdfError('unknown', 'The protection could not be applied.')
+      if (!ok) throw new PdfError('unknown', 'Couldn’t apply password protection. Try again.')
     }
     return await temp.native.saveAsCopy(temp.doc).toPromise()
   } finally {
@@ -2204,7 +2204,7 @@ async function unlockOwner(docId: number, ownerPassword: string): Promise<Securi
   const { native } = await loadModule()
   const { doc } = getDocument(docId)
   if (!(await native.unlockOwnerPermissions(doc, ownerPassword).toPromise())) {
-    throw new PdfError('wrong-owner-password', 'The owner password is incorrect.')
+    throw new PdfError('wrong-owner-password', 'That owner password isn’t correct. Check it and try again.')
   }
   const permissions = await native.getDocPermissions(doc).toPromise()
   doc.isOwnerUnlocked = true
@@ -2238,7 +2238,7 @@ async function loadForClean(source: PdfSource): Promise<{ doc: PDFDocument; prot
     try {
       return { doc: await loadForCleaning(plain), protectionRemoved: wasProtected }
     } catch {
-      throw new PdfError('invalid', 'This file could not be read for cleaning.')
+      throw new PdfError('invalid', 'Couldn’t read this file to remove its hidden information. It may be damaged.')
     }
   } finally {
     await temp.close()
@@ -2286,7 +2286,7 @@ async function readPageContent(docId: number, pageIndex: number, withImages: boo
   const document = getDocument(docId)
   const size = document.pages[pageIndex]
   const page = pdfium.FPDF_LoadPage(document.handle, pageIndex)
-  if (!page || !size) throw new PdfError('render', 'The page could not be loaded.')
+  if (!page || !size) throw new PdfError('render', 'Couldn’t load this page. Try again, or reopen the document.')
   const textPage = pdfium.FPDFText_LoadPage(page)
   const { malloc, free } = pdfium.pdfium.wasmExports
   const box = malloc(32)
@@ -2421,7 +2421,7 @@ async function pageJpeg(docId: number, pageIndex: number, size: PageSize): Promi
 async function exportDocument(docId: number, options: ExportOptions): Promise<{ data: ArrayBuffer; exported: ExportReport }> {
   const document = getDocument(docId)
   const indexes = options.pages ?? Array.from({ length: document.pages.length }, (_, index) => index)
-  if (indexes.length === 0) throw new PdfError('unknown', 'There are no pages to export.')
+  if (indexes.length === 0) throw new PdfError('unknown', 'Select at least one page to export.')
   const pictures = options.format === 'pptx' && options.slides === 'pictures'
   const withImages = (options.format === 'docx' || (options.format === 'pptx' && !pictures)) && options.includeImages
   const contents: PageContent[] = []
@@ -2467,7 +2467,7 @@ async function pdfaConvert(source: PdfSource, profile: ArrayBuffer): Promise<{ d
   const { doc, protectionRemoved } = await loadForClean(source)
   const before = checkPdfA(doc, protectionRemoved)
   if (!before.convertible) {
-    throw new PdfError('unknown', before.issues.filter((issue) => issue.level === 'blocking').map((issue) => issue.message).join(' '))
+    throw new PdfError('unknown', `Folio can’t convert this file to PDF/A. ${before.issues.filter((issue) => issue.level === 'blocking').map((issue) => issue.message).join(' ')}`)
   }
   const changes = makePdfA(doc, new Uint8Array(profile))
   if (protectionRemoved) changes.unshift('Removed the password protection')
@@ -2518,7 +2518,7 @@ async function editText(source: PdfSource, edits: TextEdit[]): Promise<{ data: A
   try {
     const { native, doc } = temp
     const context = (native as unknown as NativeInternals).cache.getContext(temp.id)
-    if (!context) throw new PdfError('invalid', 'The document could not be opened.')
+    if (!context) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
     const { malloc, free } = pdfium.pdfium.wasmExports
     const getValue = pdfium.pdfium.getValue
     const buffer = malloc(96)
@@ -2553,7 +2553,7 @@ async function editText(source: PdfSource, edits: TextEdit[]): Promise<{ data: A
       const page = doc.pages[pageIndex]
       if (!page) continue
       if (page.rotation !== 0) {
-        notes.push(`Page ${pageIndex + 1} is rotated, so its text cannot be edited yet.`)
+        notes.push(`Page ${pageIndex + 1} is rotated, so its text can’t be edited yet.`)
         continue
       }
       const pageContext = context.acquirePage(pageIndex)
@@ -2593,7 +2593,7 @@ async function editText(source: PdfSource, edits: TextEdit[]): Promise<{ data: A
           }
           // New text (nothing to take out) is just added.
           if (found.length === 0 && edit.remove.length > 0) {
-            notes.push(`Page ${pageIndex + 1}: the text to change was not found.`)
+            notes.push(`Page ${pageIndex + 1}: couldn’t find the text to change. It may have moved or been edited already.`)
             continue
           }
           // New text keeps the see-through-ness the old text had (a watermark, say).
@@ -2663,7 +2663,7 @@ async function editText(source: PdfSource, edits: TextEdit[]): Promise<{ data: A
       }
     }
     free(buffer)
-    if (edited === 0) throw new PdfError('nothing-to-do', notes[0] ?? 'Nothing was changed.')
+    if (edited === 0) throw new PdfError('nothing-to-do', notes[0] ?? 'No changes were made. Check your selection and try again.')
     return { data: await native.saveAsCopy(doc).toPromise(), edited, notes }
   } finally {
     await temp.close()
@@ -2677,10 +2677,10 @@ async function addShapes(source: PdfSource, pageIndex: number, shapes: PageShape
   try {
     const { native, doc } = temp
     const context = (native as unknown as NativeInternals).cache.getContext(temp.id)
-    if (!context) throw new PdfError('invalid', 'The document could not be opened.')
+    if (!context) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
     const page = doc.pages[pageIndex]
-    if (!page) throw new PdfError('invalid', 'The page does not exist.')
-    if (page.rotation !== 0) throw new PdfError('invalid', `Page ${pageIndex + 1} is turned, so marks cannot be added to it yet.`)
+    if (!page) throw new PdfError('invalid', 'That page isn’t in the document. Go back and try again.')
+    if (page.rotation !== 0) throw new PdfError('invalid', `Page ${pageIndex + 1} is rotated, so redaction marks can’t be added yet. Set the page’s rotation to 0° and try again.`)
     const { malloc, free } = pdfium.pdfium.wasmExports
     const getValue = pdfium.pdfium.getValue
     const buffer = malloc(16)
@@ -2863,7 +2863,7 @@ async function applyRedactions(source: PdfSource, options: RedactOptions): Promi
   try {
     const { native, doc } = temp
     const context = (native as unknown as NativeInternals).cache.getContext(temp.id)
-    if (!context) throw new PdfError('invalid', 'The document could not be opened.')
+    if (!context) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
 
     for (const page of doc.pages) {
       const annotations: PdfAnnotationObject[] = await native.getPageAnnotations(doc, page).toPromise()
@@ -2885,12 +2885,12 @@ async function applyRedactions(source: PdfSource, options: RedactOptions): Promi
         report.removedGraphics += removeGraphicsUnder(pdfium, context, page, areas)
       } else {
         report.warnings.push(
-          `Page ${page.index + 1} is rotated, so shapes under its marks were covered but not removed.`
+          `Page ${page.index + 1} is rotated, so shapes under its redaction marks were covered but not removed from the file.`
         )
       }
       await native.applyAllRedactions(doc, page).toPromise()
     }
-    if (report.marks === 0) throw new PdfError('nothing-to-do', 'Nothing is marked for redaction.')
+    if (report.marks === 0) throw new PdfError('nothing-to-do', 'No redaction marks found. Mark the content you want to remove, then apply redaction.')
 
     if (doc.isEncrypted) {
       await native.removeEncryption(doc).toPromise()
@@ -2911,7 +2911,7 @@ async function applyRedactions(source: PdfSource, options: RedactOptions): Promi
     bytes = await saveCleaned(cleaned)
   } catch (error) {
     report.warnings.push(
-      `The marked content was removed, but leftover unused data could not be cleared${options.hidden ? ' and hidden information was not removed' : ''}: ${String(error)}`
+      `The marked content was removed, but Folio couldn’t clear leftover data${options.hidden ? ' or remove hidden information' : ''}. Check the saved file before you share it. (${String(error)})`
     )
   }
   return { data: bytes, report }
@@ -2932,9 +2932,9 @@ function replyError(id: number, error: unknown): void {
   if (error instanceof PdfError) {
     reply({ id, ok: false, error: { code: error.code, message: error.message } })
   } else if (reason) {
-    reply({ id, ok: false, error: { code: 'unknown', message: reason.message || `PDF engine error ${reason.code}` } })
+    reply({ id, ok: false, error: { code: 'unknown', message: reason.message || `Something went wrong in the PDF engine (code ${reason.code}). Try again.` } })
   } else {
-    reply({ id, ok: false, error: { code: 'unknown', message: String(error) } })
+    reply({ id, ok: false, error: { code: 'unknown', message: `Something went wrong. Try again. (${String(error)})` } })
   }
 }
 

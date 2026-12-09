@@ -32,14 +32,14 @@ export function UnsavedDialog(): React.JSX.Element {
           <Button appearance="primary" onClick={() => answer('save')}>
             Save
           </Button>
-          <Button onClick={() => answer('discard')}>Don&apos;t save</Button>
+          <Button onClick={() => answer('discard')}>Don’t save</Button>
           <Button appearance="subtle" onClick={() => answer('cancel')}>
             Cancel
           </Button>
         </>
       }
     >
-      {names.length === 1 ? `Do you want to save your changes to ${names[0]}?` : `Do you want to save your changes to these ${names.length} documents?`}
+      {names.length === 1 ? `Save your changes to ${names[0]}? Your changes will be lost if you don’t save.` : `Save your changes to these ${names.length} documents? Your changes will be lost if you don’t save.`}
       {names.length > 1 && (
         <ul className={styles.list}>
           {names.map((name) => (

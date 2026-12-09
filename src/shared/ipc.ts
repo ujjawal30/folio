@@ -91,7 +91,7 @@ export interface UpdateStatus {
   version?: string
   /** 0 to 100 while downloading. */
   percent?: number
-  /** Release notes for the newer version, as plain text. */
+  /** Release notes for the newer version, as Markdown. */
   notes?: string
   /** Why it failed, or why updates are unavailable. */
   message?: string

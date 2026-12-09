@@ -206,7 +206,7 @@ export function ModeStrip({ tabId, mode }: { tabId: string; mode: WorkbenchMode 
   const entryButton = (entry: ModeEntry): React.JSX.Element => {
     const on = isEntryOn(entry, view, reading)
     return (
-      <Tooltip key={entryKey(entry)} content={tooltipOf(entry)} relationship="label">
+      <Tooltip key={entryKey(entry)} content={tooltipOf(entry)} relationship="label" positioning="below">
         <button
           type="button"
           className={mergeClasses(styles.button, on && styles.pressed)}
@@ -255,7 +255,7 @@ export function ModeStrip({ tabId, mode }: { tabId: string; mode: WorkbenchMode 
     const shown = active ?? item.entries.find((entry) => entryKey(entry) === last[item.id]) ?? item.entries[0]
     return (
       <div key={item.id} className={styles.split} role="group" aria-label={item.label} data-split={item.id} data-group-entries={item.entries.map(entryKey).join(' ')}>
-        <Tooltip content={tooltipOf(shown)} relationship="label">
+        <Tooltip content={tooltipOf(shown)} relationship="label" positioning="below">
           <button
             type="button"
             className={mergeClasses(styles.button, styles.splitMain, !!active && styles.pressed)}
@@ -310,7 +310,7 @@ export function ModeStrip({ tabId, mode }: { tabId: string; mode: WorkbenchMode 
       {hidden.length > 0 && (
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Tooltip content="More tools" relationship="label">
+            <Tooltip content="More tools" relationship="label" positioning="below">
               <button type="button" className={styles.button} aria-label={`More ${mode.label} tools`} data-overflow="true" onMouseDown={keepFocus}>
                 <MoreHorizontal20Regular />
               </button>

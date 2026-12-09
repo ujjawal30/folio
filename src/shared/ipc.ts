@@ -66,7 +66,8 @@ export const IPC = {
   updateSetAuto: 'update:set-auto',
   updateChanged: 'update:changed',
   updateTestSet: 'update:test-set',
-  updateTestInstalls: 'update:test-installs'
+  updateTestInstalls: 'update:test-installs',
+  updateTestFail: 'update:test-fail'
 } as const
 
 /** Where the app is in the update cycle. */
@@ -98,6 +99,8 @@ export interface UpdateStatus {
   checkedAt?: number
   /** After a check that found nothing newer. */
   upToDate?: boolean
+  /** The check Folio ran by itself at start-up failed, quietly: which step failed. Cleared by the next check. */
+  quietFailure?: 'check' | 'download' | null
 }
 
 /** A TrueType font installed in Windows; `id` is what `readSystemFont` takes. */
@@ -485,4 +488,6 @@ export interface FolioApi {
   testSetUpdateStatus(status: Partial<UpdateStatus>): Promise<UpdateStatus>
   /** Test harness only: how many times an install was asked for (the test app does not really install). */
   testUpdateInstalls(): Promise<number>
+  /** Test harness only: reports a failed step (as if the updater had raised an error with this text). */
+  testUpdateFail(stage: 'check' | 'download', manual: boolean, text: string): Promise<UpdateStatus>
 }

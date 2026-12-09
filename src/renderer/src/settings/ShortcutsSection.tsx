@@ -9,6 +9,9 @@ import { surfaces } from '../theme/surfaces'
 import { radius } from '../theme/tokens'
 import { InfoBar, Kbd } from '../ui/index'
 
+/** Both action slots (Change, Reset) share one width, so a "Fixed" row lines up under the Reset column. */
+const ACTION_WIDTH = 68
+
 const useStyles = makeStyles({
   list: { display: 'flex', flexDirection: 'column', border: `1px solid ${surfaces.stroke}`, borderRadius: radius.control, overflow: 'hidden' },
   row: {
@@ -114,6 +117,7 @@ export function ShortcutsSection(): React.JSX.Element {
                 <>
                   <Button
                     size="small"
+                    style={{ width: ACTION_WIDTH }}
                     appearance={isRecording ? 'primary' : 'subtle'}
                     aria-label={isRecording ? `Cancel changing shortcut for ${row.label}` : `Change shortcut for ${row.label}`}
                     onClick={() => {
@@ -123,14 +127,17 @@ export function ShortcutsSection(): React.JSX.Element {
                   >
                     {isRecording ? 'Cancel' : 'Change'}
                   </Button>
-                  <Button size="small" appearance="subtle" disabled={!changed} onClick={() => rebind(row.id, null)} aria-label={`Reset ${row.label} to its default shortcut`}>
+                  <Button size="small" style={{ width: ACTION_WIDTH }} appearance="subtle" disabled={!changed} onClick={() => rebind(row.id, null)} aria-label={`Reset ${row.label} to its default shortcut`}>
                     Reset
                   </Button>
                 </>
               ) : (
-                <Text size={200} className={styles.fixed} style={{ minWidth: 118, textAlign: 'right' }}>
-                  Fixed
-                </Text>
+                <>
+                  <span style={{ width: ACTION_WIDTH }} aria-hidden />
+                  <Text size={200} className={styles.fixed} style={{ width: ACTION_WIDTH, textAlign: 'center' }}>
+                    Fixed
+                  </Text>
+                </>
               )}
             </div>
           )

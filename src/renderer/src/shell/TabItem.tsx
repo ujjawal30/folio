@@ -92,6 +92,7 @@ const useStyles = makeStyles({
     placeItems: 'center',
     width: '22px',
     height: '22px',
+    padding: 0,
     border: 'none',
     borderRadius: radius.control,
     backgroundColor: 'transparent',

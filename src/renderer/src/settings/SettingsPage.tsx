@@ -30,7 +30,7 @@ import { chooseAccentSource, chooseThemeSource, useAppearance } from '../theme/a
 import { FOLIO_ACCENT } from '../theme/brand'
 import { surfaces } from '../theme/surfaces'
 import { motion, radius, useDensity } from '../theme/tokens'
-import { Card, PageHeader, Sheet } from '../ui/index'
+import { PageHeader, Sheet } from '../ui/index'
 import { ShortcutsSection } from './ShortcutsSection'
 
 const useStyles = makeStyles({
@@ -123,12 +123,11 @@ const useStyles = makeStyles({
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
     gap: tokens.spacingHorizontalM,
-    marginTop: tokens.spacingVerticalM,
-    paddingTop: tokens.spacingVerticalM,
-    borderTop: `1px solid ${surfaces.stroke}`
+    marginTop: tokens.spacingVerticalXL
   },
   aboutHighlight: { display: 'flex', alignItems: 'flex-start', gap: tokens.spacingHorizontalS },
   aboutHighlightIcon: { color: tokens.colorBrandForeground1, flexShrink: 0, marginTop: '2px' },
+  aboutDivided: { paddingTop: tokens.spacingVerticalXL, borderTop: `1px solid ${surfaces.stroke}` },
   aboutDetails: {
     display: 'grid',
     gridTemplateColumns: '140px minmax(0, 1fr)',
@@ -139,7 +138,6 @@ const useStyles = makeStyles({
   aboutTerm: { color: tokens.colorNeutralForeground3 },
   aboutValue: { margin: 0, color: tokens.colorNeutralForeground1 },
   logo: { width: '64px', height: '64px', objectFit: 'contain', flexShrink: 0 },
-  compact: { padding: tokens.spacingHorizontalL },
   bad: { color: tokens.colorStatusDangerForeground1 }
 })
 
@@ -153,7 +151,7 @@ const TITLES: Record<SettingsSection, { title: string; blurb: string }> = {
   files: { title: 'Files', blurb: 'Manage startup behavior and your recent files list.' },
   shortcuts: { title: 'Shortcuts', blurb: 'Change the keyboard shortcut for any command. Select Change, then press the keys you want.' },
   trust: { title: 'Trust and signatures', blurb: 'Choose which signers Folio trusts when it checks signatures.' },
-  about: { title: 'About Folio', blurb: '' }
+  about: { title: 'About', blurb: '' }
 }
 
 function Appearance(): React.JSX.Element {
@@ -371,9 +369,7 @@ function UpdatesGroup(): React.JSX.Element {
               ? (status.message ?? 'Couldn’t check for updates. Check your internet connection and try again.')
               : status.upToDate
                 ? `Folio is up to date.${status.checkedAt ? ` Checked ${formatSince(status.checkedAt)}.` : ''}`
-                : status.autoCheck
-                  ? 'Folio checks for updates each time it starts.'
-                  : 'Automatic update checks are off.'
+                : 'Not checked yet.'
   return (
     <div className={styles.group} data-updates data-update-phase={status.phase}>
       <div>
@@ -410,7 +406,7 @@ function About(): React.JSX.Element {
   const styles = useStyles()
   return (
     <div className={styles.stack}>
-      <Card padded>
+      <div>
         <div className={styles.aboutHeader}>
           <img src={appLogo} alt="" className={styles.logo} />
           <div>
@@ -425,7 +421,7 @@ function About(): React.JSX.Element {
               )}
             </div>
             <Text className={styles.muted} block style={{ marginTop: tokens.spacingVerticalXXS }}>
-              View, edit, fill, sign and redact PDF files on Windows.
+              View, edit, fill, sign and redact PDF files.
             </Text>
           </div>
         </div>
@@ -445,56 +441,35 @@ function About(): React.JSX.Element {
             <LockClosed20Regular className={styles.aboutHighlightIcon} />
             <div>
               <Text size={300} weight="semibold" block>
-                Built for Windows
+                Runs locally
               </Text>
               <Text size={200} className={styles.muted}>
-                Everything from reading to digital signing runs locally on your PC.
+                Everything from reading to digital signing runs on your PC.
               </Text>
             </div>
           </div>
         </div>
-      </Card>
-      <Card padded>
-        <div className={styles.group}>
-          <Text size={400} weight="semibold">
-            Updates
-          </Text>
-          <UpdatesGroup />
-        </div>
-      </Card>
-      <Card padded>
-        <div className={styles.group}>
-          <Text size={400} weight="semibold">
-            Details
-          </Text>
-          <dl className={styles.aboutDetails}>
-            <dt className={styles.aboutTerm}>
-              <Text size={300}>Version</Text>
-            </dt>
-            <dd className={styles.aboutValue}>
-              <Text size={300}>{window.api.appVersion || 'Unknown'}</Text>
-            </dd>
-            <dt className={styles.aboutTerm}>
-              <Text size={300}>Platform</Text>
-            </dt>
-            <dd className={styles.aboutValue}>
-              <Text size={300}>Windows</Text>
-            </dd>
-            <dt className={styles.aboutTerm}>
-              <Text size={300}>Author</Text>
-            </dt>
-            <dd className={styles.aboutValue}>
-              <Text size={300}>Ujjawal Gupta</Text>
-            </dd>
-            <dt className={styles.aboutTerm}>
-              <Text size={300}>License</Text>
-            </dt>
-            <dd className={styles.aboutValue}>
-              <Text size={300}>MIT License</Text>
-            </dd>
-          </dl>
-        </div>
-      </Card>
+      </div>
+      <div className={styles.aboutDivided}>
+        <UpdatesGroup />
+      </div>
+      <div className={mergeClasses(styles.group, styles.aboutDivided)}>
+        <Text weight="semibold">Details</Text>
+        <dl className={styles.aboutDetails}>
+          <dt className={styles.aboutTerm}>
+            <Text size={300}>Author</Text>
+          </dt>
+          <dd className={styles.aboutValue}>
+            <Text size={300}>Ujjawal Gupta</Text>
+          </dd>
+          <dt className={styles.aboutTerm}>
+            <Text size={300}>License</Text>
+          </dt>
+          <dd className={styles.aboutValue}>
+            <Text size={300}>MIT License</Text>
+          </dd>
+        </dl>
+      </div>
     </div>
   )
 }
@@ -586,9 +561,9 @@ export function SettingsPage({ tabId }: { tabId?: string }): React.JSX.Element {
                 </Text>
               )}
             </div>
-            <Card hero padded className={styles.compact} data-section-body={section}>
+            <div data-section-body={section}>
               <Body />
-            </Card>
+            </div>
           </div>
         </div>
       </div>

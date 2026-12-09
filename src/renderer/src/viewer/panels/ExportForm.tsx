@@ -1,26 +1,23 @@
 import { useEffect, useState } from 'react'
-import { makeStyles, Select, Text, tokens } from '@fluentui/react-components'
+import { makeStyles, Text, tokens } from '@fluentui/react-components'
 import type { Converters } from '@shared/ipc'
 import { exportTab, useExportPreset, type ExportKind, type ExportSummary } from '../../store/export'
 import { parsePageRanges } from '../../store/pages'
 import { useWorkspace } from '../../store/workspace'
-import { CheckOption, ChoiceList, FormSection, PageScopeField, type PageScope } from '../../ui/index'
-import { TaskForm } from './TaskForm'
+import { CheckOption, ChoiceList, FormSection, PageScopeField, PropertyGrid, PropertyRow, Segmented, type PageScope } from '../../ui/index'
+import { AppliesTo, plural, TaskForm } from './TaskForm'
 
 const useStyles = makeStyles({
-  muted: { color: tokens.colorNeutralForeground3 },
-  fill: { '& .fui-Select': { width: '100%', minWidth: 0 } }
+  muted: { color: tokens.colorNeutralForeground3 }
 })
 
 const OPTIONS: { kind: ExportKind; title: string; description: string }[] = [
-  { kind: 'docx', title: 'Microsoft Word', description: 'Paragraphs, headings, tables and pictures rebuilt from the page. Layout is approximate.' },
+  { kind: 'docx', title: 'Microsoft Word', description: 'Paragraphs, headings, tables and images rebuilt from the page. Layout is approximate.' },
   { kind: 'pptx', title: 'Microsoft PowerPoint', description: 'One slide per page.' },
   { kind: 'xlsx', title: 'Microsoft Excel', description: 'One sheet per page. Tables become cells; other text goes in column A.' },
-  { kind: 'images', title: 'Image format', description: 'One picture of each page.' },
-  { kind: 'txt', title: 'Text', description: 'The text only, in reading order.' }
+  { kind: 'images', title: 'Images (PNG or JPEG)', description: 'One image of each page.' },
+  { kind: 'txt', title: 'Plain text', description: 'The text only, in reading order.' }
 ]
-
-const plural = (count: number, one: string): string => `${count} ${count === 1 ? one : `${one}s`}`
 
 /** The Convert panel's content: pick the format, set its options, and export, all in place. */
 export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | null {
@@ -72,12 +69,14 @@ export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | nu
     else setCancelled(true)
   }
 
-  const label = kind === 'docx' ? 'DOCX' : kind === 'pptx' ? 'PPTX' : kind === 'xlsx' ? 'XLSX' : kind === 'txt' ? 'text' : 'images'
+  const label = kind === 'docx' ? 'Word' : kind === 'pptx' ? 'PowerPoint' : kind === 'xlsx' ? 'Excel' : kind === 'txt' ? 'text' : 'images'
 
   return (
     <TaskForm
       applyLabel={`Convert to ${label}`}
       onApply={() => void run()}
+      summary="Saves a copy. The PDF itself isn’t changed."
+      disabledReason={rangeError ?? undefined}
       disabled={!!rangeError}
       busy={running}
       progress={running ? progress : null}
@@ -86,13 +85,14 @@ export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | nu
         summary
           ? {
               intent: 'success',
-              text: `Saved ${summary.what} to ${summary.where}.${summary.report ? ` ${plural(summary.report.pages, 'page')}, ${plural(summary.report.words, 'word')}${summary.report.tables > 0 ? `, ${plural(summary.report.tables, 'table')}` : ''}${summary.report.images > 0 ? `, ${plural(summary.report.images, 'picture')}` : ''}.` : ''}`
+              text: `Saved ${summary.what} to ${summary.where}.${summary.report ? ` ${plural(summary.report.pages, 'page')}, ${plural(summary.report.words, 'word')}${summary.report.tables > 0 ? `, ${plural(summary.report.tables, 'table')}` : ''}${summary.report.images > 0 ? `, ${plural(summary.report.images, 'image')}` : ''}.` : ''}`
             }
           : null,
-        cancelled ? { intent: 'info', text: 'Nothing was saved.' } : null
+        cancelled ? { intent: 'info', text: 'Conversion canceled. Nothing was saved.' } : null
       ]}
     >
-      <FormSection title="Export to" description={`Makes a copy of ${info.name} in another format. The PDF itself is not changed.`}>
+      <AppliesTo tabId={tabId} />
+      <FormSection title="Convert to">
         <ChoiceList
           label="Format"
           describe="chosen"
@@ -106,21 +106,39 @@ export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | nu
             children:
               option.kind === 'images' ? (
                 <>
-                  <Select size="small" className={styles.fill} value={imageFormat} aria-label="Image format" onChange={(_event, data) => setImageFormat(data.value as 'png' | 'jpeg')}>
-                    <option value="png">PNG (sharp, larger)</option>
-                    <option value="jpeg">JPEG (smaller)</option>
-                  </Select>
-                  <Select size="small" className={styles.fill} value={String(dpi)} aria-label="Resolution" onChange={(_event, data) => setDpi(Number(data.value))}>
-                    <option value="72">72 dpi (screen)</option>
-                    <option value="150">150 dpi</option>
-                    <option value="300">300 dpi (print)</option>
-                  </Select>
+                  <PropertyGrid>
+                    <PropertyRow label="Format">
+                      <Segmented
+                        fill
+                        label="Image format"
+                        items={[
+                          { label: 'PNG (sharper, larger files)', text: 'PNG', pressed: imageFormat === 'png', onClick: () => setImageFormat('png') },
+                          { label: 'JPEG (smaller)', text: 'JPEG', pressed: imageFormat === 'jpeg', onClick: () => setImageFormat('jpeg') }
+                        ]}
+                      />
+                    </PropertyRow>
+                    <PropertyRow label="Resolution" hint="Dots per inch (DPI)">
+                      <Segmented
+                        fill
+                        label="Resolution"
+                        items={[
+                          { label: '72 DPI (screen)', text: '72', pressed: dpi === 72, onClick: () => setDpi(72) },
+                          { label: '150 DPI', text: '150', pressed: dpi === 150, onClick: () => setDpi(150) },
+                          { label: '300 DPI (print)', text: '300', pressed: dpi === 300, onClick: () => setDpi(300) }
+                        ]}
+                      />
+                    </PropertyRow>
+                  </PropertyGrid>
+                  <Text className={styles.muted} size={200}>
+                    {`${imageFormat === 'png' ? 'Sharp, larger files.' : 'Smaller files.'} ${dpi === 72 ? 'Screen quality.' : dpi === 300 ? 'Print quality.' : ''}`}
+                  </Text>
                 </>
               ) : option.kind === 'docx' ? (
                 <>
-                  <CheckOption label="Include the pictures" checked={includeImages} disabled={useWord} onChange={setIncludeImages} />
+                  <CheckOption label="Include the images" checked={includeImages} disabled={useWord} onChange={setIncludeImages} />
                   <CheckOption
-                    label={wordAvailable ? 'Let Microsoft Word do the conversion (usually the best layout). Word opens and asks you to confirm.' : 'Microsoft Word is not installed, so it cannot be used'}
+                    label="Let Microsoft Word do the conversion"
+                    description={wordAvailable ? 'Usually gives the best layout. Word opens and asks you to confirm.' : 'Microsoft Word is not installed on this computer.'}
                     checked={useWord && wordAvailable}
                     disabled={!wordAvailable}
                     onChange={setUseWord}
@@ -128,12 +146,16 @@ export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | nu
                 </>
               ) : option.kind === 'pptx' ? (
                 <>
-                  <Select size="small" className={styles.fill} value={slides} aria-label="Slides" onChange={(_event, data) => setSlides(data.value as 'pictures' | 'editable')}>
-                    <option value="pictures">Slides that look like the pages</option>
-                    <option value="editable">Editable text boxes and pictures</option>
-                  </Select>
+                  <Segmented
+                    fill
+                    label="Slides"
+                    items={[
+                      { label: 'Slides that look like the pages', text: 'Like the pages', pressed: slides === 'pictures', onClick: () => setSlides('pictures') },
+                      { label: 'Editable text boxes and images', text: 'Editable', pressed: slides === 'editable', onClick: () => setSlides('editable') }
+                    ]}
+                  />
                   <Text className={styles.muted} size={200}>
-                    {slides === 'pictures' ? 'Each slide is a picture of the page, with its text hidden underneath so it can be searched.' : 'Each line becomes a text box where it was on the page. Fonts and spacing are approximate.'}
+                    {slides === 'pictures' ? 'Each slide is an image of the page, with its text hidden underneath so it can be searched.' : 'Each line becomes a text box where it was on the page. Fonts and spacing are approximate.'}
                   </Text>
                 </>
               ) : undefined

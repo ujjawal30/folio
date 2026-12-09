@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { autoUpdater, type UpdateInfo } from 'electron-updater'
 import type { UpdatePhase, UpdateStatus } from '@shared/ipc'
 import { getSettings, saveSettings } from './settings'
+import { describeFailure, type FailureStage } from './updateMessages'
 
 /**
  * Keeps Folio up to date. A packaged copy looks for a newer release shortly after it starts, downloads it in the
@@ -83,26 +84,17 @@ export function plainNotes(info: Pick<UpdateInfo, 'releaseNotes'>): string | und
   return text.length > MAX_NOTES ? `${text.slice(0, MAX_NOTES).trimEnd()}…` : text
 }
 
-function describeFailure(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error)
-  if (/ENOTFOUND|ENETUNREACH|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ERR_INTERNET_DISCONNECTED|ERR_NETWORK|net::/i.test(text)) {
-    return 'Folio could not reach the update server. Check your internet connection and try again.'
-  }
-  if (/404|Cannot find latest|No published versions|HttpError/i.test(text)) {
-    return 'No update information was found for Folio. Try again later.'
-  }
-  return `The update check failed: ${text.split('\n')[0].slice(0, 200)}`
-}
-
 function failed(error: unknown): void {
   log('error', error)
   // A failed download after a restart prompt is already showing must not take the prompt away.
   if (status.phase === 'ready') return
+  const stage: FailureStage = status.phase === 'downloading' ? 'download' : 'check'
   const wasManual = manualCheck
   manualCheck = false
-  // The check at start-up is quiet: no network, no message. A check the user asked for says what went wrong.
-  if (wasManual) set('error', { message: describeFailure(error), checkedAt: Date.now() })
-  else set('idle')
+  // The check at start-up is quiet: no popup, no toast. About still says which step failed, so it never claims
+  // "Not checked yet" after a try. A check the user asked for reports what went wrong.
+  if (wasManual) set('error', { message: describeFailure(error, stage), checkedAt: Date.now() })
+  else set('idle', { quietFailure: stage })
 }
 
 function wireEvents(): void {
@@ -178,7 +170,10 @@ export async function checkForUpdates(manual: boolean): Promise<UpdateStatus> {
   manualCheck = manual
   set('checking')
   try {
-    await autoUpdater.checkForUpdates()
+    const result = await autoUpdater.checkForUpdates()
+    // A failed download rejects this promise after the 'error' event has already reported it. Nothing else awaits
+    // it, so without this Electron logs an UnhandledPromiseRejectionWarning for an error that is already handled.
+    result?.downloadPromise?.catch(() => {})
   } catch (error) {
     // The 'error' event usually reports it first, which leaves the 'checking' phase; only report it here if it did not.
     if (currentPhase() === 'checking') failed(error)
@@ -209,6 +204,15 @@ export function testSetStatus(patch: Partial<UpdateStatus>): UpdateStatus {
   if (!testMode()) return status
   status = { ...status, ...patch }
   emit()
+  return status
+}
+
+/** Test harness only: reports a failure the way the updater's 'error' event would, during the given step. */
+export function testFail(stage: FailureStage, manual: boolean, text: string): UpdateStatus {
+  if (!testMode()) return status
+  status = { ...status, phase: stage === 'download' ? 'downloading' : 'checking' }
+  manualCheck = manual
+  failed(new Error(text))
   return status
 }
 

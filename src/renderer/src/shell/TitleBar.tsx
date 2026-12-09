@@ -1,4 +1,4 @@
-import { Button, makeStyles, mergeClasses, Menu, MenuList, MenuPopover, MenuTrigger, tokens, Tooltip } from '@fluentui/react-components'
+import { Button, Divider, makeStyles, mergeClasses, Menu, MenuList, MenuPopover, MenuTrigger, tokens, Tooltip } from '@fluentui/react-components'
 import { Add16Regular, Navigation20Regular } from '@fluentui/react-icons'
 import { CREATE_MENU, MAIN_MENU, type MenuNode } from '../commands/menus'
 import { useCommandContext } from '../commands/registry'
@@ -6,8 +6,8 @@ import { surfaces } from '../theme/surfaces'
 import { layout } from '../theme/surfaces'
 import { MenuTree } from './MenuTree'
 import { ActivityButton } from './ActivityButton'
-import { AllTabsMenu, TabStrip } from './TabStrip'
 import { UpdateButton } from './UpdatePrompt'
+import { AllTabsMenu, TabStrip } from './TabStrip'
 
 const useStyles = makeStyles({
   bar: {
@@ -25,6 +25,7 @@ const useStyles = makeStyles({
     backgroundColor: surfaces.titleBar
   },
   centred: { alignSelf: 'center', flexShrink: 0, display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
+  divider: { alignSelf: 'center', flexGrow: 0, flexShrink: 0 },
   grow: { flex: 1, minWidth: '24px', height: '100%' }
 })
 
@@ -50,7 +51,7 @@ export function TitleBar(): React.JSX.Element {
       <div className={styles.centred}>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Tooltip content="New tab" relationship="label">
+            <Tooltip content="New tab or document" relationship="label">
               <Button className="no-drag" appearance="subtle" size="small" icon={<Add16Regular />} aria-label="New tab or document" />
             </Tooltip>
           </MenuTrigger>
@@ -68,8 +69,8 @@ export function TitleBar(): React.JSX.Element {
         <ActivityButton />
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Tooltip content="Menu" relationship="label">
-              <Button className="no-drag" appearance="subtle" size="medium" icon={<Navigation20Regular />} aria-label="Menu" />
+            <Tooltip content="Main menu" relationship="label">
+              <Button className="no-drag" appearance="subtle" size="medium" icon={<Navigation20Regular />} aria-label="Main menu" />
             </Tooltip>
           </MenuTrigger>
           <MenuPopover>
@@ -79,6 +80,7 @@ export function TitleBar(): React.JSX.Element {
           </MenuPopover>
         </Menu>
       </div>
+      <Divider className={styles.divider} vertical />
     </header>
   )
 }

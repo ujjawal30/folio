@@ -301,7 +301,10 @@ function FieldProperties({
   return (
     <div className={styles.panel} style={style} onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
       <span className={styles.muted}>{KIND[type] ?? 'Field'}</span>
-      <Field label={type === PDF_FORM_FIELD_TYPE.RADIOBUTTON ? 'Group name (radio buttons with the same name are one choice)' : 'Name'}>
+      <Field
+        label={type === PDF_FORM_FIELD_TYPE.RADIOBUTTON ? 'Group name' : 'Name'}
+        hint={type === PDF_FORM_FIELD_TYPE.RADIOBUTTON ? 'Radio buttons with the same group name work as one choice.' : undefined}
+      >
         <Input
           size="small"
           value={name}
@@ -313,14 +316,14 @@ function FieldProperties({
         />
       </Field>
       {hasOptions && (
-        <Field label="Choices, one per line">
+        <Field label="Choices (one per line)">
           <Textarea size="small" rows={4} resize="vertical" value={options} onChange={(_event, data) => setOptions(data.value)} onBlur={commitOptions} />
         </Field>
       )}
       {type !== PDF_FORM_FIELD_TYPE.SIGNATURE && (
         <div className={styles.row}>
           <Checkbox checked={(flag & FLAG_REQUIRED) !== 0} label="Required" onChange={(_event, data) => toggle(FLAG_REQUIRED, data.checked === true)} />
-          <Checkbox checked={(flag & FLAG_READ_ONLY) !== 0} label="Read only" onChange={(_event, data) => toggle(FLAG_READ_ONLY, data.checked === true)} />
+          <Checkbox checked={(flag & FLAG_READ_ONLY) !== 0} label="Read-only" onChange={(_event, data) => toggle(FLAG_READ_ONLY, data.checked === true)} />
         </div>
       )}
       {hasFont && (
@@ -330,12 +333,12 @@ function FieldProperties({
       )}
       {type !== PDF_FORM_FIELD_TYPE.SIGNATURE && (
         <div className={styles.row}>
-          <span className={styles.muted}>Background</span>
-          <ColorSwatches colors={FIELD_FILLS} value={widget.color ?? 'transparent'} label="Background" itemLabel="Background" onChange={(fill) => apply({ color: fill })} />
+          <span className={styles.muted}>Background color</span>
+          <ColorSwatches colors={FIELD_FILLS} value={widget.color ?? 'transparent'} label="Background color" itemLabel="Background" onChange={(fill) => apply({ color: fill })} />
         </div>
       )}
       <div className={styles.row}>
-        <Tooltip content="Delete the field (Del)" relationship="label">
+        <Tooltip content="Delete field (Del)" relationship="label">
           <Button size="small" appearance="subtle" icon={<Delete20Regular />} onClick={() => void deleteWidget(tabId, page, widget)}>
             Delete
           </Button>

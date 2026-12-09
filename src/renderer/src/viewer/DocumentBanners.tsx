@@ -47,7 +47,7 @@ export function DocumentBanners({ tabId }: { tabId: string }): React.JSX.Element
       <InfoBar
         key="protected"
         intent="warning"
-        title="This file is protected"
+        title="This document is protected"
         actions={
           <Button size="small" appearance="subtle" onClick={() => showProperties(tabId)}>
             Details
@@ -55,7 +55,7 @@ export function DocumentBanners({ tabId }: { tabId: string }): React.JSX.Element
         }
         onDismiss={() => setProtectionDismissed(true)}
       >
-        Some actions may be restricted by its owner. Open Details to see which.
+        The owner has restricted some actions. Select Details to see which.
       </InfoBar>
     )
   }
@@ -86,15 +86,15 @@ export function DocumentBanners({ tabId }: { tabId: string }): React.JSX.Element
         actions={<Switch label="Highlight fields" checked={view.highlightFields} onChange={(_event, data) => patchView(tabId, { highlightFields: data.checked })} />}
         onDismiss={() => setFormDismissed(true)}
       >
-        This document has fillable form fields. Click a field to fill it in.
+        This form has fillable fields. Click a field to fill it in.
       </InfoBar>
     )
   }
 
   if (info.saveAsName) {
     bars.push(
-      <InfoBar key="copy" intent="info" title="Saving will make a copy">
-        {`The next save writes ${info.saveAsName}; the original file is not changed.`}
+      <InfoBar key="copy" intent="info" title="Saving creates a copy">
+        {`Your next save creates ${info.saveAsName}. The original file stays unchanged.`}
       </InfoBar>
     )
   }

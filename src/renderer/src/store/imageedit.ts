@@ -41,13 +41,13 @@ export async function editPicture(image: SelectedImage, to: (PageRect & { angle?
   useImageEdit.setState({ busy: true })
   let notes: string[] = []
   try {
-    const error = await runChange(image.tabId, to ? 'Edit picture' : 'Delete picture', async (before, info) => {
+    const error = await runChange(image.tabId, to ? 'Edit image' : 'Delete image', async (before, info) => {
       const result = await getEngine().editImages({ data: before, password: info.password }, [{ page: image.page, from: image.rect, to }])
       notes = result.notes
       return { data: result.data, password: info.password }
     })
     if (error) {
-      useWorkspace.getState().notify('error', `Could not change the picture. ${error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`)
+      useWorkspace.getState().notify('error', `Couldn’t change the image. Try again. (${error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')})`)
       return false
     }
     for (const note of notes) useWorkspace.getState().notify('warning', note)
@@ -74,7 +74,7 @@ export async function preparePicture(bytes: Uint8Array): Promise<{ data: ArrayBu
     canvas.height = bitmap.height
     canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-    if (!blob) throw new Error('The picture could not be converted.')
+    if (!blob) throw new Error('This image couldn’t be processed. Try a PNG or JPEG file.')
     return { data: await blob.arrayBuffer(), format: 'png', width: bitmap.width, height: bitmap.height }
   } finally {
     bitmap.close()
@@ -105,17 +105,17 @@ export async function addPictureFile(tabId: string, file: { name: string; data: 
     const height = Math.max(8, natural.height * fit)
     const rect: PageRect = { x: (size.width - width) / 2, y: (size.height - height) / 2, width, height }
 
-    const error = await runChange(tabId, 'Add picture', async (before, current) => ({
+    const error = await runChange(tabId, 'Add image', async (before, current) => ({
       data: await getEngine().addImage({ data: before, password: current.password }, { page, rect, data: picture.data, format: picture.format }),
       password: current.password
     }))
     if (error) {
-      workspace.notify('error', `Could not add the picture. ${error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`)
+      workspace.notify('error', `Couldn’t add the image. Try again. (${error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')})`)
       return
     }
     enterMode(tabId, 'edit', 'edit-text')
     useObjectEdit.setState({ pending: { tabId, page, targets: [{ index: -1, kind: 'image', ...rect, angle: 0, filled: true, stroked: false, fill: null, stroke: null, strokeWidth: 0, tagged: false }], blocks: [] } })
   } catch (error) {
-    workspace.notify('error', `Could not read ${file.name}. ${error instanceof Error ? error.message : String(error)}`)
+    workspace.notify('error', `Couldn’t read ${file.name}. Make sure it’s a supported image and try again.`)
   }
 }

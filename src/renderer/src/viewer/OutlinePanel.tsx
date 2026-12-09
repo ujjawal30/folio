@@ -6,6 +6,7 @@ import type { OutlineItem } from '../engine/types'
 import { changeOutline } from '../store/outline'
 import { useWorkspace } from '../store/workspace'
 import { PanelHeader } from '../ui'
+import { Bookmark20Regular } from '@fluentui/react-icons'
 
 const useStyles = makeStyles({
   panel: {
@@ -123,7 +124,7 @@ function Rows(props: RowsProps): React.JSX.Element {
               {renaming === id ? (
                 <RenameBox initial={item.title} className={styles.rename} onDone={(title) => finishRename(here, title)} />
               ) : (
-                <Text className={styles.title}>{item.title || '(untitled)'}</Text>
+                <Text className={styles.title}>{item.title || 'Untitled'}</Text>
               )}
               {item.page !== null && renaming !== id && <Text className={styles.page}>{item.page + 1}</Text>}
             </div>
@@ -270,25 +271,25 @@ export function OutlinePanel({ tabId, embedded, onClose }: { tabId: string; embe
 
   return (
     <aside className={mergeClasses(styles.panel, embedded && styles.embedded)} aria-label="Bookmarks">
-      <PanelHeader title="Bookmarks" onClose={onClose} />
+      <PanelHeader title="Bookmarks" icon={<Bookmark20Regular />} onClose={onClose} />
       <Toolbar className={styles.tools} size="small" aria-label="Bookmark tools">
-        {tool(selected ? 'Add a bookmark for this page, beside the selected one' : 'Add a bookmark for this page', <BookmarkAdd20Regular />, items !== null, add)}
-        {tool('Rename', <Edit20Regular />, hasSelection, () => selected && setRenaming(idOf(selected)))}
+        {tool(selected ? 'Add bookmark for this page at the same level' : 'Add bookmark for this page', <BookmarkAdd20Regular />, items !== null, add)}
+        {tool('Rename bookmark', <Edit20Regular />, hasSelection, () => selected && setRenaming(idOf(selected)))}
         {tool('Move up', <ArrowUp20Regular />, hasSelection && last > 0, () => move(-1))}
         {tool('Move down', <ArrowDown20Regular />, hasSelection && !!siblingsOfSelected && last < siblingsOfSelected.length - 1, () => move(1))}
-        {tool('Make a sub-bookmark of the one above', <TextIndentIncrease20Regular />, hasSelection && last > 0, indent)}
-        {tool('Move out of its parent', <TextIndentDecrease20Regular />, hasSelection && !!selected && selected.length > 1, outdent)}
-        {tool('Delete', <Delete20Regular />, hasSelection, remove)}
+        {tool('Indent (nest under the bookmark above)',<TextIndentIncrease20Regular />, hasSelection && last > 0, indent)}
+        {tool('Outdent (move up one level)',<TextIndentDecrease20Regular />, hasSelection && !!selected && selected.length > 1, outdent)}
+        {tool('Delete bookmark', <Delete20Regular />, hasSelection, remove)}
       </Toolbar>
       <div className={styles.list} role="tree">
         {failed ? (
-          <div className={styles.empty}>The bookmarks could not be read.</div>
+          <div className={styles.empty}>Couldn’t load the bookmarks. Close and reopen this panel to try again.</div>
         ) : items === null ? (
           <div className={styles.empty}>
             <Spinner size="tiny" />
           </div>
         ) : items.length === 0 ? (
-          <div className={styles.empty}>This document has no bookmarks. Use the first button to add one for the page you are on.</div>
+          <div className={styles.empty}>No bookmarks yet. Select Add bookmark above to add one for this page.</div>
         ) : (
           <Rows
             items={items}

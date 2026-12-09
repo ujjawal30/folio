@@ -64,15 +64,14 @@ export function SearchResultsPanel({ tabId, onClose }: { tabId: string; onClose:
     rows.push({ index, page: match.page, nth })
   })
 
-  const title = search && search.query ? `Search results` : 'Search results'
   return (
     <div className={styles.panel} aria-label="Search results">
-      <PanelHeader title={title} onClose={onClose} />
+      <PanelHeader title="Search results" icon={<Search20Regular />} onClose={onClose} />
       {!search?.query ? (
         <EmptyState
           icon={<Search20Regular />}
           title="Search this document"
-          description="Type in the find box to list every match here, by page."
+          description="Type in the Find box to see every match here, grouped by page."
           actions={
             <Button appearance="primary" size="small" onClick={() => openSearch(tabId)}>
               Find in document
@@ -80,9 +79,9 @@ export function SearchResultsPanel({ tabId, onClose }: { tabId: string; onClose:
           }
         />
       ) : (
-        <div className={styles.scroll} role="listbox" aria-label={`${matches.length} matches for ${search.query}`}>
+        <div className={styles.scroll} role="listbox" aria-label={`${matches.length} ${matches.length === 1 ? 'match' : 'matches'} for ${search.query}`}>
           <Text size={200} className={styles.muted}>
-            {search.running ? 'Searching…' : matches.length === 0 ? `No results for “${search.query}”` : `${matches.length}${search.truncated ? '+' : ''} matches for “${search.query}”`}
+            {search.running ? 'Searching…' : matches.length === 0 ? `No matches for “${search.query}”` : `${matches.length}${search.truncated ? '+' : ''} ${matches.length === 1 && !search.truncated ? 'match' : 'matches'} for “${search.query}”`}
           </Text>
           {rows.map((row, position) => (
             <div key={row.index}>
@@ -106,9 +105,9 @@ export function SearchResultsPanel({ tabId, onClose }: { tabId: string; onClose:
 const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'an unknown time')
 
 function statusOf(report: SignatureReport): { kind: 'ok' | 'warn' | 'bad'; label: string } {
-  if (report.status === 'invalid' || report.status === 'modified') return { kind: 'bad', label: report.status === 'modified' ? 'Changed since signing' : 'Signature is not valid' }
-  if (report.status === 'unsupported') return { kind: 'warn', label: 'Could not be checked' }
-  if (report.trust.state !== 'trusted') return { kind: 'warn', label: 'Intact, signer not trusted yet' }
+  if (report.status === 'invalid' || report.status === 'modified') return { kind: 'bad', label: report.status === 'modified' ? 'Changed since signing' : 'Invalid' }
+  if (report.status === 'unsupported') return { kind: 'warn', label: 'Couldn’t be verified' }
+  if (report.trust.state !== 'trusted') return { kind: 'warn', label: 'Signer isn’t trusted yet' }
   return { kind: 'ok', label: 'Valid, signer trusted' }
 }
 
@@ -118,9 +117,9 @@ export function SignaturesPanel({ tabId, onClose }: { tabId: string; onClose: ()
   const reports = useSignatures((s) => s.reports[tabId]) ?? []
   return (
     <div className={styles.panel} aria-label="Signatures">
-      <PanelHeader title="Signatures" onClose={onClose} />
+      <PanelHeader title="Signatures" icon={<ShieldCheckmark20Regular />} onClose={onClose} />
       {reports.length === 0 ? (
-        <EmptyState icon={<ShieldQuestion20Regular />} title="No digital signatures" description="This document has not been signed." />
+        <EmptyState icon={<ShieldQuestion20Regular />} title="No digital signatures" description="Signatures you add, or that come with a document, appear here." />
       ) : (
         <div className={styles.scroll}>
           {reports.map((report) => {
@@ -138,7 +137,7 @@ export function SignaturesPanel({ tabId, onClose }: { tabId: string; onClose: ()
                   {status.label}
                 </Text>
                 <Text size={200} className={styles.muted}>
-                  Signed {when(report.signedAt)}
+                  {report.signedAt ? `Signed ${when(report.signedAt)}` : 'Signing time unknown'}
                   {report.reason ? ` · ${report.reason}` : ''}
                 </Text>
                 <div className={styles.actions}>

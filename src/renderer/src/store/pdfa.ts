@@ -39,9 +39,9 @@ export async function openPdfaDialog(tabId: string): Promise<void> {
 
 /** Converts the tab's document to PDF/A-2b (as far as possible). Undo brings the original back. */
 export async function convertTab(tabId: string): Promise<Outcome<{ changes: string[] }>> {
-  if (!guard(tabId, 'modify')) return { ok: false, message: 'Editing is not allowed on this document.' }
+  if (!guard(tabId, 'modify')) return { ok: false, message: 'The document owner has turned off editing. Open Protect > Protect with password and enter the owner password to unlock.' }
   const profile = await window.api.pdfaProfile()
-  if (!profile) return { ok: false, message: 'The sRGB colour profile that comes with Windows could not be found.' }
+  if (!profile) return { ok: false, message: 'Folio couldn’t find the Windows sRGB color profile that PDF/A needs.' }
   let changes: string[] = []
   let report: PdfAReport | null = null
   let protectionRemoved = false
@@ -57,6 +57,6 @@ export async function convertTab(tabId: string): Promise<Outcome<{ changes: stri
   })
   if (error) return failed(error)
   usePdfaDialog.setState({ report, changes })
-  useWorkspace.getState().notify('info', 'Converted. Save the file to keep it, and check it with a PDF/A validator before relying on it.')
+  useWorkspace.getState().notify('info', 'Converted to PDF/A. Save to keep the change, and check the result with a PDF/A validator before you rely on it.')
   return { ok: true, changes }
 }

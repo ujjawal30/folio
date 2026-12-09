@@ -1,6 +1,8 @@
 import { Text, tokens } from '@fluentui/react-components'
 import type { PanelFormId, ToolDefinition } from '@shared/tools'
 import { useCommandContext } from '../../commands/registry'
+import { hasToolIcon, ToolIcon } from '../../tools/toolIcons'
+import { entryIcon } from '../modeEntries'
 import { FormSection, PanelFrame, PanelHeader } from '../../ui/index'
 import type { ToolMode } from '../markupTools'
 import { ModeOptions } from './ModeOptions'
@@ -19,7 +21,7 @@ const FORM_TITLES: Record<PanelFormId, string> = {
   button: 'Button',
   attach: 'Attach file',
   background: 'Background',
-  compress: 'Compress a PDF',
+  compress: 'Reduce file size',
   stamp: 'Stamps',
   protect: 'Protect with password',
   sanitize: 'Remove hidden information',
@@ -56,14 +58,16 @@ export function ToolPanel({
   const mode = MODE_OF_TOOL[tool.id]
   const { forms, fallback } = formsOf(tool)
   const asked = ctx.view?.openForm ?? null
-  const showMode = !!mode && ctx.hasDocument && ctx.view?.mode === mode
+  const formAsked = !!asked && forms.includes(asked as PanelFormId)
+  // The Edit panel shows a form or what is selected, never both (selecting on the page closes the form; see closeEditForm).
+  const showMode = !!mode && ctx.hasDocument && ctx.view?.mode === mode && !(tool.id === 'edit' && formAsked)
   const showOrganize = tool.id === 'organize'
   // A panel that is about settings or a selection does not fall back to a form; it shows one only when one was asked for.
-  const form = asked && forms.includes(asked as PanelFormId) ? (asked as PanelFormId) : showMode || showOrganize ? null : fallback
+  const form = formAsked ? (asked as PanelFormId) : showMode || showOrganize ? null : fallback
   const empty = !intro && !showMode && !showOrganize && !form
 
   return (
-    <PanelFrame header={<PanelHeader title={form ? FORM_TITLES[form] : (title ?? tool.title)} onClose={onClose} />} label={tool.title}>
+    <PanelFrame header={<PanelHeader title={form ? FORM_TITLES[form] : (title ?? tool.title)} icon={form ? entryIcon({ kind: 'form', form, label: FORM_TITLES[form] }) : hasToolIcon(tool.id) ? <ToolIcon id={tool.id} /> : undefined} onClose={onClose} />} label={tool.title}>
       {intro}
       {showMode && <ModeOptions tabId={ctx.tabId} mode={mode} />}
       {showOrganize && <OrganizePanelOptions tabId={ctx.tabId} hasDocument={ctx.hasDocument} />}

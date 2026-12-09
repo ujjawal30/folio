@@ -75,11 +75,11 @@ export function startJob(label: string, options: { tabId?: string; cancellable?:
     isCancelled: () => !!useActivity.getState().jobs.find((candidate) => candidate.id === id)?.cancelRequested,
     done: (message, extra) => end('done', message, extra),
     fail: (message) => end('failed', message),
-    cancelled: (message) => end('cancelled', message ?? 'Cancelled'),
+    cancelled: (message) => end('cancelled', message ?? 'Canceled'),
     finish: (outcome, extra) => {
       if (outcome.ok) end('done', outcome.message, extra)
-      else if (outcome.code === 'cancelled') end('cancelled', 'Cancelled')
-      else end('failed', outcome.message ?? 'It did not finish.')
+      else if (outcome.code === 'cancelled') end('cancelled', 'Canceled')
+      else end('failed', outcome.message ?? 'Something went wrong. Try again.')
     }
   }
 }

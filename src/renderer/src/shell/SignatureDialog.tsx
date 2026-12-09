@@ -222,7 +222,7 @@ export function SignatureDialog(): React.JSX.Element {
                 onPointerDown={onDown}
                 onPointerMove={onMove}
                 onPointerUp={onUp}
-                aria-label="Draw your signature here"
+                aria-label={`Draw your ${noun} here`}
               />
               <div className={styles.row}>
                 <Text size={200}>Draw with your mouse, pen or finger.</Text>
@@ -236,8 +236,8 @@ export function SignatureDialog(): React.JSX.Element {
               <div className={styles.row}>
                 <Input
                   value={typed}
-                  placeholder="Type your name"
-                  aria-label="Name"
+                  placeholder={`Type your ${kind === 'initials' ? 'initials' : 'name'}`}
+                  aria-label={`Type your ${kind === 'initials' ? 'initials' : 'name'}`}
                   onChange={(_event, data) => setTyped(data.value)}
                   style={{ flex: 1 }}
                 />
@@ -264,7 +264,7 @@ export function SignatureDialog(): React.JSX.Element {
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
-                  aria-label="Signature image"
+                  aria-label={kind === 'initials' ? 'Initials image' : 'Signature image'}
                   onChange={(event) => {
                     const file = event.target.files?.[0]
                     if (!file) return
@@ -278,7 +278,7 @@ export function SignatureDialog(): React.JSX.Element {
                     }
                     image.onerror = () => {
                       URL.revokeObjectURL(url)
-                      notify('error', 'That image could not be read.')
+                      notify('error', 'Couldn’t read that image. Try a PNG, JPEG or WebP file.')
                     }
                     image.src = url
                   }}
@@ -292,7 +292,7 @@ export function SignatureDialog(): React.JSX.Element {
               <canvas ref={imageRef} className={styles.pad} width={CANVAS_WIDTH} height={CANVAS_HEIGHT} aria-label="Image preview" />
             </div>
             <Text size={200} style={{ display: 'block', marginTop: tokens.spacingVerticalS, color: tokens.colorNeutralForeground3 }}>
-              Your {noun} is saved on this computer only. It is a picture, not a certified digital signature.
+              Your {noun} is stored on this computer only. It’s an image, not a certified digital signature.
             </Text>
           </DialogContent>
           <DialogActions>

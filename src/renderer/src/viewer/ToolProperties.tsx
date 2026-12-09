@@ -2,6 +2,7 @@ import { Input, Text } from '@fluentui/react-components'
 import { MODES } from '../commands/modes'
 import { useWorkspace } from '../store/workspace'
 import { ColorSwatches, FormSection, OpacityField, PanelFrame, PanelHeader, PropertyGrid, PropertyRow, SizeField, StampPicker } from '../ui/index'
+import { entryIcon } from './modeEntries'
 import { MeasureControls } from './ModeControls'
 import { PALETTE, REDACT_FILLS, STAMPS, useRedactSettings, useStampChoice, useToolStyles, type StampName, type ToolId } from './markupTools'
 import { propsOf, type PropKind } from './toolOptions'
@@ -62,7 +63,7 @@ export function ToolProperties({ tool, layout }: { tool: ToolId; layout: 'strip'
         <FormSection title="Appearance" last={!has('fill')}>
           <PropertyGrid>
             {has('color') && (
-              <PropertyRow label="Colour" stacked>
+              <PropertyRow label="Color" stacked>
                 {colour}
               </PropertyRow>
             )}
@@ -103,7 +104,7 @@ export function ToolPropertiesPanel({ tabId, tool, onClose }: { tabId: string; t
   const measuring = tool.startsWith('measure-')
   const mode = useWorkspace((s) => s.views[tabId]?.mode)
   return (
-    <PanelFrame header={<PanelHeader title={toolName(tool)} onClose={onClose} />} label={`${toolName(tool)} properties`}>
+    <PanelFrame header={<PanelHeader title={toolName(tool)} icon={entryIcon({ kind: 'page-tool', tool, mode: 'comment', label: toolName(tool) })} onClose={onClose} />} label={`${toolName(tool)} properties`}>
       <div data-inspector="tool">
         <ToolProperties tool={tool} layout="panel" />
         {(measuring || mode === 'measure') && (
@@ -113,7 +114,7 @@ export function ToolPropertiesPanel({ tabId, tool, onClose }: { tabId: string; t
         )}
         {propsOf(tool).length === 0 && (
           <FormSection last>
-            <Text size={200}>This tool has no settings.</Text>
+            <Text size={200}>This tool has no properties to change.</Text>
           </FormSection>
         )}
       </div>

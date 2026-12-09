@@ -87,10 +87,10 @@ export interface SignSettings {
 /** Signs the tab's document into a new file, which opens in a new tab. Resolves to an error message, or null. */
 export async function signTab(tabId: string, settings: SignSettings): Promise<{ error: string } | { saved: string } | null> {
   const info = useWorkspace.getState().documents[tabId]
-  if (!info) return { error: 'The document is no longer open.' }
-  if (!guard(tabId, 'modify')) return { error: 'Signing is not allowed on this document.' }
+  if (!info) return { error: 'This document was closed. Reopen it and try again.' }
+  if (!guard(tabId, 'modify')) return { error: 'The document owner has turned off signing. Open Protect > Protect with password and enter the owner password to unlock.' }
   if (info.security.encrypted) {
-    return { error: 'Remove the password protection first (Protect menu): a file has to be open without a password to be signed here.' }
+    return { error: 'To sign this file, remove password protection in Protect > Protect with password first, then try again.' }
   }
   const bytes = new Uint8Array(await getEngine().save(info.engineId))
   const result = await window.api.signPdf(bytes, {

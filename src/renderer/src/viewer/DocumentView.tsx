@@ -308,7 +308,7 @@ export function DocumentView({ tabId }: { tabId: string }): React.JSX.Element | 
     return { page, point: { x: local.x / scale, y: local.y / scale } }
   }
 
-  // The area tools: zoom into a dragged rectangle, or copy it as a picture.
+  // The area tools: zoom into a dragged rectangle, or copy it as an image.
   const onArea = (area: Area): void => {
     const tool = view.areaTool
     patchView(tabId, { areaTool: null })
@@ -327,7 +327,7 @@ export function DocumentView({ tabId }: { tabId: string }): React.JSX.Element | 
   const copyArea = async (area: Area): Promise<void> => {
     const { notify } = useWorkspace.getState()
     if (area.width < 4 || area.height < 4) {
-      notify('info', 'Drag a rectangle on the page to copy it as a picture.')
+      notify('info', 'Drag across the page to copy an area as an image.')
       return
     }
     const first = locate(area.x, area.y)
@@ -349,12 +349,12 @@ export function DocumentView({ tabId }: { tabId: string }): React.JSX.Element | 
         context.drawImage(bitmap, x0 * ratio, y0 * ratio, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height)
         const png = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())
         const ok = await window.api.writeClipboardImage(png)
-        notify(ok ? 'info' : 'warning', ok ? 'Copied the area to the clipboard as a picture.' : 'The picture could not be put on the clipboard.')
+        notify(ok ? 'info' : 'warning', ok ? 'Copied the area to the clipboard as an image.' : 'Couldn’t copy the image to the clipboard. Try again.')
       } finally {
         bitmap.close()
       }
     } catch (error) {
-      notify('error', `Could not copy the area. ${String(error)}`)
+      notify('error', `Couldn’t copy the area. Try again. (${String(error)})`)
     }
   }
 

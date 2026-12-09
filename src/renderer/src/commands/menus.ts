@@ -29,7 +29,7 @@ export const MAIN_MENU: MenuNode[] = [
   item('file.preferences', 'Settings'),
   item('window.commandPalette'),
   item('help.shortcuts'),
-  item('help.checkForUpdates', 'Check for updates…'),
+  item('help.checkForUpdates', 'Check for updates'),
   divider,
   item('file.quit')
 ]
@@ -39,5 +39,5 @@ export const CREATE_MENU: MenuNode[] = [
   item('create.fromFile'),
   item('create.blank'),
   item('tool.combine', 'Combine files…'),
-  item('create.scan', 'Scan a document…')
+  item('create.scan', 'Scan to PDF…')
 ]

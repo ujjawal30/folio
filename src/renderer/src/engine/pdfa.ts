@@ -77,24 +77,24 @@ export function checkPdfA(doc: PDFDocument, protectionRemoved: boolean): PdfARep
   }
 
   if (unembedded.size > 0) {
-    add('fonts', 'blocking', `${unembedded.size === 1 ? 'A font is' : `${unembedded.size} fonts are`} not embedded in the file (${[...unembedded].slice(0, 4).join(', ')}${unembedded.size > 4 ? ', …' : ''}). PDF/A needs every font inside the file, and this app cannot embed one into finished pages.`)
+    add('fonts', 'blocking', `${unembedded.size === 1 ? 'A font is' : `${unembedded.size} fonts are`} not embedded in the file (${[...unembedded].slice(0, 4).join(', ')}${unembedded.size > 4 ? ', …' : ''}). PDF/A needs every font inside the file, and Folio can’t embed fonts into existing pages.`)
   }
-  if (cmyk > 0) add('cmyk', 'blocking', 'The file uses CMYK colour, which needs a matching CMYK profile; this conversion only adds an RGB one.')
-  if (lzw > 0) add('lzw', 'blocking', 'Some data is compressed with LZW, which PDF/A does not allow.')
-  if (protectionRemoved || doc.context.trailerInfo.Encrypt) add('encryption', 'fixed', 'The file is password protected; PDF/A files cannot be. The conversion removes the protection.')
-  if (scripts > 0) add('scripts', 'fixed', `The file contains ${scripts === 1 ? 'a script' : `${scripts} scripts`}, which PDF/A does not allow. The conversion removes them.`)
-  if (launch > 0) add('launch', 'fixed', 'The file can launch other programs, which PDF/A does not allow. The conversion removes those actions.')
-  if (attachments > 0) add('attachments', 'fixed', 'The file has attached files, which PDF/A-2 does not allow unless they are PDF/A themselves. The conversion removes them.')
+  if (cmyk > 0) add('cmyk', 'blocking', 'The file uses CMYK color, which needs a CMYK profile. Folio only adds an RGB profile, so it can’t convert this file.')
+  if (lzw > 0) add('lzw', 'blocking', 'Some data is compressed with LZW, which PDF/A doesn’t allow. Re-export the PDF from its original app.')
+  if (protectionRemoved || doc.context.trailerInfo.Encrypt) add('encryption', 'fixed', 'The file is password protected, which PDF/A doesn’t allow. Folio removes the protection during conversion.')
+  if (scripts > 0) add('scripts', 'fixed', `The file contains ${scripts === 1 ? 'a script' : `${scripts} scripts`}, which PDF/A doesn’t allow. Folio removes ${scripts === 1 ? 'it' : 'them'} during conversion.`)
+  if (launch > 0) add('launch', 'fixed', 'The file can launch other programs, which PDF/A doesn’t allow. Folio removes those actions during conversion.')
+  if (attachments > 0) add('attachments', 'fixed', 'The file has attachments, which PDF/A-2 doesn’t allow unless they are PDF/A themselves. Folio removes them during conversion.')
   if (doc.catalog.has(name('NeedsRendering')) || doc.catalog.lookupMaybe(name('AcroForm'), PDFDict)?.has(name('XFA'))) {
-    add('xfa', 'fixed', 'The file has an XFA form, which PDF/A does not allow. The conversion removes the XFA data (the regular fields stay).')
+    add('xfa', 'fixed', 'The file has an XFA form, which PDF/A doesn’t allow. Folio removes the XFA data during conversion, and the regular fields stay.')
   }
-  if (withoutAppearance > 0) add('appearance', 'info', `${withoutAppearance} annotation${withoutAppearance === 1 ? ' has' : 's have'} no appearance of their own, which PDF/A requires. Open and save the document first, or flatten them.`)
-  if (transparency > 0) add('transparency', 'info', 'The file uses transparency. That is allowed in PDF/A-2 (it was not in PDF/A-1).')
+  if (withoutAppearance > 0) add('appearance', 'info', `${withoutAppearance} markup item${withoutAppearance === 1 ? ' has' : 's have'} no appearance of their own, which PDF/A requires. Open and save the document first, or flatten them.`)
+  if (transparency > 0) add('transparency', 'info', 'The file uses transparency. That’s allowed in PDF/A-2 (it wasn’t in PDF/A-1).')
 
   const claimed = claimedLevel(doc)
-  if (!claimed) add('xmp', 'fixed', 'The file does not say it is PDF/A. The conversion adds the identification and metadata.')
+  if (!claimed) add('xmp', 'fixed', 'The file doesn’t say it’s PDF/A. Folio adds the identification and metadata during conversion.')
   const hasIntent = doc.catalog.lookup(name('OutputIntents')) instanceof PDFArray
-  if (!hasIntent) add('intent', 'fixed', 'The file has no output intent (colour profile). The conversion adds the sRGB profile.')
+  if (!hasIntent) add('intent', 'fixed', 'The file has no color profile. Folio adds the sRGB profile during conversion.')
   return {
     issues,
     claimed,
@@ -115,7 +115,7 @@ export function makePdfA(doc: PDFDocument, profile: Uint8Array): string[] {
   const { context } = doc
 
   const removed = removeHiddenData(doc, { metadata: false, attachments: true, comments: false, scripts: true, appData: false, bookmarks: false })
-  changes.push(...removed.removed.map((line) => `Removed ${line.toLowerCase()}`))
+  changes.push(...removed.removed.map((line) => `Removed ${line.charAt(0).toLowerCase()}${line.slice(1)}`))
   for (const [, object] of liveObjects(doc)) {
     const dict = object instanceof PDFStream ? object.dict : object instanceof PDFDict ? object : undefined
     if (!dict) continue
@@ -152,7 +152,7 @@ export function makePdfA(doc: PDFDocument, profile: Uint8Array): string[] {
     `<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/"><xmp:CreatorTool>${xml(doc.getCreator() ?? 'Folio')}</xmp:CreatorTool><xmp:CreateDate>${isoDate(created)}</xmp:CreateDate><xmp:ModifyDate>${isoDate(modified)}</xmp:ModifyDate><xmp:MetadataDate>${isoDate(modified)}</xmp:MetadataDate></rdf:Description>` +
     `</rdf:RDF></x:xmpmeta>\n<?xpacket end="w"?>`
   doc.catalog.set(name('Metadata'), context.register(context.stream(packet, { Type: 'Metadata', Subtype: 'XML' })))
-  changes.push('Added PDF/A-2b identification and XMP metadata')
+  changes.push('Added PDF/A-2b identification and metadata')
 
   // The sRGB output intent, with the profile embedded.
   const profileRef = context.register(context.flateStream(profile, { N: 3 }))
@@ -166,13 +166,13 @@ export function makePdfA(doc: PDFDocument, profile: Uint8Array): string[] {
     })
   )
   doc.catalog.set(name('OutputIntents'), context.obj([intent]))
-  changes.push('Added the sRGB output intent')
+  changes.push('Added an sRGB color profile')
 
   // A file identifier is required.
   if (!context.trailerInfo.ID) {
     const id = PDFHexString.of([...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, '0')).join(''))
     context.trailerInfo.ID = context.obj([id, id])
-    changes.push('Added a file identifier')
+    changes.push('Added a unique file ID')
   }
   return changes
 }

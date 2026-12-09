@@ -153,12 +153,12 @@ export function editOutline(doc: PDFDocument, edit: OutlineEdit): void {
     let siblings = outlineKids(doc, parent)
     for (let depth = 0; depth < path.length - 1; depth += 1) {
       parentRef = siblings[path[depth]]
-      if (!parentRef) throw new Error('That bookmark no longer exists.')
+      if (!parentRef) throw new Error('That bookmark is no longer in the document. Check the bookmark list and try again.')
       parent = context.lookup(parentRef, PDFDict)
       siblings = outlineKids(doc, parent)
     }
     const index = path[path.length - 1]
-    if (!siblings[index]) throw new Error('That bookmark no longer exists.')
+    if (!siblings[index]) throw new Error('That bookmark is no longer in the document. Check the bookmark list and try again.')
     return { parentRef, parent, siblings, index }
   }
   const relink = (parentRef: PDFRef, parent: PDFDict, siblings: PDFRef[]): void => linkOutline(doc, parentRef, parent, siblings)
@@ -169,7 +169,7 @@ export function editOutline(doc: PDFDocument, edit: OutlineEdit): void {
       let parent = root
       for (const step of edit.parent) {
         const kids = outlineKids(doc, parent)
-        if (!kids[step]) throw new Error('That bookmark no longer exists.')
+        if (!kids[step]) throw new Error('That bookmark is no longer in the document. Check the bookmark list and try again.')
         parentRef = kids[step]
         parent = context.lookup(parentRef, PDFDict)
       }
@@ -353,6 +353,16 @@ export async function addTextLayer(doc: PDFDocument, pages: TextLayerPage[]): Pr
   return placed
 }
 
+/** The standard font an item asks for: its family, in the weight and slant it wants. */
+function standardFontOf(item: PageText): keyof typeof StandardFonts {
+  const family = item.font ?? 'Helvetica'
+  const bold = !!item.bold
+  const italic = !!item.italic
+  if (family === 'Times') return bold ? (italic ? 'TimesRomanBoldItalic' : 'TimesRomanBold') : italic ? 'TimesRomanItalic' : 'TimesRoman'
+  if (family === 'Courier') return bold ? (italic ? 'CourierBoldOblique' : 'CourierBold') : italic ? 'CourierOblique' : 'Courier'
+  return bold ? (italic ? 'HelveticaBoldOblique' : 'HelveticaBold') : italic ? 'HelveticaOblique' : 'Helvetica'
+}
+
 /** Standard fonts only draw Latin-1, so anything else becomes a question mark. */
 const latin = (text: string): string => text.replace(/[^\x20-\x7E\xA0-\xFF]/g, '?')
 
@@ -361,7 +371,19 @@ const latin = (text: string): string => text.replace(/[^\x20-\x7E\xA0-\xFF]/g, '
  * footers, watermarks and Bates numbers.
  */
 export async function stampText(doc: PDFDocument, options: StampTextOptions): Promise<void> {
-  const font = await doc.embedFont(StandardFonts.Helvetica)
+  // Every item has its own face (family, bold, italic); the same ones are embedded once.
+  const embedded = new Map<string, Awaited<ReturnType<PDFDocument['embedFont']>>>()
+  const itemFonts = await Promise.all(
+    options.items.map(async (item) => {
+      const name = standardFontOf(item)
+      let face = embedded.get(name)
+      if (!face) {
+        face = await doc.embedFont(StandardFonts[name])
+        embedded.set(name, face)
+      }
+      return face
+    })
+  )
   const pages = doc.getPages()
   const targets = options.pages ?? pages.map((_page, index) => index)
   const date = new Date().toLocaleDateString()
@@ -390,7 +412,7 @@ export async function stampText(doc: PDFDocument, options: StampTextOptions): Pr
         PsPos: PDFString.of(item.position)
       })
       page.pushOperators(PDFOperator.of(PDFOperatorNames.BeginMarkedContentSequence, [PDFName.of('Artifact'), properties as unknown as PDFName]))
-      drawDisplayedText(page, font, text, item, dw, dh, turn, w, h)
+      drawDisplayedText(page, itemFonts[itemIndex], text, item, dw, dh, turn, w, h)
       page.pushOperators(PDFOperator.of(PDFOperatorNames.EndMarkedContent))
     })
   })
@@ -427,13 +449,27 @@ function drawDisplayedText(
     opacity: item.opacity,
     rotate: degrees(item.angle + turn)
   })
+  if (item.underline) {
+    // A line a little below the baseline, turned with the text: along the text by its width, down by about an eighth of the size.
+    const turned = ((item.angle + turn) * Math.PI) / 180
+    const down = item.size * 0.14
+    const startX = userX + down * Math.sin(turned)
+    const startY = userY - down * Math.cos(turned)
+    page.drawLine({
+      start: { x: startX, y: startY },
+      end: { x: startX + width * Math.cos(turned), y: startY + width * Math.sin(turned) },
+      thickness: Math.max(0.5, item.size / 18),
+      color: rgb(item.color[0], item.color[1], item.color[2]),
+      opacity: item.opacity
+    })
+  }
 }
 
 /** Draws a picture on an unrotated page, filling the given box (displayed points from the top-left). */
 export async function addPicture(doc: PDFDocument, image: NewImage): Promise<void> {
   const page = doc.getPages()[image.page]
-  if (!page) throw new PdfError('invalid', 'The page does not exist.')
-  if (page.getRotation().angle % 360 !== 0) throw new PdfError('invalid', 'A picture cannot be added to a rotated page yet.')
+  if (!page) throw new PdfError('invalid', 'That page isn’t in the document. Go back and try again.')
+  if (page.getRotation().angle % 360 !== 0) throw new PdfError('invalid', 'Images can’t be added to rotated pages yet. Set the page’s rotation to 0° and try again.')
   const picture = image.format === 'jpg' ? await doc.embedJpg(image.data) : await doc.embedPng(image.data)
   const { height } = page.getSize()
   // A picture Fill & Sign puts down carries a mark, which is how it is told from the page's own pictures later.
@@ -448,8 +484,8 @@ type Page = ReturnType<PDFDocument['getPages']>[number]
 
 function unrotatedPage(doc: PDFDocument, index: number, what: string): Page {
   const page = doc.getPages()[index]
-  if (!page) throw new PdfError('invalid', 'The page does not exist.')
-  if (page.getRotation().angle % 360 !== 0) throw new PdfError('invalid', `${what} cannot be added to a rotated page yet.`)
+  if (!page) throw new PdfError('invalid', 'That page isn’t in the document. Go back and try again.')
+  if (page.getRotation().angle % 360 !== 0) throw new PdfError('invalid', `${what} can’t be added to a rotated page yet. Set the page’s rotation to 0° and try again.`)
   return page
 }
 
@@ -464,7 +500,7 @@ function userBox(page: Page, rect: PageRect): [number, number, number, number] {
 function actionFor(doc: PDFDocument, link: NewLink): PDFDict {
   if (link.url !== undefined) return doc.context.obj({ S: 'URI', URI: PDFString.of(link.url) }) as PDFDict
   const target = doc.getPages()[link.targetPage ?? 0]
-  if (!target) throw new PdfError('invalid', 'The page to go to does not exist.')
+  if (!target) throw new PdfError('invalid', 'The page this link points to isn’t in the document. Choose a different page.')
   return doc.context.obj({ S: 'GoTo', D: [target.ref, 'Fit'] }) as PDFDict
 }
 
@@ -496,7 +532,7 @@ export function addLink(doc: PDFDocument, link: NewLink): void {
 export function removeLink(doc: PDFDocument, pageIndex: number, rect: PageRect): void {
   const page = doc.getPages()[pageIndex]
   const annots = page?.node.Annots()
-  if (!page || !annots) throw new PdfError('nothing-to-do', 'The link was not found.')
+  if (!page || !annots) throw new PdfError('nothing-to-do', 'Couldn’t find that link. It may have been removed already.')
   const [left, bottom, right, top] = userBox(page, rect)
   for (let index = 0; index < annots.size(); index++) {
     const annotation = annots.lookupMaybe(index, PDFDict)
@@ -509,7 +545,7 @@ export function removeLink(doc: PDFDocument, pageIndex: number, rect: PageRect):
       return
     }
   }
-  throw new PdfError('nothing-to-do', 'The link was not found.')
+  throw new PdfError('nothing-to-do', 'Couldn’t find that link. It may have been removed already.')
 }
 
 /**
@@ -633,7 +669,7 @@ export async function addFormField(doc: PDFDocument, field: NewFormField): Promi
   } catch {
     // A form with a dangling entry cannot be listed; the name was made unique by the caller anyway.
   }
-  if (taken) throw new PdfError('invalid', `A field named ${field.name} already exists.`)
+  if (taken) throw new PdfError('invalid', `A field named “${field.name}” already exists. Choose a different name.`)
   const font = await doc.embedFont(StandardFonts.Helvetica)
   const [left, bottom, right, top] = userBox(page, field.rect)
   const box = { x: left, y: bottom, width: right - left, height: top - bottom, font, borderWidth: 1, borderColor: rgb(0.31, 0.31, 0.31) }

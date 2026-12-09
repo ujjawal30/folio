@@ -275,11 +275,12 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
   // With the Select tool, drawings, stamps, notes and measurements can be clicked, moved and resized in normal viewing too.
   const hitBoxes = tool === 'select'
 
-  // A click away from the selected annotation (and the bar and boxes that belong to it) puts the selection away.
+  // A click away from the selected annotation (and the bar, boxes and Inspector panel that belong to it) puts the selection away.
   useEffect(() => {
     if (!selectedId) return
     const onDown = (event: PointerEvent): void => {
-      if ((event.target as Element | null)?.closest('[data-annotation-ui]')) return
+      // The Inspector shows this annotation's own properties, so a click in it is a click on the annotation, not away from it.
+      if ((event.target as Element | null)?.closest('[data-annotation-ui], [data-frame="inspector"]')) return
       useMarkup.getState().patch(tabId, { selectedId: null })
     }
     document.addEventListener('pointerdown', onDown, true)
@@ -345,7 +346,8 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
       await addAnnotation(tabId, page, annotation, { data: image.data })
       finishTool()
     } catch (error) {
-      useWorkspace.getState().notify('error', `Could not add the stamp. ${String(error)}`)
+      const detail = (error instanceof Error ? error.message : String(error)).replace(/^Error:\s*/, '')
+      useWorkspace.getState().notify('error', `Couldn’t add the stamp. Try again. (${detail})`)
     }
   }
 
@@ -397,12 +399,16 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
         void placeStamp(point)
         break
       case 'fs-initials':
-        void placeSignature(point, 'initials').catch((error: unknown) => useWorkspace.getState().notify('error', `Could not add the initials. ${String(error)}`))
+        void placeSignature(point, 'initials').catch((error: unknown) => {
+          const detail = (error instanceof Error ? error.message : String(error)).replace(/^Error:\s*/, '')
+          useWorkspace.getState().notify('error', `Couldn’t add your initials. Try again. (${detail})`)
+        })
         break
       case 'fs-signature':
-        void placeSignature(point).catch((error: unknown) =>
-          useWorkspace.getState().notify('error', `Could not add the signature. ${String(error)}`)
-        )
+        void placeSignature(point).catch((error: unknown) => {
+          const detail = (error instanceof Error ? error.message : String(error)).replace(/^Error:\s*/, '')
+          useWorkspace.getState().notify('error', `Couldn’t add your signature. Try again. (${detail})`)
+        })
         break
     }
   }
@@ -455,7 +461,7 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
   const addMeasurement = (kind: MeasureKind, points: Position[]): void => {
     const scale = useMeasure.getState().scale
     if (!isValidScale(scale)) {
-      useWorkspace.getState().notify('error', 'Set the scale to numbers above zero first.')
+      useWorkspace.getState().notify('error', 'Enter a scale greater than zero, then try measuring again.')
       return
     }
     const { shape, label } = measurementAnnotations(kind, page, points, scale, style)
@@ -465,7 +471,7 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
         { page, annotation: shape },
         { page, annotation: label }
       ],
-      'Measure'
+      'Add measurement'
     )
   }
 
@@ -476,7 +482,7 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
     const points = current.points.filter((p, i, all) => i === 0 || Math.hypot(p.x - all[i - 1].x, p.y - all[i - 1].y) > 2)
     setDraftBoth(null)
     if (points.length < 3) {
-      useWorkspace.getState().notify('info', 'Click at least three corners, then double-click or press Enter to finish.')
+      useWorkspace.getState().notify('info', 'Click at least three points, then double-click or press Enter to finish.')
       return
     }
     addMeasurement(current.tool === 'measure-area' ? 'area' : 'perimeter', points)
@@ -754,7 +760,7 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
               key={annotation.id}
               data-annotation-ui
               role="button"
-              aria-label={`Annotation ${annotation.contents ?? ''}`}
+              aria-label={annotation.contents ? `Annotation: ${annotation.contents}` : 'Annotation'}
               className={mergeClasses(styles.box, movable && isSelected && styles.boxMovable, edge && hoverId === annotation.id && !isSelected && styles.hovered, isSelected && styles.selected)}
               style={{
                 // A drawn line is picked up by the line itself (see EdgeShapes); the box round it lets the pointer through.
@@ -826,7 +832,7 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
           key={editing.id}
           style={popoverAt(editing)}
           initial={editing.type === PdfAnnotationSubtype.REDACT ? ((editing as unknown as { overlayText?: string }).overlayText ?? '') : (editing.contents ?? '')}
-          placeholder={editing.type === PdfAnnotationSubtype.REDACT ? 'Overlay text, e.g. [REDACTED]' : 'Add a comment'}
+          placeholder={editing.type === PdfAnnotationSubtype.REDACT ? 'Overlay text, for example [REDACTED]' : 'Add a comment'}
           onSave={(text) => {
             void changeAnnotation(
               tabId,
@@ -926,7 +932,7 @@ function TextEditor({ area, scale, fontSize, color, initial, onCommit, onCancel 
       ref={ref}
       className={styles.editor}
       defaultValue={initial}
-      aria-label="Text"
+      aria-label="Text box"
       data-annotation-ui
       spellCheck={false}
       style={{
@@ -984,7 +990,7 @@ function CommentPopover({ style, initial, placeholder, onSave, onCancel, onDelet
       />
       <div className={classes.popoverActions}>
         <Button size="small" appearance="subtle" onClick={onDelete}>
-          Delete
+          Delete markup
         </Button>
         <span>
           <Button size="small" appearance="secondary" onClick={onCancel}>

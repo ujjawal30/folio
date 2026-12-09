@@ -19,25 +19,25 @@ export const PRESETS: Preset[] = [
   {
     id: 'lossless',
     title: 'No quality loss',
-    description: 'Images stay as they are. Only unused data is dropped and uncompressed streams are packed.',
+    description: 'Keeps images exactly as they are. Removes unused data and compresses the rest.',
     options: { maxImageSide: null, jpegQuality: null, deflateStreams: true }
   },
   {
     id: 'high',
     title: 'High quality (print)',
-    description: 'Images larger than 2800 pixels are scaled down and photographs are re-encoded at 85% quality.',
+    description: 'Shrinks images with a side longer than 2800 pixels and saves photos at 85% quality. Best for printing.',
     options: { maxImageSide: 2800, jpegQuality: 0.85, deflateStreams: true }
   },
   {
     id: 'balanced',
     title: 'Balanced',
-    description: 'Images larger than 1800 pixels are scaled down and photographs are re-encoded at 72% quality. Good for email.',
+    description: 'Shrinks images with a side longer than 1800 pixels and saves photos at 72% quality. Good for email.',
     options: { maxImageSide: 1800, jpegQuality: 0.72, deflateStreams: true }
   },
   {
     id: 'small',
     title: 'Smallest file (screen)',
-    description: 'Images larger than 1200 pixels are scaled down and photographs are re-encoded at 55% quality.',
+    description: 'Shrinks images with a side longer than 1200 pixels and saves photos at 55% quality. Smallest file, best for screens.',
     options: { maxImageSide: 1200, jpegQuality: 0.55, deflateStreams: true }
   }
 ]
@@ -56,7 +56,7 @@ export const COMPRESS_HIDDEN = {
 export function compressTab(tabId: string, presetId: PresetId, removeHidden: boolean): Promise<Outcome<{ report: CompressReport | null }>> {
   const name = useWorkspace.getState().documents[tabId]?.name ?? 'the document'
   return trackOutcome(`Reducing the size of ${name}`, tabId, () => compressNow(tabId, presetId, removeHidden), {
-    message: (outcome) => (!outcome.ok ? undefined : outcome.report ? `${Math.max(0, Math.round((1 - outcome.report.after / Math.max(1, outcome.report.before)) * 100))}% smaller` : 'Nothing could be made smaller')
+    message: (outcome) => (!outcome.ok ? undefined : outcome.report ? `${Math.max(0, Math.round((1 - outcome.report.after / Math.max(1, outcome.report.before)) * 100))}% smaller` : 'This file is already as small as it can get')
   })
 }
 
@@ -65,9 +65,9 @@ async function compressNow(
   presetId: PresetId,
   removeHidden: boolean
 ): Promise<Outcome<{ report: CompressReport | null }>> {
-  if (!guard(tabId, 'modify')) return { ok: false, message: 'Editing is not allowed on this document.' }
+  if (!guard(tabId, 'modify')) return { ok: false, message: 'The document owner has turned off editing. Open Protect > Protect with password and enter the owner password to unlock.' }
   const preset = PRESETS.find((candidate) => candidate.id === presetId)
-  if (!preset) return { ok: false, message: 'That setting does not exist.' }
+  if (!preset) return { ok: false, message: 'That compression level isn’t available. Choose another.' }
   let report: CompressReport | null = null
   const error = await runChange(tabId, 'Reduce file size', async (before, info) => {
     const result = await getEngine().compress(
@@ -83,11 +83,11 @@ async function compressNow(
   if (error) return failed(error)
   if (report) {
     const { protectionRemoved } = report as CompressReport
-    useWorkspace.getState().notify('info', 'File size reduced. Save the file to keep the change.')
+    useWorkspace.getState().notify('info', 'File size reduced. Save to keep the change.')
     if (protectionRemoved) {
       useWorkspace
         .getState()
-        .notify('warning', 'The password protection was removed from this file. Use Protect to set it again before saving.')
+        .notify('warning', 'Password protection was removed from this file. Open Protect > Protect with password before you save to add it back.')
     }
   }
   return { ok: true, report }

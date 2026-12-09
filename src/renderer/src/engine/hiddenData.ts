@@ -199,7 +199,7 @@ export function removeHiddenData(doc: PDFDocument, options: HiddenOptions): Hidd
     let streams = 0
     for (const dict of [...liveDictionaries(doc)]) if (dict.delete(name('Metadata'))) streams++
     if (before.infoFields > 0) removed.push(`Document information (${plural(before.infoFields, 'field')})`)
-    if (streams > 0) removed.push(`XMP metadata (${plural(streams, 'stream')})`)
+    if (streams > 0) removed.push(`Additional metadata (${plural(streams, 'item')})`)
   }
 
   if (options.attachments) {
@@ -218,7 +218,7 @@ export function removeHiddenData(doc: PDFDocument, options: HiddenOptions): Hidd
   if (options.scripts) {
     namesDictionary(doc)?.delete(name('JavaScript'))
     removeScripts(doc)
-    if (before.scripts > 0) removed.push(`JavaScript (${plural(before.scripts, 'action')})`)
+    if (before.scripts > 0) removed.push(`Scripts (${plural(before.scripts, 'action')})`)
   }
 
   if (options.appData) {

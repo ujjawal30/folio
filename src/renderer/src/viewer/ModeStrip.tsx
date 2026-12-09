@@ -4,6 +4,8 @@ import { Checkmark20Regular, ChevronDown16Regular, MoreHorizontal20Regular } fro
 import { getCommand, isEnabled, runCommand, useCommandContext, type CommandContext } from '../commands/registry'
 import type { ModeEntry, WorkbenchMode } from '../commands/modes'
 import { useReadAloud } from '../store/readAloud'
+import { clearObjectSelection } from '../store/objectedit'
+import { commitText } from '../store/textedit'
 import { useWorkspace, type ViewState } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
 import { motion, radius } from '../theme/tokens'
@@ -143,8 +145,13 @@ export function activateEntry(tabId: string, entry: ModeEntry, ctx: CommandConte
       pickViewTool(tabId, entry.action)
       break
     case 'form':
-      // The option forms live in the Edit tool's panel; opening one expands it there.
-      useWorkspace.getState().patchView(tabId, { leftPanel: 'edit', openForm: entry.form, readMode: false })
+      // The option forms live in the Edit tool's panel; opening one shows it there in place of the selection's controls, so the
+      // text being typed is written and the selection is let go first.
+      void commitText().then((done) => {
+        if (!done) return
+        clearObjectSelection()
+        useWorkspace.getState().patchView(tabId, { leftPanel: 'edit', openForm: entry.form, readMode: false })
+      })
       break
   }
 }
@@ -199,7 +206,7 @@ export function ModeStrip({ tabId, mode }: { tabId: string; mode: WorkbenchMode 
   const entryButton = (entry: ModeEntry): React.JSX.Element => {
     const on = isEntryOn(entry, view, reading)
     return (
-      <Tooltip key={entryKey(entry)} content={tooltipOf(entry)} relationship="label">
+      <Tooltip key={entryKey(entry)} content={tooltipOf(entry)} relationship="label" positioning="below">
         <button
           type="button"
           className={mergeClasses(styles.button, on && styles.pressed)}
@@ -248,7 +255,7 @@ export function ModeStrip({ tabId, mode }: { tabId: string; mode: WorkbenchMode 
     const shown = active ?? item.entries.find((entry) => entryKey(entry) === last[item.id]) ?? item.entries[0]
     return (
       <div key={item.id} className={styles.split} role="group" aria-label={item.label} data-split={item.id} data-group-entries={item.entries.map(entryKey).join(' ')}>
-        <Tooltip content={tooltipOf(shown)} relationship="label">
+        <Tooltip content={tooltipOf(shown)} relationship="label" positioning="below">
           <button
             type="button"
             className={mergeClasses(styles.button, styles.splitMain, !!active && styles.pressed)}
@@ -303,7 +310,7 @@ export function ModeStrip({ tabId, mode }: { tabId: string; mode: WorkbenchMode 
       {hidden.length > 0 && (
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Tooltip content="More tools" relationship="label">
+            <Tooltip content="More tools" relationship="label" positioning="below">
               <button type="button" className={styles.button} aria-label={`More ${mode.label} tools`} data-overflow="true" onMouseDown={keepFocus}>
                 <MoreHorizontal20Regular />
               </button>

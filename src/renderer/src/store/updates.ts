@@ -35,7 +35,7 @@ function receive(status: UpdateStatus): void {
   useUpdates.setState({ status })
   if (status.phase === 'ready' && status.version && status.version !== announced) {
     announced = status.version
-    useWorkspace.getState().notify('info', `Folio ${status.version} is ready to install.`, { label: 'Restart…', run: openUpdateSheet })
+    useWorkspace.getState().notify('info', `Folio ${status.version} is ready to install.`, { label: 'Restart to update', run: openUpdateSheet })
   }
 }
 

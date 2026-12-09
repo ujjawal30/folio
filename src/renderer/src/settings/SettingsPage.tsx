@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Checkbox, Field, makeStyles, mergeClasses, ProgressBar, Radio, RadioGroup, Select, Spinner, Switch, Text, tokens } from '@fluentui/react-components'
+import { Badge, Button, Checkbox, Field, makeStyles, mergeClasses, ProgressBar, Radio, RadioGroup, Select, Spinner, Switch, Text, tokens } from '@fluentui/react-components'
 import {
   Apps20Regular,
   ArrowDown16Regular,
@@ -9,13 +9,14 @@ import {
   Folder20Regular,
   Info20Regular,
   Keyboard20Regular,
+  LockClosed20Regular,
   PaintBrush20Regular,
   Ruler20Regular,
   Settings24Regular,
   ShieldCheckmark20Regular
 } from '@fluentui/react-icons'
 import appLogo from '@assets/folio.targetsize-256.png'
-import type { AccentSource, ThemeSource } from '@shared/ipc'
+import type { AccentSource, ThemeSource, UpdateStatus } from '@shared/ipc'
 import { toolById, visibleTools } from '@shared/tools'
 import { formatSince } from '../home/format'
 import { checkForUpdatesNow, openUpdateSheet, setAutoUpdate, useUpdates } from '../store/updates'
@@ -29,7 +30,7 @@ import { chooseAccentSource, chooseThemeSource, useAppearance } from '../theme/a
 import { FOLIO_ACCENT } from '../theme/brand'
 import { surfaces } from '../theme/surfaces'
 import { motion, radius, useDensity } from '../theme/tokens'
-import { Card, PageHeader, Sheet } from '../ui/index'
+import { PageHeader, Sheet } from '../ui/index'
 import { ShortcutsSection } from './ShortcutsSection'
 
 const useStyles = makeStyles({
@@ -116,23 +117,41 @@ const useStyles = makeStyles({
   swatch: { width: '16px', height: '16px', borderRadius: tokens.borderRadiusCircular, border: `1px solid ${tokens.colorNeutralStroke1}` },
   toolRow: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, minHeight: '36px' },
   toolName: { flex: 1, minWidth: 0 },
-  about: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXL },
-  logo: { width: '72px', height: '72px', objectFit: 'contain' },
-  compact: { padding: tokens.spacingHorizontalL },
+  aboutHeader: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalL },
+  aboutTitleRow: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
+  aboutHighlights: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+    gap: tokens.spacingHorizontalM,
+    marginTop: tokens.spacingVerticalXL
+  },
+  aboutHighlight: { display: 'flex', alignItems: 'flex-start', gap: tokens.spacingHorizontalS },
+  aboutHighlightIcon: { color: tokens.colorBrandForeground1, flexShrink: 0, marginTop: '2px' },
+  aboutDivided: { paddingTop: tokens.spacingVerticalXL, borderTop: `1px solid ${surfaces.stroke}` },
+  aboutDetails: {
+    display: 'grid',
+    gridTemplateColumns: '140px minmax(0, 1fr)',
+    rowGap: tokens.spacingVerticalS,
+    columnGap: tokens.spacingHorizontalM,
+    margin: 0
+  },
+  aboutTerm: { color: tokens.colorNeutralForeground3 },
+  aboutValue: { margin: 0, color: tokens.colorNeutralForeground1 },
+  logo: { width: '64px', height: '64px', objectFit: 'contain', flexShrink: 0 },
   bad: { color: tokens.colorStatusDangerForeground1 }
 })
 
-const UNIT_NAMES: Record<PageUnit, string> = { in: 'Inches', cm: 'Centimetres', mm: 'Millimetres', pt: 'Points' }
+const UNIT_NAMES: Record<PageUnit, string> = { in: 'Inches', cm: 'Centimeters', mm: 'Millimeters', pt: 'Points' }
 
 const TITLES: Record<SettingsSection, { title: string; blurb: string }> = {
-  appearance: { title: 'Appearance', blurb: 'How the window looks. Changes apply at once.' },
-  viewing: { title: 'Viewing', blurb: 'How a document opens. These apply to documents opened from now on.' },
-  units: { title: 'Units', blurb: 'Used for the page size on the page area and as the page side of the Measure scale.' },
-  tools: { title: 'Tools', blurb: 'The quick tasks on the Home page: up to four, in the order shown.' },
-  files: { title: 'Files', blurb: 'What Folio remembers between sessions.' },
-  shortcuts: { title: 'Shortcuts', blurb: 'Change the keys of a command. Press the keys you want after choosing Change.' },
-  trust: { title: 'Trust and signatures', blurb: 'Which signers count as trusted when a signature is checked.' },
-  about: { title: 'About Folio', blurb: '' }
+  appearance: { title: 'Appearance', blurb: 'Choose how Folio looks. Changes apply immediately.' },
+  viewing: { title: 'Viewing', blurb: 'Choose how documents open. Changes apply to documents you open from now on.' },
+  units: { title: 'Units', blurb: 'Used to show page sizes and for the page side of the Measure scale.' },
+  tools: { title: 'Tools', blurb: `Choose up to ${MAX_QUICK_ACTIONS} tools to show as quick tasks on Home.` },
+  files: { title: 'Files', blurb: 'Manage startup behavior and your recent files list.' },
+  shortcuts: { title: 'Shortcuts', blurb: 'Change the keyboard shortcut for any command. Select Change, then press the keys you want.' },
+  trust: { title: 'Trust and signatures', blurb: 'Choose which signers Folio trusts when it checks signatures.' },
+  about: { title: 'About', blurb: '' }
 }
 
 function Appearance(): React.JSX.Element {
@@ -147,13 +166,13 @@ function Appearance(): React.JSX.Element {
       <div className={styles.group}>
         <Text weight="semibold">Theme</Text>
         <RadioGroup value={appearance.themeSource} onChange={(_event, data) => void chooseThemeSource(data.value as ThemeSource)}>
-          <Radio value="system" label="Use my Windows setting" />
+          <Radio value="system" label="Match Windows" />
           <Radio value="light" label="Light" />
           <Radio value="dark" label="Dark" />
         </RadioGroup>
       </div>
       <div className={styles.group}>
-        <Text weight="semibold">Accent colour</Text>
+        <Text weight="semibold">Accent color</Text>
         <RadioGroup value={appearance.accentSource} onChange={(_event, data) => void chooseAccentSource(data.value as AccentSource)}>
           <Radio
             value="folio"
@@ -169,7 +188,7 @@ function Appearance(): React.JSX.Element {
             label={
               <span className={styles.accent}>
                 <span className={styles.swatch} style={{ backgroundColor: appearance.accent }} />
-                Use my Windows accent colour
+                Match Windows accent color
               </span>
             }
           />
@@ -178,11 +197,11 @@ function Appearance(): React.JSX.Element {
       <div className={styles.group}>
         <Switch checked={density === 'compact'} onChange={(_event, data) => setDensity(data.checked ? 'compact' : 'comfortable')} label="Compact spacing" />
         <Text size={200} className={styles.muted}>
-          Smaller controls and tighter lists, to fit more on the screen.
+          Smaller controls and tighter lists to fit more on screen.
         </Text>
         <Switch checked={reduceMotion} onChange={(_event, data) => change({ reduceMotion: data.checked })} label="Reduce motion" />
         <Text size={200} className={styles.muted}>
-          No animations. Folio already follows the Windows setting; this turns them off whatever it says.
+          Turns off animations. Folio already follows your Windows setting, and this overrides it.
         </Text>
       </div>
     </div>
@@ -197,8 +216,8 @@ function Viewing(): React.JSX.Element {
     <div className={styles.group}>
       <Field label="Zoom">
         <Select value={settings.defaultZoom} onChange={(_event, data) => change({ defaultZoom: data.value as DefaultZoom })}>
-          <option value="fit-width">Fit to width</option>
-          <option value="fit-page">Zoom to page level</option>
+          <option value="fit-width">Fit width</option>
+          <option value="fit-page">Fit page</option>
           <option value="actual">Actual size</option>
         </Select>
       </Field>
@@ -208,7 +227,7 @@ function Viewing(): React.JSX.Element {
           <option value="two">Two pages side by side</option>
         </Select>
       </Field>
-      <Checkbox checked={settings.showSizeBadge} onChange={(_event, data) => change({ showSizeBadge: data.checked === true })} label="Show the page size in the status bar" />
+      <Checkbox checked={settings.showSizeBadge} onChange={(_event, data) => change({ showSizeBadge: data.checked === true })} label="Show page size in the status bar" />
     </div>
   )
 }
@@ -217,7 +236,7 @@ function Units(): React.JSX.Element {
   const units = useSettings((s) => s.settings.units)
   const change = useSettings((s) => s.set)
   return (
-    <Field label="Page sizes and measuring">
+    <Field label="Measurement units">
       <Select
         value={units}
         onChange={(_event, data) => {
@@ -256,27 +275,27 @@ function ToolsSection(): React.JSX.Element {
           <Text className={styles.toolName}>{tool.title}</Text>
           <Button size="small" appearance="subtle" icon={<ArrowUp16Regular />} disabled={index === 0} aria-label={`Move ${tool.title} up`} onClick={() => move(tool.id, -1)} />
           <Button size="small" appearance="subtle" icon={<ArrowDown16Regular />} disabled={index === chosen.length - 1} aria-label={`Move ${tool.title} down`} onClick={() => move(tool.id, 1)} />
-          <Button size="small" appearance="subtle" onClick={() => toggle(tool.id)}>
+          <Button size="small" appearance="subtle" aria-label={`Remove ${tool.title} from Home`} onClick={() => toggle(tool.id)}>
             Remove
           </Button>
         </div>
       ))}
-      {chosen.length === 0 && <Text className={styles.muted}>Nothing chosen: Home shows no quick tasks.</Text>}
-      {full && <Text size={200}>Home shows {MAX_QUICK_ACTIONS} at most. Remove one to add another.</Text>}
+      {chosen.length === 0 && <Text className={styles.muted}>No quick tasks chosen. Home won’t show any.</Text>}
+      {full && <Text size={200}>Home can show up to {MAX_QUICK_ACTIONS}. Remove one to add another.</Text>}
       <Text weight="semibold" style={{ marginTop: tokens.spacingVerticalS }}>
         Add a tool
       </Text>
       {others.map((tool) => (
         <div key={tool.id} className={styles.toolRow} data-other={tool.id}>
           <Text className={styles.toolName}>{tool.title}</Text>
-          <Button size="small" appearance="subtle" onClick={() => setFull(!toggle(tool.id))}>
+          <Button size="small" appearance="subtle" aria-label={`Add ${tool.title} to Home`} onClick={() => setFull(!toggle(tool.id))}>
             Add
           </Button>
         </div>
       ))}
       <div>
         <Button size="small" onClick={reset}>
-          Reset to the usual three
+          Reset to default tools
         </Button>
       </div>
     </div>
@@ -293,13 +312,13 @@ function Files(): React.JSX.Element {
   const clearable = recents.filter((recent) => !recent.pinned).length
   return (
     <div className={styles.group}>
-      <Checkbox checked={restore} onChange={(_event, data) => change({ restoreSession: data.checked === true })} label="Reopen my documents when Folio starts" />
+      <Checkbox checked={restore} onChange={(_event, data) => change({ restoreSession: data.checked === true })} label="Reopen documents when Folio starts" />
       <div>
         <Text weight="semibold" block>
           Recent files
         </Text>
         <Text size={200} className={styles.muted} block>
-          {recents.length} remembered, {recents.length - clearable} of them starred. Clearing keeps the starred ones.
+          {recents.length} recent {recents.length === 1 ? 'file' : 'files'} ({recents.length - clearable} starred). Clearing keeps starred files.
         </Text>
         <Button style={{ marginTop: tokens.spacingVerticalS }} disabled={clearable === 0} onClick={() => setConfirming(true)}>
           Clear recent files…
@@ -325,34 +344,49 @@ function Files(): React.JSX.Element {
           </>
         }
       >
-        {clearable} recent {clearable === 1 ? 'file' : 'files'} will be forgotten, with their previews. The files themselves are not touched, and starred files stay.
+        This removes {clearable} recent {clearable === 1 ? 'file' : 'files'} and their previews from the list. Your files aren’t deleted, and starred files stay.
       </Sheet>
     </div>
   )
 }
 
-/** What the updater is doing, in a sentence, with the control that fits ("Check", or "Restart" once it is downloaded). */
+const QUIET_FAILURE_LINES = {
+  check: 'Folio couldn’t check for updates when it started. Choose Check for updates to try again.',
+  download: 'Folio couldn’t download the update when it started. Choose Check for updates to try again.'
+}
+
+/** The line for a resting updater: the last check found nothing, a start-up check failed quietly, or none has run. */
+function idleLine(status: UpdateStatus): string {
+  if (status.upToDate) return `Folio is up to date.${status.checkedAt ? ` Checked ${formatSince(status.checkedAt)}.` : ''}`
+  if (status.quietFailure) return QUIET_FAILURE_LINES[status.quietFailure]
+  return 'Not checked yet.'
+}
+
+/** What the updater is doing, in one sentence. */
+function updateStatusLine(status: UpdateStatus): string {
+  switch (status.phase) {
+    case 'unavailable':
+      return status.message ?? 'Updates aren’t available in this installation.'
+    case 'checking':
+      return 'Checking for updates…'
+    case 'downloading':
+      return `Downloading Folio ${status.version ?? ''}… ${status.percent ?? 0}%`
+    case 'ready':
+      return `Folio ${status.version ?? ''} is ready to install.`
+    case 'error':
+      return status.message ?? 'Couldn’t check for updates. Check your internet connection and try again.'
+    case 'idle':
+      return idleLine(status)
+  }
+}
+
+/** The updater's status line with the control that fits ("Check", or "Restart" once an update is downloaded). */
 function UpdatesGroup(): React.JSX.Element {
   const styles = useStyles()
   const status = useUpdates((s) => s.status)
   if (!status) return <div className={styles.group} />
   const busy = status.phase === 'checking' || status.phase === 'downloading'
-  const line =
-    status.phase === 'unavailable'
-      ? (status.message ?? 'Updates are not available here.')
-      : status.phase === 'checking'
-        ? 'Checking for updates…'
-        : status.phase === 'downloading'
-          ? `Downloading Folio ${status.version ?? ''}… ${status.percent ?? 0}%`
-          : status.phase === 'ready'
-            ? `Folio ${status.version ?? ''} is ready to install.`
-            : status.phase === 'error'
-              ? (status.message ?? 'The update check failed.')
-              : status.upToDate
-                ? `Folio is up to date.${status.checkedAt ? ` Checked ${formatSince(status.checkedAt)}.` : ''}`
-                : status.autoCheck
-                  ? 'Folio looks for updates each time it starts.'
-                  : 'Folio does not check for updates by itself.'
+  const line = updateStatusLine(status)
   return (
     <div className={styles.group} data-updates data-update-phase={status.phase}>
       <div>
@@ -379,7 +413,7 @@ function UpdatesGroup(): React.JSX.Element {
         checked={status.autoCheck}
         disabled={status.phase === 'unavailable'}
         onChange={(_event, data) => void setAutoUpdate(data.checked === true)}
-        label="Look for updates when Folio starts"
+        label="Check for updates when Folio starts"
       />
     </div>
   )
@@ -389,21 +423,70 @@ function About(): React.JSX.Element {
   const styles = useStyles()
   return (
     <div className={styles.stack}>
-      <div className={styles.about}>
-        <img src={appLogo} alt="" className={styles.logo} />
-        <div>
-          <Text size={600} weight="semibold" block>
-            Folio
-          </Text>
-          <Text className={styles.muted} block>
-            Version {window.api.appVersion}
-          </Text>
-          <Text className={styles.muted} block style={{ marginTop: tokens.spacingVerticalS }}>
-            A PDF viewer and editor for Windows. Pages are drawn by PDFium; your files stay on this PC.
-          </Text>
+      <div>
+        <div className={styles.aboutHeader}>
+          <img src={appLogo} alt="" className={styles.logo} />
+          <div>
+            <div className={styles.aboutTitleRow}>
+              <Text size={600} weight="semibold">
+                Folio
+              </Text>
+              {window.api.appVersion && (
+                <Badge shape="rounded" appearance="tint" color="brand">
+                  Version {window.api.appVersion}
+                </Badge>
+              )}
+            </div>
+            <Text className={styles.muted} block style={{ marginTop: tokens.spacingVerticalXXS }}>
+              View, edit, fill, sign and redact PDF files.
+            </Text>
+          </div>
+        </div>
+        <div className={styles.aboutHighlights}>
+          <div className={styles.aboutHighlight}>
+            <ShieldCheckmark20Regular className={styles.aboutHighlightIcon} />
+            <div>
+              <Text size={300} weight="semibold" block>
+                Private by design
+              </Text>
+              <Text size={200} className={styles.muted}>
+                Your PDFs stay on this PC and aren’t uploaded anywhere.
+              </Text>
+            </div>
+          </div>
+          <div className={styles.aboutHighlight}>
+            <LockClosed20Regular className={styles.aboutHighlightIcon} />
+            <div>
+              <Text size={300} weight="semibold" block>
+                Runs locally
+              </Text>
+              <Text size={200} className={styles.muted}>
+                Everything from reading to digital signing runs on your PC.
+              </Text>
+            </div>
+          </div>
         </div>
       </div>
-      <UpdatesGroup />
+      <div className={styles.aboutDivided}>
+        <UpdatesGroup />
+      </div>
+      <div className={mergeClasses(styles.group, styles.aboutDivided)}>
+        <Text weight="semibold">Details</Text>
+        <dl className={styles.aboutDetails}>
+          <dt className={styles.aboutTerm}>
+            <Text size={300}>Author</Text>
+          </dt>
+          <dd className={styles.aboutValue}>
+            <Text size={300}>Ujjawal Gupta</Text>
+          </dd>
+          <dt className={styles.aboutTerm}>
+            <Text size={300}>License</Text>
+          </dt>
+          <dd className={styles.aboutValue}>
+            <Text size={300}>MIT License</Text>
+          </dd>
+        </dl>
+      </div>
     </div>
   )
 }
@@ -438,6 +521,7 @@ export function SettingsPage({ tabId }: { tabId?: string }): React.JSX.Element {
   const styles = useStyles()
   const section = useSettingsPage((s) => s.section)
   const reset = useSettings((s) => s.reset)
+  const [confirmingReset, setConfirmingReset] = useState(false)
   const settingsTabId = useWorkspace((s) => tabId ?? s.tabs.find((tab) => tab.kind === 'settings')?.id)
   const Body = SECTION_BODY[section]
   const head = TITLES[section]
@@ -446,7 +530,7 @@ export function SettingsPage({ tabId }: { tabId?: string }): React.JSX.Element {
       <PageHeader
         icon={<Settings24Regular />}
         title="Settings"
-        description="Appearance, viewing, shortcuts and preferences"
+        description="Appearance, viewing, shortcuts and more"
         onClose={settingsTabId ? () => void requestCloseTab(settingsTabId) : undefined}
       />
       <div className={styles.workspace}>
@@ -472,8 +556,8 @@ export function SettingsPage({ tabId }: { tabId?: string }): React.JSX.Element {
             <button
               type="button"
               className={styles.navItem}
-              onClick={reset}
-              title="Puts the viewing, units, shortcut and motion settings back (theme and window layout are kept)"
+              onClick={() => setConfirmingReset(true)}
+              title="Restores viewing, units, shortcut and motion settings to their defaults. Theme and window layout stay as they are."
             >
               <span className={styles.navIcon} aria-hidden>
                 <ArrowReset20Regular />
@@ -494,12 +578,34 @@ export function SettingsPage({ tabId }: { tabId?: string }): React.JSX.Element {
                 </Text>
               )}
             </div>
-            <Card hero padded className={styles.compact} data-section-body={section}>
+            <div data-section-body={section}>
               <Body />
-            </Card>
+            </div>
           </div>
         </div>
       </div>
+      <Sheet
+        open={confirmingReset}
+        onClose={() => setConfirmingReset(false)}
+        title="Reset settings?"
+        size="sm"
+        actions={
+          <>
+            <Button
+              appearance="primary"
+              onClick={() => {
+                setConfirmingReset(false)
+                reset()
+              }}
+            >
+              Reset
+            </Button>
+            <Button onClick={() => setConfirmingReset(false)}>Cancel</Button>
+          </>
+        }
+      >
+        This restores viewing, units, shortcut and motion settings to their defaults. Your theme and window layout stay as they are.
+      </Sheet>
     </div>
   )
 }

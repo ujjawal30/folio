@@ -7,7 +7,7 @@ import { preparePicture } from './imageedit'
 import { runChange } from './pages'
 import { guard } from './permissions'
 import { editArea, rewriteBlock, type BlockPatch } from './textedit'
-import { useWorkspace } from './workspace'
+import { closeEditForm, useWorkspace } from './workspace'
 import { arrange, type Arrangement } from './formauthor'
 
 // What is selected on a page in Edit mode: shapes, lines, pictures and text blocks, together. Changing the selection (moving,
@@ -53,6 +53,7 @@ const hereOf = (tabId: string, page: number): ObjectSelection | null => {
 }
 
 export function selectItems(tabId: string, page: number, objects: PageObject[], blocks: TextBlock[]): void {
+  if (objects.length + blocks.length > 0) closeEditForm(tabId)
   useObjectEdit.setState({ selection: objects.length + blocks.length === 0 ? null : { tabId, page, engineId: engineIdOf(tabId), objects, blocks } })
 }
 
@@ -136,7 +137,7 @@ export function matchBlocks(blocks: TextBlock[], targets: { text: string; box: P
 }
 
 function failure(error: Error, what: string): void {
-  useWorkspace.getState().notify('error', `${what} ${error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`)
+  useWorkspace.getState().notify('error', `${what} (${error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')})`)
 }
 
 interface Plan {
@@ -184,7 +185,7 @@ async function change(tabId: string, page: number, objects: PageObject[], blocks
       return { data, password: current.password }
     })
     if (error) {
-      failure(error, `Could not ${plan.label.toLowerCase()}.`)
+      failure(error, `Couldn’t ${plan.label.toLowerCase()}. Try again.`)
       return false
     }
     for (const note of notes) useWorkspace.getState().notify('warning', note)
@@ -362,13 +363,13 @@ export async function replaceImage(tabId: string): Promise<boolean> {
       return { data: result.data, password: info.password }
     })
     if (error) {
-      failure(error, 'Could not replace the image.')
+      failure(error, 'Couldn’t replace the image. Try again.')
       return false
     }
     useObjectEdit.setState({ selection: null, pending: { tabId, page: selection.page, targets: [{ ...object, ...rect, angle: 0 }], blocks: [] } })
     return true
   } catch (error) {
-    failure(error instanceof Error ? error : new Error(String(error)), 'Could not replace the image.')
+    failure(error instanceof Error ? error : new Error(String(error)), 'Couldn’t replace the image. Try again.')
     return false
   } finally {
     useObjectEdit.setState({ busy: false })

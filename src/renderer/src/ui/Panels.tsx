@@ -28,20 +28,23 @@ const useStyles = makeStyles({
     borderBottom: `1px solid ${surfaces.stroke}`
   },
   title: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: 0 },
+  titleIcon: { display: 'inline-flex', flexShrink: 0, color: tokens.colorBrandForeground1 },
   section: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, padding: `${tokens.spacingVerticalM} ${density.pad}` },
   sectionDivider: { borderBottom: `1px solid ${surfaces.stroke}` },
+  sectionTitleRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacingHorizontalS, minHeight: '24px' },
   description: { color: tokens.colorNeutralForeground3 },
   apply: {
     position: 'sticky',
     bottom: 0,
     display: 'flex',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalS,
     padding: `${tokens.spacingVerticalM} ${density.pad}`,
     backgroundColor: surfaces.inspector,
     borderTop: `1px solid ${surfaces.stroke}`
   },
+  applyRow: { display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: tokens.spacingHorizontalS },
+  applyNote: { color: tokens.colorNeutralForeground3 },
   kbd: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -125,14 +128,17 @@ export function PageHeader({
   )
 }
 
-/** The title row of a docked panel (Navigator, Inspector): optional back arrow, title, actions, and a close button. */
+/** The title row of a docked panel (Navigator, Inspector): optional back arrow, the panel's icon, title, actions, and a close button. */
 export function PanelHeader({
   title,
+  icon,
   onBack,
   onClose,
   actions
 }: {
   title: string
+  /** The panel's own icon (its tool's), drawn plain before the title. Every panel has one, so the title bars read alike. */
+  icon?: React.ReactElement
   onBack?: () => void
   onClose?: () => void
   actions?: React.ReactNode
@@ -141,6 +147,11 @@ export function PanelHeader({
   return (
     <div className={styles.header}>
       {onBack && <Button size="small" appearance="subtle" icon={<ArrowLeft20Regular />} aria-label="Back" onClick={onBack} />}
+      {icon && (
+        <span className={styles.titleIcon} aria-hidden="true">
+          {icon}
+        </span>
+      )}
       <Text as="h2" size={400} weight="semibold" className={styles.title}>
         {title}
       </Text>
@@ -155,20 +166,26 @@ export function FormSection({
   title,
   description,
   last,
+  actions,
   children
 }: {
   title?: string
   description?: string
   last?: boolean
+  /** A control at the right of the title (the gear that opens a section's defaults). */
+  actions?: React.ReactNode
   children: React.ReactNode
 }): React.JSX.Element {
   const styles = useStyles()
   return (
     <section className={mergeClasses(styles.section, !last && styles.sectionDivider)} aria-label={title}>
       {title && (
-        <Text weight="semibold" size={300}>
-          {title}
-        </Text>
+        <div className={styles.sectionTitleRow}>
+          <Text weight="semibold" size={300}>
+            {title}
+          </Text>
+          {actions}
+        </div>
       )}
       {description && (
         <Text size={200} className={styles.description}>
@@ -188,7 +205,9 @@ export function ApplyBar({
   cancelLabel = 'Cancel',
   disabled,
   busy,
-  extra
+  extra,
+  summary,
+  disabledReason
 }: {
   onApply: () => void
   onCancel?: () => void
@@ -198,20 +217,32 @@ export function ApplyBar({
   busy?: boolean
   /** A secondary action at the left of the bar (for example Remove protection). */
   extra?: React.ReactNode
+  /** One line on what the button will do ("Adds to all 3 pages"). */
+  summary?: string
+  /** One line on why the button is disabled; it replaces the summary while it is. */
+  disabledReason?: string
 }): React.JSX.Element {
   const styles = useStyles()
+  const note = disabled && disabledReason ? disabledReason : summary
   return (
     <div className={styles.apply}>
-      {extra && <div style={{ marginRight: 'auto' }}>{extra}</div>}
-      {busy && <Spinner size="tiny" />}
-      {onCancel && (
-        <Button onClick={onCancel} disabled={busy}>
-          {cancelLabel}
-        </Button>
+      {note && (
+        <Text size={200} className={styles.applyNote} role="status" data-apply-note>
+          {note}
+        </Text>
       )}
-      <Button appearance="primary" onClick={onApply} disabled={disabled || busy}>
-        {applyLabel}
-      </Button>
+      <div className={styles.applyRow}>
+        {extra && <div style={{ marginRight: 'auto' }}>{extra}</div>}
+        {busy && <Spinner size="tiny" />}
+        {onCancel && (
+          <Button onClick={onCancel} disabled={busy}>
+            {cancelLabel}
+          </Button>
+        )}
+        <Button appearance="primary" onClick={onApply} disabled={disabled || busy}>
+          {applyLabel}
+        </Button>
+      </div>
     </div>
   )
 }

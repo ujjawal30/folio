@@ -37,8 +37,8 @@ export interface ToolDefinition {
   /** The colour of the tool's icon on the All tools page. */
   accent: string
   landing: ToolLanding
-  /** What the tool's button says on the All tools page: "Open" for a tool with its own view, "Select a file" for one that goes straight to choosing a file. */
-  button: 'Open' | 'Select a file'
+  /** What the tool's button says on the All tools page: "Open" for a tool with its own view, "Choose a file" for one that goes straight to choosing a file. */
+  button: 'Open' | 'Choose a file'
   /** Kept out of the grids and search (it is reached from another tool's panel). */
   hidden?: boolean
   /** The tool's left panel. */
@@ -51,9 +51,9 @@ export const TOOL_CATEGORIES: { id: ToolCategory; title: string }[] = [
   { id: 'edit', title: 'Edit' },
   { id: 'convert', title: 'Convert' },
   { id: 'create', title: 'Create' },
-  { id: 'esign', title: 'E-Sign' },
+  { id: 'esign', title: 'E-sign' },
   { id: 'protect', title: 'Protect' },
-  { id: 'review', title: 'Share and review' },
+  { id: 'review', title: 'Comment and review' },
   { id: 'prepare', title: 'Prepare' }
 ]
 
@@ -70,23 +70,23 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'edit',
     title: 'Edit a PDF',
-    description: 'Retype lines of text in a PDF',
+    description: 'Edit text, images, links, watermarks, headers and footers',
     category: 'edit',
     requiresDoc: true,
     accent: PINK,
     landing: 'panel',
     button: 'Open',
-    headline: 'Edit text and add headers, footers, watermarks and page numbers.',
+    headline: 'Edit text and add images, links, watermarks, headers and footers.',
     panel: [
       {
-        title: 'MODIFY PAGE',
+        title: 'Modify page',
         items: [{ command: 'pages.rotateCw' }, { command: 'pages.insertFromFile' }, { command: 'pages.delete' }, { command: 'pages.extract' }, { command: 'tool.organize', label: 'Organize pages' }]
       },
       {
-        title: 'ADD CONTENT',
-        items: [{ command: 'edit.addText', label: 'Text' }, { command: 'edit.image', label: 'Image' }, { form: 'header-footer', label: 'Header and footer' }, { form: 'watermark', label: 'Watermark' }, { form: 'link', label: 'Link' }, { form: 'bates', label: 'Bates numbering' }, { form: 'button', label: 'Button' }, { form: 'attach', label: 'Attach file' }, { form: 'background', label: 'Background' }]
+        title: 'Add content',
+        items: [{ command: 'edit.addText', label: 'Text' }, { command: 'edit.image', label: 'Image' }, { form: 'header-footer', label: 'Header and footer' }, { form: 'watermark', label: 'Watermark' }, { form: 'link', label: 'Add link' }, { form: 'bates', label: 'Bates numbering' }, { form: 'button', label: 'Add button' }, { form: 'attach', label: 'Attach file' }, { form: 'background', label: 'Background' }]
       },
-      { title: 'OTHER OPTIONS', items: [{ command: 'tool.combine' }, { command: 'tool.redact' }, { command: 'tool.prepare-form' }] }
+      { title: 'Other options', items: [{ command: 'tool.combine' }, { command: 'tool.redact' }, { command: 'tool.prepare-form' }] }
     ]
   },
   {
@@ -124,10 +124,10 @@ export const TOOLS: ToolDefinition[] = [
     accent: TEAL,
     landing: 'panel',
     button: 'Open',
-    headline: 'Turn a PDF into a Word, Excel or PowerPoint file, text or pictures.',
+    headline: 'Turn a PDF into a Word, Excel or PowerPoint file, text or images.',
     panel: [
       {
-        title: 'EXPORT PDF TO',
+        title: 'Export PDF to',
         items: [{ command: 'export.word' }, { command: 'export.powerpoint' }, { command: 'export.excel' }, { command: 'export.images' }, { command: 'export.text' }]
       },
       { title: 'OTHER OPTIONS', items: [{ command: 'tool.convert-to-pdf' }, { command: 'tool.compress' }, { command: 'tool.scan-ocr' }] }
@@ -136,28 +136,28 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'convert-to-pdf',
     title: 'Convert to PDF',
-    description: 'Make a PDF from a picture, text, web page or Office file',
+    description: 'Make a PDF from an image, text, web page or Office file',
     category: 'convert',
     requiresDoc: false,
     accent: RED,
     landing: 'wizard',
-    button: 'Select a file'
+    button: 'Choose a file'
   },
   {
     id: 'compress',
-    title: 'Compress a PDF',
-    description: 'Reduce the size of your PDF file',
+    title: 'Reduce file size',
+    description: 'Compress your PDF to make the file smaller',
     category: 'convert',
     requiresDoc: true,
     accent: RED,
     landing: 'panel',
     button: 'Open',
     headline: 'Reduce your PDF file size and control image settings.',
-    panel: [{ title: 'REDUCE FILE SIZE', items: [{ form: 'compress', label: 'Single file', open: true }] }]
+    panel: [{ title: 'Reduce file size', items: [{ form: 'compress', label: 'Single file', open: true }] }]
   },
   {
     id: 'scan-ocr',
-    title: 'Scan & OCR',
+    title: 'Scan and recognize text',
     description: 'Turn scans into searchable PDFs',
     category: 'convert',
     requiresDoc: false,
@@ -189,7 +189,7 @@ export const TOOLS: ToolDefinition[] = [
 
   {
     id: 'fill-sign',
-    title: 'Fill & Sign',
+    title: 'Fill and sign',
     description: 'Fill in forms and sign documents',
     category: 'esign',
     requiresDoc: true,
@@ -197,7 +197,7 @@ export const TOOLS: ToolDefinition[] = [
     landing: 'panel',
     button: 'Open',
     headline: 'Fill in forms and sign them.',
-    panel: [{ title: 'FILL AND SIGN YOURSELF', items: [{ command: 'esign.fill' }] }]
+    panel: [{ title: 'Fill and sign', items: [{ command: 'esign.fill' }] }]
   },
 
   {
@@ -221,16 +221,16 @@ export const TOOLS: ToolDefinition[] = [
     accent: PINK,
     landing: 'panel',
     button: 'Open',
-    headline: 'Permanently delete sensitive content and hidden data.',
+    headline: 'Permanently remove sensitive content and hidden data.',
     panel: [
       { items: [{ command: 'redact.mark', label: 'Redact text and images' }, { form: 'redact-find', label: 'Find text and redact' }, { form: 'redact-apply', label: 'Apply redactions' }] },
-      { items: [{ form: 'sanitize', label: 'Sanitize document' }] }
+      { items: [{ form: 'sanitize', label: 'Remove hidden information' }] }
     ]
   },
   {
     id: 'certificates',
-    title: 'Use a certificate',
-    description: 'Sign documents with a digital ID and check signatures',
+    title: 'Sign with a digital ID',
+    description: 'Sign with a digital ID and check signatures in a PDF',
     category: 'protect',
     requiresDoc: true,
     accent: TEAL,
@@ -242,7 +242,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'sanitize',
     title: 'Remove hidden information',
-    description: 'Clear metadata, attachments, comments and scripts',
+    description: 'Remove metadata, attachments, comments and scripts',
     category: 'protect',
     requiresDoc: true,
     accent: BLUE,
@@ -254,24 +254,24 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'comment',
     title: 'Add comments',
-    description: 'Add highlights, sticky notes and markup',
+    description: 'Add highlights, notes and markup',
     category: 'review',
     requiresDoc: true,
     accent: YELLOW,
     landing: 'panel',
-    button: 'Select a file'
+    button: 'Choose a file'
   },
   {
     id: 'stamp',
     title: 'Add a stamp',
-    description: "Add stamps such as 'Approved' or 'Draft'",
+    description: 'Add stamps such as Approved or Draft',
     category: 'review',
     requiresDoc: true,
     accent: PURPLE,
     landing: 'panel',
     button: 'Open',
     headline: 'Add stamps such as Approved or Draft.',
-    panel: [{ items: [{ form: 'stamp', label: 'Stamps palette', open: true }, { form: 'bates', label: 'Bates numbering' }] }]
+    panel: [{ items: [{ form: 'stamp', label: 'Stamps', open: true }, { form: 'bates', label: 'Bates numbering' }] }]
   },
   {
     id: 'compare',
@@ -294,7 +294,7 @@ export const TOOLS: ToolDefinition[] = [
     landing: 'panel',
     button: 'Open',
     headline: 'Check a PDF against PDF/A and convert it for long-term storage.',
-    panel: [{ title: 'ARCHIVING', items: [{ command: 'save.pdfa', label: 'Check and convert to PDF/A…' }] }]
+    panel: [{ title: 'Archiving', items: [{ command: 'save.pdfa', label: 'Check and convert to PDF/A…' }] }]
   },
   {
     id: 'measure',

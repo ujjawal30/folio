@@ -76,7 +76,7 @@ export function SignatureList({ tabId, hasDocument }: { tabId: string; hasDocume
               }
             }}
           >
-            <img className={styles.picture} src={item.dataUrl} alt={`Saved ${noun}`} />
+            <img className={styles.picture} src={item.dataUrl} alt={`Saved ${noun} ${index + 1}`} />
             <Tooltip content={`Remove this ${noun}`} relationship="label">
               <Button
                 className={styles.remove}
@@ -108,7 +108,7 @@ export function SignatureList({ tabId, hasDocument }: { tabId: string; hasDocume
         {section('signature', 'signature')}
         {section('initials', 'initials')}
         <Text size={200} className={styles.note}>
-          Kept on this computer only. They are pictures, not certified digital signatures.
+          Saved on this computer only. These are images of your signature and initials, not certified digital signatures.
         </Text>
       </div>
     </FormSection>

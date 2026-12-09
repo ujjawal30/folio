@@ -17,6 +17,7 @@ import * as outline from './store/outline'
 import * as pdfa from './store/pdfa'
 import * as signing from './store/signing'
 import * as textedit from './store/textedit'
+import * as textFonts from './viewer/textFonts'
 import * as imageedit from './store/imageedit'
 import * as objectedit from './store/objectedit'
 import * as content from './store/content'
@@ -45,19 +46,22 @@ import * as errorsStore from './store/errors'
 import * as preferencesStore from './store/preferences'
 import * as shortcutOverrides from './commands/shortcutOverrides'
 import * as quickActionsStore from './store/quickActions'
-import * as updateStore from './store/updates'
+import * as updatesStore from './store/updates'
 import * as uiSpecimen from './ui/Specimen'
 import * as paletteItems from './palette/items'
 import * as paletteShortcuts from './palette/shortcuts'
 
 // Test harness hook: lets automated runs drive the engine and store (FOLIO_TEST=1 only).
 if (window.api.testMode) {
-  Object.assign(window, { __studio: { engine: getEngine(), workspace: useWorkspace, markup: useMarkup, actions, edits, pages, security, redaction, compress, ocr, scan, convert, exportStore, compare, pdfa, signing, textedit, imageedit, objectedit, content, formauthor, measure, outline, commands, signatureStore, frame, menus, modes, commandIcons, sharedTools, annotationFactory, markupFns, tabsStore, sessionStore, paletteStore, paletteItems, paletteShortcuts, activityStore, errorsStore, preferencesStore, shortcutOverrides, quickActionsStore, updateStore, uiSpecimen } })
+  Object.assign(window, { __studio: { engine: getEngine(), workspace: useWorkspace, markup: useMarkup, actions, edits, pages, security, redaction, compress, ocr, scan, convert, exportStore, compare, pdfa, signing, textedit, textFonts, imageedit, objectedit, content, formauthor, measure, outline, commands, signatureStore, frame, menus, modes, commandIcons, sharedTools, annotationFactory, markupFns, tabsStore, sessionStore, paletteStore, paletteItems, paletteShortcuts, activityStore, errorsStore, preferencesStore, shortcutOverrides, quickActionsStore, updatesStore, uiSpecimen } })
 }
 
 initDensity()
 
 performance.mark('folio:before-render')
+// List the installed fonts early, so the text editor can match a PDF's fonts to them the first time a block is clicked.
+window.setTimeout(() => void textFonts.fontsReady(), 1500)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

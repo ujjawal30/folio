@@ -56,7 +56,7 @@ export function InfoBar({
       {(actions || onDismiss) && (
         <div className={styles.actions}>
           {actions}
-          {onDismiss && <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label="Dismiss" onClick={onDismiss} />}
+          {onDismiss && <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label="Dismiss message" onClick={onDismiss} />}
         </div>
       )}
     </div>

@@ -66,7 +66,8 @@ export const IPC = {
   updateSetAuto: 'update:set-auto',
   updateChanged: 'update:changed',
   updateTestSet: 'update:test-set',
-  updateTestInstalls: 'update:test-installs'
+  updateTestInstalls: 'update:test-installs',
+  updateTestFail: 'update:test-fail'
 } as const
 
 /** Where the app is in the update cycle. */
@@ -98,12 +99,16 @@ export interface UpdateStatus {
   checkedAt?: number
   /** After a check that found nothing newer. */
   upToDate?: boolean
+  /** The check Folio ran by itself at start-up failed, quietly: which step failed. Cleared by the next check. */
+  quietFailure?: 'check' | 'download' | null
 }
 
 /** A TrueType font installed in Windows; `id` is what `readSystemFont` takes. */
 export interface SystemFont {
   id: number
   family: string
+  /** The font's PostScript name (what a PDF calls it, such as "Arial-BoldMT"), or "" when it has none. */
+  postscript: string
   bold: boolean
   italic: boolean
 }
@@ -395,8 +400,8 @@ export interface FolioApi {
   closeNow(): void
   /** Asks for image files (PNG, JPEG, GIF, BMP, WebP). */
   openImagesDialog(): Promise<ImageFile[]>
-  /** Asks for any files to attach to a document (each up to 50 MB). */
-  chooseAttachments(): Promise<ImageFile[]>
+  /** Asks for any files to attach to a document (each up to 50 MB). `tooLarge` names the chosen files that were over the limit and left out. */
+  chooseAttachments(): Promise<{ files: ImageFile[]; tooLarge: string[] }>
   /** Language tags Windows can recognise text in, such as "en-US". Empty when text recognition is unavailable. */
   ocrLanguages(): Promise<string[]>
   /** Recognises the text on each PNG image. Rejects with "cancelled" when `ocrCancel` was called. */
@@ -483,4 +488,6 @@ export interface FolioApi {
   testSetUpdateStatus(status: Partial<UpdateStatus>): Promise<UpdateStatus>
   /** Test harness only: how many times an install was asked for (the test app does not really install). */
   testUpdateInstalls(): Promise<number>
+  /** Test harness only: reports a failed step (as if the updater had raised an error with this text). */
+  testUpdateFail(stage: 'check' | 'download', manual: boolean, text: string): Promise<UpdateStatus>
 }

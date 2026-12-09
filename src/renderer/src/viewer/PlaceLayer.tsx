@@ -51,7 +51,7 @@ export function PlaceLayer({ tabId, page, scale }: { tabId: string; page: number
     let rect: PageRect = { x: Math.min(area.x0, area.x1), y: Math.min(area.y0, area.y1), width: Math.abs(area.x1 - area.x0), height: Math.abs(area.y1 - area.y0) }
     if (rect.width < MIN || rect.height < MIN) {
       if (placing.kind === 'link') {
-        useWorkspace.getState().notify('info', 'Drag a rectangle where the link should be.')
+        useWorkspace.getState().notify('info', 'Drag on the page to draw the link area.')
         return
       }
       rect = {

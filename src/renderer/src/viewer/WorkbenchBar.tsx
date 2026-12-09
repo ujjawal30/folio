@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Button, makeStyles, mergeClasses, Menu, MenuList, MenuPopover, MenuTrigger, tokens, Tooltip } from '@fluentui/react-components'
+import { Button, makeStyles, mergeClasses, tokens, Tooltip } from '@fluentui/react-components'
 import {
   ArrowExport20Regular,
   ArrowRedo20Regular,
@@ -9,7 +9,6 @@ import {
   Edit20Regular,
   Eye20Regular,
   Highlight20Regular,
-  MoreHorizontal20Regular,
   PanelRight20Regular,
   Print20Regular,
   Save20Regular,
@@ -17,14 +16,12 @@ import {
   ShieldLock20Regular
 } from '@fluentui/react-icons'
 import { MODES, type WorkbenchModeId } from '../commands/modes'
-import type { MenuNode } from '../commands/menus'
 import { getCommand, isEnabled, runCommand, useCommandContext } from '../commands/registry'
 import { useMarkup } from '../store/markup'
 import { setWorkbench, WORKBENCH_OF_MODE, workbenchOfPanel } from '../store/workbench'
 import { useWorkspace } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
 import { motion, radius } from '../theme/tokens'
-import { MenuTree } from '../shell/MenuTree'
 import { openPalette } from '../store/palette'
 import { Kbd } from '../ui/index'
 import { ModeStrip } from './ModeStrip'
@@ -42,18 +39,6 @@ const MODE_ICONS: Record<WorkbenchModeId, React.ReactElement> = {
   protect: <ShieldLock20Regular />,
   convert: <ArrowExport20Regular />
 }
-
-/** What the "more" button at the right end offers: the rest of the document actions. */
-const MORE_MENU: MenuNode[] = [
-  { kind: 'item', command: 'file.saveAs' },
-  { kind: 'divider' },
-  { kind: 'item', command: 'edit.copy' },
-  { kind: 'item', command: 'edit.findNext' },
-  { kind: 'item', command: 'edit.findPrevious' },
-  { kind: 'divider' },
-  { kind: 'item', command: 'file.properties' },
-  { kind: 'item', command: 'file.preferences' }
-]
 
 const useStyles = makeStyles({
   bar: {
@@ -96,6 +81,7 @@ const useStyles = makeStyles({
     '::after': { content: '""', position: 'absolute', left: '10px', right: '10px', bottom: '1px', height: '2px', borderRadius: '2px', backgroundColor: tokens.colorBrandBackground },
     '& svg': { color: tokens.colorBrandForeground1 }
   },
+  pressed: { backgroundColor: surfaces.selected, color: tokens.colorBrandForeground1 },
   divider: { flexShrink: 0, width: '1px', height: '24px', margin: `0 ${tokens.spacingHorizontalS}`, backgroundColor: surfaces.stroke },
   end: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXXS, flexShrink: 0 },
   search: { width: '250px', justifyContent: 'flex-start', color: tokens.colorNeutralForeground3 },
@@ -151,7 +137,7 @@ export function WorkbenchBar({ tabId }: { tabId: string }): React.JSX.Element | 
     const command = getCommand(id)
     const enabled = command ? isEnabled(command, ctx) : false
     return (
-      <Tooltip content={command?.shortcut ? `${label} (${command.shortcut})` : label} relationship="label">
+      <Tooltip content={command?.shortcut ? `${label} (${command.shortcut})` : label} relationship="label" positioning="below">
         <Button appearance={primary ? 'primary' : 'subtle'} icon={icon} disabled={!enabled} aria-label={label} onClick={() => runCommand(id, ctx)} />
       </Tooltip>
     )
@@ -172,7 +158,7 @@ export function WorkbenchBar({ tabId }: { tabId: string }): React.JSX.Element | 
         {MODES.map((candidate, index) => {
           const selected = candidate.id === view.workbench
           return (
-            <Tooltip key={candidate.id} content={`${candidate.label} (Alt+${index + 1})`} relationship="label">
+            <Tooltip key={candidate.id} content={`${candidate.label} (Alt+${index + 1})`} relationship="label" positioning="below">
               <button
                 type="button"
                 role="tab"
@@ -195,12 +181,12 @@ export function WorkbenchBar({ tabId }: { tabId: string }): React.JSX.Element | 
       <span className={styles.divider} role="separator" aria-orientation="vertical" />
       <ModeStrip key={current.id} tabId={tabId} mode={current} />
       <div className={styles.end}>
-        <Tooltip content="Search commands, tools, files and pages (Ctrl+K)" relationship="label">
+        <Tooltip content="Search commands, tools, files and pages (Ctrl+K)" relationship="label" positioning="below">
           <Button
             className={compact ? undefined : styles.search}
             appearance={compact ? 'subtle' : 'outline'}
             icon={<Search20Regular />}
-            aria-label="Search and commands"
+            aria-label="Search or run a command"
             onClick={() => openPalette()}
           >
             {!compact && (
@@ -215,29 +201,17 @@ export function WorkbenchBar({ tabId }: { tabId: string }): React.JSX.Element | 
         {action('edit.redo', <ArrowRedo20Regular />, 'Redo')}
         {action('file.save', <Save20Regular />, 'Save', dirty)}
         {action('file.print', <Print20Regular />, 'Print')}
-        <Tooltip content={dockOpen ? 'Hide the side panel' : 'Show document details'} relationship="label">
+        <Tooltip content={dockOpen ? 'Hide side panel' : 'Show side panel'} relationship="label" positioning="below">
           <Button
-            appearance={dockOpen ? 'secondary' : 'subtle'}
+            appearance="subtle"
+            className={mergeClasses(dockOpen && styles.pressed)}
             icon={<PanelRight20Regular />}
-            aria-label="Document details"
+            aria-label="Side panel"
             aria-pressed={dockOpen}
             onClick={() => patchView(tabId, dockOpen ? { leftPanel: null, inspectorOpen: false } : { inspectorOpen: true })}
           />
         </Tooltip>
-        <Menu>
-          <MenuTrigger disableButtonEnhancement>
-            <Tooltip content="More" relationship="label">
-              <Button appearance="subtle" icon={<MoreHorizontal20Regular />} aria-label="More document actions" />
-            </Tooltip>
-          </MenuTrigger>
-          <MenuPopover>
-            <MenuList>
-              <MenuTree nodes={MORE_MENU} ctx={ctx} />
-            </MenuList>
-          </MenuPopover>
-        </Menu>
       </div>
     </div>
   )
 }
-

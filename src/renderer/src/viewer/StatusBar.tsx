@@ -158,13 +158,13 @@ export function StatusBar({ tabId }: { tabId: string }): React.JSX.Element | nul
             }
           }}
         />
-        <span aria-label={`${pageCount} pages in total`}>of {pageCount}</span>
+        <span aria-label={`${pageCount} ${pageCount === 1 ? 'page' : 'pages'} in total`}>of {pageCount}</span>
         <Tooltip content="Next page" relationship="label">
           <Button className={styles.small} size="small" appearance="subtle" icon={<ChevronRight16Regular />} aria-label="Next page" disabled={currentPage >= pageCount - 1} onClick={() => scrollToPage(tabId, currentPage + 1)} />
         </Tooltip>
         {view.back.length > 0 && (
-          <Tooltip content="Previous view" relationship="label">
-            <Button className={styles.small} size="small" appearance="subtle" icon={<ArrowUndo16Regular />} aria-label="Previous view" onClick={() => runCommand('view.previousView')} />
+          <Tooltip content="Back to previous view" relationship="label">
+            <Button className={styles.small} size="small" appearance="subtle" icon={<ArrowUndo16Regular />} aria-label="Back to previous view" onClick={() => runCommand('view.previousView')} />
           </Tooltip>
         )}
       </div>
@@ -177,7 +177,7 @@ export function StatusBar({ tabId }: { tabId: string }): React.JSX.Element | nul
         </span>
       )}
       {info.security.encrypted && (
-        <button type="button" className={styles.chip} title="This file is protected. Click for its properties." onClick={() => showProperties(tabId)}>
+        <button type="button" className={styles.chip} title="This document is protected. Select to view its properties." onClick={() => showProperties(tabId)}>
           <LockClosed16Filled /> Protected
         </button>
       )}
@@ -188,7 +188,7 @@ export function StatusBar({ tabId }: { tabId: string }): React.JSX.Element | nul
           title={signatures.summary}
           onClick={() => showSignatureDetails(tabId)}
         >
-          <SignatureIcon /> {signatures.kind === 'bad' ? 'Signature broken' : signatures.kind === 'ok' ? 'Signed' : 'Signed, not verified'}
+          <SignatureIcon /> {signatures.kind === 'bad' ? 'Signature invalid' : signatures.kind === 'ok' ? 'Signed' : 'Signed, not verified'}
         </button>
       )}
 
@@ -203,24 +203,24 @@ export function StatusBar({ tabId }: { tabId: string }): React.JSX.Element | nul
         <MenuPopover>
           <MenuList>
             <MenuItem secondaryContent={check(view.pageLayout === 'single')} onClick={() => setPageLayout(tabId, { pageLayout: 'single' })}>
-              Single-page view
+              Single page
             </MenuItem>
             <MenuItem secondaryContent={check(view.pageLayout === 'two')} onClick={() => setPageLayout(tabId, { pageLayout: 'two' })}>
-              Two-page view
+              Two pages
             </MenuItem>
             <MenuItem disabled={view.pageLayout !== 'two'} secondaryContent={check(view.pageLayout === 'two' && view.cover)} onClick={() => setPageLayout(tabId, { cover: !view.cover })}>
               Show cover page
             </MenuItem>
             <MenuItem secondaryContent={check(view.scrolling)} onClick={() => setPageLayout(tabId, { scrolling: !view.scrolling })}>
-              Enable scrolling
+              Continuous scrolling
             </MenuItem>
             <MenuDivider />
             <MenuItem onClick={() => rotateView(tabId, 1)}>Rotate view clockwise</MenuItem>
-            <MenuItem onClick={() => rotateView(tabId, -1)}>Rotate view counter-clockwise</MenuItem>
+            <MenuItem onClick={() => rotateView(tabId, -1)}>Rotate view counterclockwise</MenuItem>
             <MenuDivider />
             <MenuItem onClick={() => runCommand('view.readMode')}>Read mode</MenuItem>
             <MenuItem secondaryContent={check(fullScreen)} onClick={() => runCommand('view.fullScreen')}>
-              Full screen mode
+              Full screen
             </MenuItem>
           </MenuList>
         </MenuPopover>
@@ -252,10 +252,10 @@ export function StatusBar({ tabId }: { tabId: string }): React.JSX.Element | nul
           <MenuPopover>
             <MenuList>
               <MenuItem secondaryContent={check(view.zoomMode === 'fit-width')} onClick={() => setZoomMode(tabId, 'fit-width')}>
-                Fit to width
+                Fit width
               </MenuItem>
               <MenuItem secondaryContent={check(view.zoomMode === 'fit-page')} onClick={() => setZoomMode(tabId, 'fit-page')}>
-                Zoom to page level
+                Fit page
               </MenuItem>
               <MenuItem secondaryContent={check(view.zoomMode === 'fit-height')} onClick={() => setZoomMode(tabId, 'fit-height')}>
                 Fit height

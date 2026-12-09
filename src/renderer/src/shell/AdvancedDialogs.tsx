@@ -142,7 +142,7 @@ export function SignDialog(): React.JSX.Element {
 
   const make = async (): Promise<void> => {
     setError(null)
-    if (fresh.password !== fresh.confirm) return setError('The two passwords are different.')
+    if (fresh.password !== fresh.confirm) return setError('The passwords don’t match. Re-enter them and try again.')
     setBusy(true)
     const result = await createIdentity({
       name: fresh.name,
@@ -187,21 +187,21 @@ export function SignDialog(): React.JSX.Element {
             )}
             {done && (
               <MessageBar intent="success">
-                <MessageBarBody>Signed copy saved to {done} and opened in a new tab. Do not save changes to that copy from this app: saving rewrites the file and removes the signature.</MessageBarBody>
+                <MessageBarBody>Signed copy saved to {done} and opened in a new tab. Don’t save changes to that copy in Folio, because saving rewrites the file and removes the signature.</MessageBarBody>
               </MessageBar>
             )}
             {creating ? (
               <div className={styles.section}>
                 <Text className={styles.muted} size={200}>
-                  A self-signed ID proves the document has not changed since you signed it. Other people will see that nobody else vouches for who you are.
+                  A self-signed ID shows the document hasn’t changed since you signed it. Other people will see that no one has verified your identity.
                 </Text>
                 <Field label="Your name" required>
                   <Input value={fresh.name} onChange={(_event, data) => setFresh({ ...fresh, name: data.value })} />
                 </Field>
-                <Field label="Organization">
+                <Field label="Organization (optional)">
                   <Input value={fresh.organization} onChange={(_event, data) => setFresh({ ...fresh, organization: data.value })} />
                 </Field>
-                <Field label="Email">
+                <Field label="Email (optional)">
                   <Input value={fresh.email} onChange={(_event, data) => setFresh({ ...fresh, email: data.value })} />
                 </Field>
                 <Field label="Valid for (years)">
@@ -210,7 +210,7 @@ export function SignDialog(): React.JSX.Element {
                 <Field label="Password to protect the ID" required>
                   <Input type="password" value={fresh.password} onChange={(_event, data) => setFresh({ ...fresh, password: data.value })} />
                 </Field>
-                <Field label="Confirm the password">
+                <Field label="Confirm password">
                   <Input type="password" value={fresh.confirm} onChange={(_event, data) => setFresh({ ...fresh, confirm: data.value })} />
                 </Field>
               </div>
@@ -219,9 +219,9 @@ export function SignDialog(): React.JSX.Element {
                 <div className={styles.section}>
                   <Text weight="semibold">Digital ID</Text>
                   <div className={styles.row}>
-                    <Button onClick={() => void choose()}>Choose a file (.pfx, .p12)…</Button>
+                    <Button onClick={() => void choose()}>Choose a digital ID file (.pfx or .p12)…</Button>
                     <Button appearance="subtle" onClick={() => setCreating(true)}>
-                      Create a new one…
+                      Create a digital ID…
                     </Button>
                   </div>
                   {identity && (
@@ -254,13 +254,13 @@ export function SignDialog(): React.JSX.Element {
                 <div className={styles.section}>
                   <Text weight="semibold">Appearance</Text>
                   <RadioGroup value={visible ? 'visible' : 'invisible'} onChange={(_event, data) => setVisible(data.value === 'visible')}>
-                    <Radio value="invisible" label="Invisible: the signature is in the file but nothing shows on the page" />
-                    <Radio value="visible" label="Visible: a box on the page with the signer's name and date" />
+                    <Radio value="invisible" label="Invisible: stored in the file, nothing shown on the page" />
+                    <Radio value="visible" label="Visible: a box on the page with the signer’s name and date" />
                   </RadioGroup>
                   {visible && (
                     <div className={styles.row}>
-                      <Button onClick={startPickingArea}>{area ? 'Choose a different place…' : 'Choose where on the page…'}</Button>
-                      <Text className={styles.muted}>{area ? `Page ${area.page + 1}` : 'No place chosen yet'}</Text>
+                      <Button onClick={startPickingArea}>{area ? 'Choose a different spot on the page…' : 'Choose where on the page…'}</Button>
+                      <Text className={styles.muted}>{area ? `Page ${area.page + 1}` : 'No spot chosen yet'}</Text>
                     </div>
                   )}
                 </div>
@@ -276,7 +276,7 @@ export function SignDialog(): React.JSX.Element {
                   </Field>
                 </div>
                 <Text className={styles.muted} size={200}>
-                  The signed copy is saved as a new file. Time stamps from a time-stamp authority are not added.
+                  The signed copy is saved as a new file. Timestamps from a timestamp authority aren’t added.
                 </Text>
               </>
             )}
@@ -322,14 +322,14 @@ export function SignDialog(): React.JSX.Element {
 
 const STATUS: Record<string, { label: string; color: 'success' | 'danger' | 'warning' | 'informative' }> = {
   valid: { label: 'Valid', color: 'success' },
-  modified: { label: 'Changed after signing', color: 'danger' },
-  invalid: { label: 'Not valid', color: 'danger' },
-  unsupported: { label: 'Could not be checked', color: 'warning' }
+  modified: { label: 'Changed since signing', color: 'danger' },
+  invalid: { label: 'Invalid', color: 'danger' },
+  unsupported: { label: 'Couldn’t be verified', color: 'warning' }
 }
 
 const TRUST: Record<string, { label: string; color: 'success' | 'danger' | 'warning' | 'informative' }> = {
   trusted: { label: 'Signer trusted', color: 'success' },
-  untrusted: { label: 'Signer not trusted yet', color: 'warning' },
+  untrusted: { label: 'Signer isn’t trusted yet', color: 'warning' },
   failed: { label: 'Certificate problem', color: 'danger' },
   unchecked: { label: 'Trust not checked', color: 'informative' }
 }
@@ -355,12 +355,12 @@ export function TrustedCertificates(): React.JSX.Element {
     <div className={styles.section}>
       <Text weight="semibold">Trusted certificates</Text>
       <Text className={styles.muted} size={200}>
-        A signer is trusted when the certificates in the signature lead up to one of these. {plural(listing?.certificates.length ?? 0, 'certificate')} trusted
+        A signer is trusted when its certificate chain leads to one of these. {plural(listing?.certificates.length ?? 0, 'certificate')} trusted
         {fromAcrobat > 0 ? `, ${fromAcrobat} of them from Adobe Acrobat` : ''}.
       </Text>
       <div className={styles.row}>
         <Button size="small" disabled={busy} onClick={() => void importTrustFiles()}>
-          Add from files…
+          Add certificate files…
         </Button>
         <Button size="small" disabled={busy} onClick={() => void importAcrobatTrust()}>
           Import from Adobe Acrobat
@@ -371,7 +371,7 @@ export function TrustedCertificates(): React.JSX.Element {
         checked={listing?.online ?? true}
         disabled={busy || !listing}
         onChange={(_event, data) => void setTrustOnline(data.checked === true)}
-        label="Look up revocation lists and missing issuing certificates on the internet"
+        label="Check revocation and download missing issuer certificates online"
       />
       {message && <Text size={200}>{message}</Text>}
       {own.length > 0 && (
@@ -381,7 +381,7 @@ export function TrustedCertificates(): React.JSX.Element {
               <Text size={200} style={{ flex: 1, minWidth: 0 }} className={styles.snippet} title={certificate.subject}>
                 {certificate.subject}
               </Text>
-              <Button size="small" appearance="subtle" disabled={busy} onClick={() => void removeTrusted(certificate.sha256)}>
+              <Button size="small" appearance="subtle" disabled={busy} aria-label={`Remove ${certificate.subject} from trusted certificates`} onClick={() => void removeTrusted(certificate.sha256)}>
                 Remove
               </Button>
             </div>
@@ -439,7 +439,7 @@ export function SignatureDetailsDialog(): React.JSX.Element | null {
                   <Text className={styles.muted}>Certificate valid</Text>
                   <Text>{when(report.notBefore)} to {when(report.notAfter)}</Text>
                   <Text className={styles.muted}>Covers</Text>
-                  <Text>{report.wholeFile ? 'The whole file' : 'Only part of the file: more was added after it'}</Text>
+                  <Text>{report.wholeFile ? 'The whole file' : 'Only part of the file (content was added after signing)'}</Text>
                 </dl>
                 {report.trust.path.length > 0 && (
                   <>
@@ -484,8 +484,8 @@ export function SignatureDetailsDialog(): React.JSX.Element | null {
             ))}
             <TrustedCertificates />
             <Text className={styles.muted} size={200}>
-              This app checks that the signed bytes are unchanged, that the signature matches the signer’s certificate, that the certificates lead to
-              one you trust, and (when the internet is allowed) that none was revoked. It does not check time stamps or long-term validation data yet.
+              Folio checks that the signed content is unchanged, that the signature matches the signer’s certificate, that the certificate chain leads to
+              one you trust, and (if online checks are on) that none has been revoked. It doesn’t check timestamps or long-term validation data yet.
             </Text>
           </DialogContent>
           <DialogActions>
@@ -544,7 +544,7 @@ export function CompareDialog(): React.JSX.Element | null {
                 <Field
                   label={`${needPassword.name} needs a password`}
                   validationState={needPassword.retry ? 'error' : 'none'}
-                  validationMessage={needPassword.retry ? 'That password is incorrect.' : undefined}
+                  validationMessage={needPassword.retry ? 'That password isn’t correct. Try again.' : undefined}
                 >
                   <Input type="password" value={password} onChange={(_event, data) => setPassword(data.value)} />
                 </Field>
@@ -559,13 +559,13 @@ export function CompareDialog(): React.JSX.Element | null {
             {comparison && (
               <div className={styles.section}>
                 {comparison.tooDifferent ? (
-                  <Text>These two files are too different to compare word by word.</Text>
+                  <Text>These files are too different to compare word by word. Check that you chose two versions of the same document.</Text>
                 ) : comparison.changes.length === 0 ? (
-                  <Text weight="semibold">No differences in the text between {comparison.oldName} and {comparison.newName}.</Text>
+                  <Text weight="semibold">No text differences found between {comparison.oldName} and {comparison.newName}.</Text>
                 ) : (
                   <>
                     <Text weight="semibold">
-                      {plural(words(added), 'word')} added, {plural(words(removed), 'word')} removed, in {plural(comparison.changes.length, 'place')}.
+                      {plural(words(added), 'word')} added, {plural(words(removed), 'word')} removed, across {plural(comparison.changes.length, 'change')}.
                     </Text>
                     <div className={styles.list}>
                       {comparison.changes.slice(0, 300).map((change, index) => (
@@ -574,7 +574,7 @@ export function CompareDialog(): React.JSX.Element | null {
                           type="button"
                           className={styles.change}
                           onClick={() => change.kind === 'added' && scrollToPage(tabId, change.page, change.rects[0]?.y)}
-                          title={change.kind === 'added' ? 'Go to this place in the open document' : 'This text is only in the older file'}
+                          title={change.kind === 'added' ? 'Go to this change in the open document' : 'This text is only in the older file'}
                         >
                           <Badge shape="rounded" appearance="tint" color={change.kind === 'added' ? 'success' : 'danger'}>
                             {change.kind === 'added' ? 'Added' : 'Removed'}
@@ -583,10 +583,10 @@ export function CompareDialog(): React.JSX.Element | null {
                           <span className={styles.snippet}>{change.text}</span>
                         </button>
                       ))}
-                      {comparison.changes.length > 300 && <Text className={styles.muted}>and {comparison.changes.length - 300} more.</Text>}
+                      {comparison.changes.length > 300 && <Text className={styles.muted}>{plural(comparison.changes.length - 300, 'more change')} not shown.</Text>}
                     </div>
                     <Text className={styles.muted} size={200}>
-                      Page numbers of removed text are in the older file. Only text is compared, not pictures or layout.
+                      Page numbers for removed text refer to the older file. Only text is compared, not images or layout.
                     </Text>
                   </>
                 )}
@@ -594,7 +594,7 @@ export function CompareDialog(): React.JSX.Element | null {
             )}
             {marked !== null && (
               <MessageBar intent="success">
-                <MessageBarBody>Highlighted {plural(marked, 'place')} in green. Undo (Ctrl+Z) removes them.</MessageBarBody>
+                <MessageBarBody>Highlighted {plural(marked, 'change')} in green. Undo (Ctrl+Z) removes them.</MessageBarBody>
               </MessageBar>
             )}
           </DialogContent>
@@ -645,7 +645,7 @@ export function PdfaDialog(): React.JSX.Element | null {
           <DialogTitle>PDF/A archive format</DialogTitle>
           <DialogContent className={styles.content}>
             <Text className={styles.muted}>
-              PDF/A files are self-contained, so they look the same in decades. This checks {info.name} for the usual problems and can fix many of them.
+              PDF/A is an archive format that keeps a file looking the same for decades. Folio checks {info.name} for common problems and can fix many of them.
             </Text>
             {(error || message) && (
               <MessageBar intent="error">
@@ -656,15 +656,15 @@ export function PdfaDialog(): React.JSX.Element | null {
             {report && (
               <div className={styles.section}>
                 <Text weight="semibold">
-                  {claimed ? `This file says it is ${claimed}.` : 'This file does not say it is PDF/A.'}
+                  {claimed ? `This file claims to be ${claimed}.` : 'This file doesn’t claim to be PDF/A.'}
                 </Text>
                 {report.issues.length === 0 ? (
-                  <Text>No problems were found in the checks this app makes.</Text>
+                  <Text>No problems found. Folio’s checks are limited, so validate with veraPDF if you need certainty.</Text>
                 ) : (
                   report.issues.map((issue) => (
                     <div key={issue.id} className={styles.issue}>
                       <Badge shape="rounded" appearance="tint" color={issue.level === 'blocking' ? 'danger' : issue.level === 'fixed' ? 'informative' : 'warning'}>
-                        {issue.level === 'blocking' ? 'Blocks' : issue.level === 'fixed' ? 'Fixed by converting' : 'Note'}
+                        {issue.level === 'blocking' ? 'Blocker' : issue.level === 'fixed' ? 'Auto-fixed' : 'Note'}
                       </Badge>
                       <Text>{issue.message}</Text>
                     </div>
@@ -675,12 +675,12 @@ export function PdfaDialog(): React.JSX.Element | null {
             {changes && (
               <MessageBar intent="success">
                 <MessageBarBody>
-                  Converted. {changes.join('; ')}.
+                  Converted to PDF/A-2b. {changes.join('; ')}.
                 </MessageBarBody>
               </MessageBar>
             )}
             <Text className={styles.muted} size={200}>
-              This is a best-effort conversion to PDF/A-2b, not a validator. It does not embed missing fonts or convert CMYK colour, and the result should be checked with a validator such as veraPDF before it is relied on.
+              Conversion is best-effort, and Folio isn’t a validator. It doesn’t embed missing fonts or convert CMYK colors. Check the result with a validator such as veraPDF before you rely on it.
             </Text>
           </DialogContent>
           <DialogActions>

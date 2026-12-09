@@ -1,4 +1,4 @@
-import { Button, makeStyles, Spinner, Text, tokens, Tooltip } from '@fluentui/react-components'
+import { Button, makeStyles, mergeClasses, Spinner, Text, tokens, Tooltip } from '@fluentui/react-components'
 import { ArrowDownload16Regular } from '@fluentui/react-icons'
 import { useSettings } from '../store/preferences'
 import { closeUpdateSheet, openUpdateSheet, restartToUpdate, useUpdates } from '../store/updates'
@@ -7,6 +7,9 @@ import { radius } from '../theme/tokens'
 import { Sheet } from '../ui/index'
 
 const useStyles = makeStyles({
+  // The icon sits in a 20px box around a 16px glyph that has about 3px of empty space of its own, so with equal
+  // padding the arrow looks about 5px further from the left edge than the text is from the right.
+  button: { paddingLeft: `calc(${tokens.spacingHorizontalS} - 5px)` },
   notes: {
     marginTop: tokens.spacingVerticalM,
     padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
@@ -26,16 +29,17 @@ const useStyles = makeStyles({
  * stays until the user restarts (or quits, which installs it).
  */
 export function UpdateButton(): React.JSX.Element | null {
+  const styles = useStyles()
   const status = useUpdates((s) => s.status)
   if (status?.phase !== 'ready') return null
   return (
-    <Tooltip content={`Folio ${status.version ?? ''} is ready. Restart to install it.`} relationship="description">
+    <Tooltip content={`Folio ${status?.version ?? ''} is ready. Restart to install it.`} relationship="description">
       <Button
-        className="no-drag"
+        className={mergeClasses('no-drag', styles.button)}
         appearance="primary"
         size="small"
         icon={<ArrowDownload16Regular />}
-        aria-label={`Update ready: restart to install Folio ${status.version ?? ''}`.trim()}
+        aria-label={`Update ready: restart to install Folio ${status?.version ?? ''}`.trim()}
         data-update-button
         onClick={openUpdateSheet}
       >
@@ -72,16 +76,16 @@ export function UpdateDialog(): React.JSX.Element {
       }
     >
       <Text block>
-        Folio {version} has been downloaded. Restart Folio to finish installing it.
+        Folio {version} is downloaded. Restart to finish installing.
       </Text>
       <Text block size={200} className={`${styles.muted} ${styles.gap}`}>
-        You are using {status?.current}. If you choose Later, the update installs when you close Folio.
-        {restoreSession ? ' Your open files reopen after the restart.' : ''} If a file has unsaved changes you are asked about it first.
+        You’re on {status?.current}. If you choose Later, Folio installs the update when you close it.
+        {restoreSession ? ' Your open files reopen after the restart.' : ''} Folio asks you first if any file has unsaved changes.
       </Text>
       {status?.notes && (
         <>
           <Text block weight="semibold" className={styles.gap}>
-            What&apos;s new
+            What’s new
           </Text>
           <div className={styles.notes} data-update-notes>
             <Text size={200}>{status.notes}</Text>

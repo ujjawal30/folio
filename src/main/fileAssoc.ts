@@ -31,7 +31,7 @@ async function registerAllEntries(): Promise<void> {
 
   // ProgId → open command and icon (PdfDoc.ico for PDF document files).
   const progBase = `HKCU\\Software\\Classes\\${PROG_ID}`
-  await reg('add', progBase, '/ve', '/d', 'PDF Document', '/f')
+  await reg('add', progBase, '/ve', '/d', 'PDF document', '/f')
   await reg('add', `${progBase}\\DefaultIcon`, '/ve', '/d', defaultIcon, '/f')
   await reg('add', `${progBase}\\shell\\open\\command`, '/ve', '/d', `"${exePath}" "%1"`, '/f')
 
@@ -49,7 +49,7 @@ async function registerAllEntries(): Promise<void> {
   await reg('add', 'HKCU\\Software\\RegisteredApplications', '/v', APP_NAME, '/d', CAP_KEY, '/f')
   await reg('add', `HKCU\\${CAP_KEY}`, '/v', 'ApplicationName', '/d', APP_NAME, '/f')
   await reg('add', `HKCU\\${CAP_KEY}`, '/v', 'ApplicationIcon', '/d', `"${exePath}",0`, '/f')
-  await reg('add', `HKCU\\${CAP_KEY}`, '/v', 'ApplicationDescription', '/d', 'View, edit, fill, sign and redact PDF documents', '/f')
+  await reg('add', `HKCU\\${CAP_KEY}`, '/v', 'ApplicationDescription', '/d', 'View, edit, fill, sign and redact PDF files', '/f')
   await reg('add', `HKCU\\${CAP_KEY}\\FileAssociations`, '/v', '.pdf', '/d', PROG_ID, '/f')
   await reg('add', `HKCU\\${CAP_KEY}\\MimeAssociations`, '/v', 'application/pdf', '/d', PROG_ID, '/f')
 }

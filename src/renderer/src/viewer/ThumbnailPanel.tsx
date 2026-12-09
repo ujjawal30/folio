@@ -182,8 +182,8 @@ export function ThumbnailPanel({ tabId, embedded }: { tabId: string; embedded?: 
               <Tooltip content="Rotate clockwise" relationship="label" positioning="after">
                 <Button appearance="subtle" size="small" icon={<ArrowRotateClockwise20Regular />} aria-label={`Rotate page ${index + 1} clockwise`} onClick={() => void rotatePages(tabId, [index], 1)} />
               </Tooltip>
-              <Tooltip content="Rotate counter-clockwise" relationship="label" positioning="after">
-                <Button appearance="subtle" size="small" icon={<ArrowRotateCounterclockwise20Regular />} aria-label={`Rotate page ${index + 1} counter-clockwise`} onClick={() => void rotatePages(tabId, [index], 3)} />
+              <Tooltip content="Rotate counterclockwise" relationship="label" positioning="after">
+                <Button appearance="subtle" size="small" icon={<ArrowRotateCounterclockwise20Regular />} aria-label={`Rotate page ${index + 1} counterclockwise`} onClick={() => void rotatePages(tabId, [index], 3)} />
               </Tooltip>
               <Tooltip content="Delete page" relationship="label" positioning="after">
                 <Button appearance="subtle" size="small" icon={<Delete20Regular />} aria-label={`Delete page ${index + 1}`} onClick={() => void deletePages(tabId, [index])} />

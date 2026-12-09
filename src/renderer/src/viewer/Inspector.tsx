@@ -51,7 +51,7 @@ export function Inspector({ tabId }: { tabId: string }): React.JSX.Element | nul
   const close = (): void => patchView(tabId, { inspectorOpen: false })
   return (
     <div className={styles.dock} style={{ width }} data-frame="inspector">
-      <PanelResizer side="left" width={width} min={MIN_WIDTH} max={MAX_WIDTH} onChange={setWidth} label="Resize the tool panel" />
+      <PanelResizer side="left" width={width} min={MIN_WIDTH} max={MAX_WIDTH} onChange={setWidth} label="Resize side panel" />
       <div className={styles.host}>
         {inspectorOpen && selected ? (
           <AnnotationInspector key={selected.id} tabId={tabId} annotation={selected} onClose={close} />

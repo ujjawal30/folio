@@ -16,17 +16,17 @@ export function describeSignatures(reports: SignatureReport[]): { kind: Signatur
   const last = reports[reports.length - 1]
   const kind = broken || failed ? 'bad' : unknown ? 'unknown' : untrusted ? 'warn' : 'ok'
   const summary = broken
-    ? 'At least one signature no longer holds: the document was changed after it was signed.'
+    ? 'At least one signature is invalid because the document changed after it was signed.'
     : failed
-      ? `Signed by ${failed.signer}, but the signer’s certificate has a problem: ${failed.trust.problems[0]}`
+      ? `${failed.signer} signed this document, but their certificate has a problem: ${failed.trust.problems[0]}`
       : unknown
-        ? 'This document has digital signatures that this app could not check.'
+        ? 'This document has digital signatures that Folio couldn’t verify.'
         : reports.length === 1
           ? untrusted
-            ? `Signed by ${first.signer} on ${when(first.signedAt)}. The document has not changed since, but the signer is not trusted yet.`
-            : `Signed by ${first.signer} on ${when(first.signedAt)}. The document has not changed since, and the signer is trusted.`
+            ? `Signed by ${first.signer} on ${when(first.signedAt)}. The document hasn’t changed since, but Folio doesn’t trust the signer yet.`
+            : `Signed by ${first.signer} on ${when(first.signedAt)}. The document hasn’t changed since, and the signer is trusted.`
           : untrusted
-            ? `${reports.length} digital signatures, all intact. At least one signer is not trusted yet. The latest is by ${last.signer}.`
-            : `${reports.length} digital signatures, all intact and trusted. The latest is by ${last.signer}.`
+            ? `${reports.length} digital signatures, all unchanged since signing. At least one signer isn’t trusted yet. The latest is by ${last.signer}.`
+            : `${reports.length} digital signatures, all unchanged since signing and trusted. The latest is by ${last.signer}.`
   return { kind, summary }
 }

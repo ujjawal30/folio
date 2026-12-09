@@ -56,7 +56,7 @@ export async function exportTab(
       progress(fraction)
       job.update(fraction)
     })
-    if (outcome.ok && outcome.summary === null) job.cancelled('Not saved')
+    if (outcome.ok && outcome.summary === null) job.cancelled('Canceled')
     else if (outcome.ok && outcome.summary) job.finish({ ok: true, message: `Saved ${outcome.summary.what}` }, { path: outcome.summary.where })
     else job.finish(outcome)
     return outcome
@@ -72,8 +72,8 @@ async function exportNow(
   progress: (fraction: number) => void
 ): Promise<Outcome<{ summary: ExportSummary | null }>> {
   const info = useWorkspace.getState().documents[tabId]
-  if (!info) return { ok: false, message: 'The document is no longer open.' }
-  if (!guard(tabId, 'copy')) return { ok: false, message: 'Copying content is not allowed on this document.' }
+  if (!info) return { ok: false, message: 'This document was closed. Reopen it and try again.' }
+  if (!guard(tabId, 'copy')) return { ok: false, message: 'The document owner has turned off copying content. Open Protect > Protect with password and enter the owner password to unlock.' }
 
   let pages: number[] | null = null
   if (settings.range.trim() !== '') {
@@ -122,7 +122,7 @@ async function exportNow(
     let report: ExportReport | undefined
     if (settings.kind === 'docx-word') {
       if (info.security.encrypted) {
-        return { ok: false, message: 'Remove the password protection first (Protect menu), because Word cannot open this file as it is.' }
+        return { ok: false, message: 'Word export needs a file without a password. Remove password protection in Protect > Protect with password, then try again.' }
       }
       const pdf = new Uint8Array(await engine.save(info.engineId))
       const result = await window.api.pdfToWord(bufferOf(pdf))

@@ -17,12 +17,13 @@ import {
 import { useWorkspace } from '../../store/workspace'
 import { ALL_ALLOWED, DEFAULT_HIDDEN, HIDDEN_ROWS } from './securityRows'
 import { CheckOption, ChoiceList, FormSection, PropertyGrid, PropertyRow } from '../../ui/index'
-import { TaskForm } from './TaskForm'
+import { AppliesTo, plural as pluralOf, TaskForm } from './TaskForm'
 
 const useStyles = makeStyles({
   // Inputs have a width of their own; in a narrow panel they give way to the column.
   fill: { '& .fui-Input': { width: '100%', minWidth: 0 } },
   permissions: { display: 'flex', flexDirection: 'column' },
+  subheading: { color: tokens.colorNeutralForeground2 },
   muted: { color: tokens.colorNeutralForeground3 },
   list: { maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' },
   hit: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: tokens.spacingHorizontalS, padding: `2px ${tokens.spacingHorizontalXS}` },
@@ -57,18 +58,18 @@ function ProtectBody({ tabId }: { tabId: string }): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
 
   const problem = useMemo(() => {
-    if (!needOpen && !restrict) return 'Choose a password to open the file, a restriction on what people can do, or both.'
+    if (!needOpen && !restrict) return 'Set a password to open the file, restrict what people can do, or both.'
     if (needOpen && userPassword.length === 0) return 'Enter the password to open the file.'
-    if (needOpen && userPassword !== userConfirm) return 'The two open passwords are different.'
-    if (restrict && ownerPassword.length === 0) return 'Enter an owner password, which is needed to change these restrictions later.'
-    if (restrict && ownerPassword !== ownerConfirm) return 'The two owner passwords are different.'
+    if (needOpen && userPassword !== userConfirm) return 'The open passwords don’t match.'
+    if (restrict && ownerPassword.length === 0) return 'Enter an owner password. You’ll need it to change these restrictions later.'
+    if (restrict && ownerPassword !== ownerConfirm) return 'The owner passwords don’t match.'
     if (restrict && needOpen && ownerPassword === userPassword) return 'The owner password must be different from the open password.'
     return null
   }, [needOpen, restrict, userPassword, userConfirm, ownerPassword, ownerConfirm])
 
   const toggle = (flag: number, on: boolean): void => setAllowed((bits) => (on ? bits | flag : bits & ~flag))
 
-  const report = (result: { ok: boolean; message?: string }): void => setError(result.ok ? null : (result.message ?? 'That did not work.'))
+  const report = (result: { ok: boolean; message?: string }): void => setError(result.ok ? null : (result.message ?? 'Something went wrong and the change wasn’t made. Try again.'))
 
   const apply = async (): Promise<void> => {
     const owner = restrict ? ownerPassword : userPassword
@@ -80,8 +81,9 @@ function ProtectBody({ tabId }: { tabId: string }): React.JSX.Element {
 
   if (restricted) {
     return (
-      <TaskForm applyLabel="Unlock" onApply={() => void unlockTab(tabId, unlockPassword).then(report)} disabled={unlockPassword.length === 0} busy={busy} notices={[error ? { intent: 'danger', text: error } : null]}>
-        <FormSection title="This document is protected by its owner" description="Some actions are not allowed. Enter the owner password to lift the restrictions, change the protection or remove it.">
+      <TaskForm applyLabel="Unlock" onApply={() => void unlockTab(tabId, unlockPassword).then(report)} disabled={unlockPassword.length === 0} disabledReason="Enter the owner password." busy={busy} notices={[error ? { intent: 'danger', text: error } : null]}>
+        <AppliesTo tabId={tabId} />
+        <FormSection title="This document is protected by its owner" description="Some actions aren’t allowed. Enter the owner password to lift the restrictions, change the protection or remove it.">
           <PropertyGrid>
             <PropertyRow label="Owner password">
               <Input
@@ -116,6 +118,8 @@ function ProtectBody({ tabId }: { tabId: string }): React.JSX.Element {
       applyLabel="Apply protection"
       onApply={() => void apply()}
       disabled={problem !== null}
+      disabledReason={problem ?? undefined}
+      summary="Protection takes effect when you save the file."
       busy={busy}
       extra={
         security.encrypted && (
@@ -126,32 +130,35 @@ function ProtectBody({ tabId }: { tabId: string }): React.JSX.Element {
       }
       notices={[error ? { intent: 'danger', text: error } : null, security.encrypted ? { intent: 'info', text: 'This document is protected. Choose new settings and enter the passwords again to change them, or remove the protection.' } : null]}
     >
+      <AppliesTo tabId={tabId} />
       <FormSection title="Open password">
-        <CheckOption label="Require a password to open the document" checked={needOpen} onChange={setNeedOpen} />
+        <CheckOption label="Require a password to open" description="People need the password to open this file." checked={needOpen} onChange={setNeedOpen} />
         {needOpen && (
           <PropertyGrid>
             <PropertyRow label="Password">
               <Input size="small" className={styles.fill} aria-label="Open password" type="password" value={userPassword} onChange={(_event, data) => setUserPassword(data.value)} />
             </PropertyRow>
-            <PropertyRow label="Confirm">
+            <PropertyRow label="Confirm password">
               <Input size="small" className={styles.fill} aria-label="Confirm open password" type="password" value={userConfirm} onChange={(_event, data) => setUserConfirm(data.value)} />
             </PropertyRow>
           </PropertyGrid>
         )}
       </FormSection>
       <FormSection title="Permissions">
-        <CheckOption label="Restrict what people can do" checked={restrict} onChange={setRestrict} />
+        <CheckOption label="Restrict what people can do" description="An owner password is needed to change this later." checked={restrict} onChange={setRestrict} />
         {restrict && (
           <>
             <PropertyGrid>
               <PropertyRow label="Owner password">
                 <Input size="small" className={styles.fill} aria-label="Owner password" type="password" value={ownerPassword} onChange={(_event, data) => setOwnerPassword(data.value)} />
               </PropertyRow>
-              <PropertyRow label="Confirm">
+              <PropertyRow label="Confirm password">
                 <Input size="small" className={styles.fill} aria-label="Confirm owner password" type="password" value={ownerConfirm} onChange={(_event, data) => setOwnerConfirm(data.value)} />
               </PropertyRow>
             </PropertyGrid>
-            <Text weight="semibold">Allow</Text>
+            <Text size={200} weight="semibold" className={styles.subheading}>
+              Allow people to
+            </Text>
             <div className={styles.permissions}>
               {PERMISSION_CHOICES.map((choice) => (
                 <CheckOption key={choice.flag} label={choice.label} checked={(allowed & choice.flag) !== 0} onChange={(on) => toggle(choice.flag, on)} />
@@ -160,11 +167,10 @@ function ProtectBody({ tabId }: { tabId: string }): React.JSX.Element {
           </>
         )}
       </FormSection>
-      <FormSection
-        last
-        description={`Uses 256-bit AES encryption. Passwords cannot be recovered, so keep them somewhere safe. The protection is written when you save.${problem && (needOpen || restrict) ? ` ${problem}` : ''}`}
-      >
-        {null}
+      <FormSection last>
+        <Text size={200} className={styles.muted}>
+          Uses 256-bit AES encryption. Passwords cannot be recovered, so keep them somewhere safe.
+        </Text>
       </FormSection>
     </TaskForm>
   )
@@ -186,7 +192,7 @@ export function SanitizeForm({ tabId }: { tabId: string }): React.JSX.Element {
     setFound(null)
     inspectHiddenTab(tabId).then(
       (result) => current && setFound(result),
-      (cause: unknown) => current && setError(cause instanceof Error ? cause.message : String(cause))
+      () => current && setError('Folio couldn’t check this file for hidden information. Try again.')
     )
     return () => {
       current = false
@@ -209,9 +215,12 @@ export function SanitizeForm({ tabId }: { tabId: string }): React.JSX.Element {
       onApply={() => void remove()}
       disabled={!anything}
       busy={busy}
-      notices={[error ? { intent: 'danger', text: error } : null, nothing ? { intent: 'info', text: 'Nothing of the chosen kinds was found.' } : null]}
+      summary="Removes the selected items from this file."
+      disabledReason={found === null ? undefined : !HIDDEN_ROWS.some((row) => row.count(found) > 0) ? 'No hidden information found in this file.' : 'Select what to remove.'}
+      notices={[error ? { intent: 'danger', text: error } : null, nothing ? { intent: 'info', text: 'None of the selected items were found in this file.' } : null]}
     >
-      <FormSection title="Hidden information" description="Form fields and links stay. Unused objects left behind in the file are dropped as well. If the file is password protected, the protection is removed from the result." last>
+      <AppliesTo tabId={tabId} />
+      <FormSection title="Hidden information" description="Form fields and links stay. Unused data left behind in the file is dropped as well. If the file is password protected, the protection is removed from the result." last>
         {!found && !error && <Spinner size="tiny" label="Looking through the file…" />}
         {found &&
           HIDDEN_ROWS.map((row) => {
@@ -267,7 +276,8 @@ export function RedactFindForm({ tabId }: { tabId: string }): React.JSX.Element 
       )
       if (!cancelled.current) setResult(found)
     } catch (error) {
-      useWorkspace.getState().notify('error', `The search failed. ${String(error)}`)
+      const detail = (error instanceof Error ? error.message : String(error)).replace(/^Error:\s*/, '')
+      useWorkspace.getState().notify('error', `The search didn’t finish. Try again. (${detail})`)
     } finally {
       if (!cancelled.current) setRunning(false)
     }
@@ -280,7 +290,7 @@ export function RedactFindForm({ tabId }: { tabId: string }): React.JSX.Element 
     setMarking(false)
     useWorkspace
       .getState()
-      .notify(added > 0 ? 'info' : 'warning', added > 0 ? `Marked ${added} ${added === 1 ? 'place' : 'places'} for redaction. Review them, then apply.` : 'Nothing was marked.')
+      .notify(added > 0 ? 'info' : 'warning', added > 0 ? `Added ${added} redaction ${added === 1 ? 'mark' : 'marks'}. Review them, then apply the redactions.` : 'No marks were added. Try different text, or draw an area to mark by hand.')
     setResult(null)
     // The marks are drawn in redact mode.
     if (added > 0) useWorkspace.getState().patchView(tabId, { mode: 'redact', tool: 'select' })
@@ -291,6 +301,8 @@ export function RedactFindForm({ tabId }: { tabId: string }): React.JSX.Element 
     <TaskForm
       applyLabel={hasHits ? `Mark all ${result.targets.length}` : 'Find'}
       onApply={() => void (hasHits ? mark() : find())}
+      summary={hasHits ? 'Marking doesn’t remove anything yet. Apply the redactions to remove the marked content.' : 'Looks through every page.'}
+      disabledReason={kind === 'text' ? 'Type the word or phrase to find.' : 'Choose at least one kind of information.'}
       disabled={hasHits ? false : !ready}
       busy={hasHits ? marking : running}
       progress={running ? progress : null}
@@ -342,7 +354,7 @@ export function RedactFindForm({ tabId }: { tabId: string }): React.JSX.Element 
         />
       </FormSection>
       {result && (
-        <FormSection title={result.targets.length === 0 ? 'Nothing was found' : `Found ${result.targets.length}${result.truncated ? ' or more' : ''} ${result.targets.length === 1 ? 'place' : 'places'}`} last>
+        <FormSection title={result.targets.length === 0 ? 'No matches found' : `Found ${result.targets.length}${result.truncated ? ' or more' : ''} ${result.targets.length === 1 ? 'match' : 'matches'}`} last>
           <div className={styles.list}>
             {result.targets.slice(0, 200).map((target, index) => (
               <div key={index} className={styles.hit}>
@@ -350,11 +362,11 @@ export function RedactFindForm({ tabId }: { tabId: string }): React.JSX.Element 
                 <span className={styles.muted}>Page {target.page + 1}</span>
               </div>
             ))}
-            {result.targets.length > 200 && <Text className={styles.muted}>and {result.targets.length - 200} more.</Text>}
+            {result.targets.length > 200 && <Text className={styles.muted}>{result.targets.length - 200} more not shown.</Text>}
           </div>
           {result.unlocated > 0 && (
             <Text size={200} className={styles.muted}>
-              {result.unlocated} {result.unlocated === 1 ? 'item was' : 'items were'} seen in the text but could not be located on the page, so {result.unlocated === 1 ? 'it was' : 'they were'} not marked. Mark {result.unlocated === 1 ? 'it' : 'them'} by hand.
+              {result.unlocated} {result.unlocated === 1 ? 'match was' : 'matches were'} found in the text but not on the page, so {result.unlocated === 1 ? 'it wasn’t' : 'they weren’t'} marked. Mark {result.unlocated === 1 ? 'it' : 'them'} by hand.
             </Text>
           )}
         </FormSection>
@@ -382,17 +394,25 @@ export function RedactApplyForm({ tabId }: { tabId: string }): React.JSX.Element
   }
 
   return (
-    <TaskForm applyLabel="Apply redactions" onApply={() => void apply()} disabled={marks.length === 0} busy={busy} notices={[error ? { intent: 'danger', text: error } : null]}>
+    <TaskForm
+      applyLabel="Apply redactions"
+      onApply={() => void apply()}
+      disabled={marks.length === 0}
+      disabledReason="No marks yet. Mark text or an area first."
+      summary={`Permanently removes what is under ${pluralOf(marks.length, 'mark')} on ${pluralOf(pages, 'page')}.`}
+      busy={busy}
+      notices={[error ? { intent: 'danger', text: error } : null]}
+    >
       <FormSection
         title="Marks to apply"
         description={
           marks.length === 0
-            ? 'No marks yet. Mark text or areas with the redact tools, or find text to mark.'
-            : `${marks.length} ${marks.length === 1 ? 'mark' : 'marks'} on ${pages} ${pages === 1 ? 'page' : 'pages'} will be applied. The text, image pixels and shapes under them are permanently removed, and so are any comments, links and form fields they cover.`
+            ? 'No marks yet. Mark text or areas with the redaction tools, or find text to mark.'
+            : `${marks.length} ${marks.length === 1 ? 'mark' : 'marks'} on ${pages} ${pages === 1 ? 'page' : 'pages'} will be applied. The text, parts of images and shapes under them are permanently removed, along with any comments, links and form fields they cover.`
         }
       >
         <Text size={200} className={styles.muted}>
-          You can undo this until you close the document. Once the file is saved and closed, the content cannot be recovered.
+          You can undo this until you save and close the file. After that, the removed content cannot be recovered.
         </Text>
       </FormSection>
       <FormSection last>

@@ -171,7 +171,7 @@ function PaletteBody({ initial }: { initial: string }): React.JSX.Element {
         <div className={styles.footer}>
           <span>↑ ↓ to move, Enter to run, Esc to close</span>
           <span>
-            <b>&gt;</b> commands · <b>@</b> bookmarks · <b>#</b> page · <b>/</b> find in document
+            <b>&gt;</b> commands · <b>@</b> bookmarks · <b>#</b> go to page · <b>/</b> search this document
           </span>
         </div>
       </div>

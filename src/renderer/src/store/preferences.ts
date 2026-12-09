@@ -92,11 +92,11 @@ export const useSettings = create<SettingsStore>((set, get) => {
   return { settings: load(), set: (patch) => save({ ...get().settings, ...patch }), reset: () => save(DEFAULT_SETTINGS) }
 })
 
-const POINTS_PER_UNIT: Record<PageUnit, number> = { in: 72, cm: 72 / 2.54, mm: 72 / 25.4, pt: 1 }
+export const POINTS_PER_UNIT: Record<PageUnit, number> = { in: 72, cm: 72 / 2.54, mm: 72 / 25.4, pt: 1 }
 
 /** "8.50 x 11.00 in" for a page of this size in points. */
 export function formatPageSize(widthPt: number, heightPt: number, unit: PageUnit): string {
   const digits = unit === 'pt' ? 0 : unit === 'mm' ? 0 : 2
   const k = POINTS_PER_UNIT[unit]
-  return `${(widthPt / k).toFixed(digits)} x ${(heightPt / k).toFixed(digits)} ${unit}`
+  return `${(widthPt / k).toFixed(digits)} × ${(heightPt / k).toFixed(digits)} ${unit}`
 }

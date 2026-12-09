@@ -54,6 +54,8 @@ export interface CommandContext {
   view: ViewState | undefined
   canUndo: boolean
   canRedo: boolean
+  /** The document has changes that are not saved yet. */
+  dirty: boolean
   /** Redaction marks waiting to be applied. */
   marks: number
   recents: RecentFile[]
@@ -82,6 +84,7 @@ export function readCommandContext(): CommandContext {
     view: workspace.views[tabId],
     canUndo: (markup?.undo.length ?? 0) > 0,
     canRedo: (markup?.redo.length ?? 0) > 0,
+    dirty: markup?.dirty ?? false,
     marks: allAnnotations(markup).filter((a) => a.type === PdfAnnotationSubtype.REDACT).length,
     recents: workspace.recents
   }
@@ -95,10 +98,11 @@ export function useCommandContext(): CommandContext {
   const recents = useWorkspace((s) => s.recents)
   const canUndo = useMarkup((s) => (s.docs[tabId]?.undo.length ?? 0) > 0)
   const canRedo = useMarkup((s) => (s.docs[tabId]?.redo.length ?? 0) > 0)
+  const dirty = useMarkup((s) => s.docs[tabId]?.dirty ?? false)
   const marks = useMarkup(
     (s) => allAnnotations(s.docs[tabId]).filter((a) => a.type === PdfAnnotationSubtype.REDACT).length
   )
-  return { tabId, hasDocument, view, canUndo, canRedo, marks, recents }
+  return { tabId, hasDocument, view, canUndo, canRedo, dirty, marks, recents }
 }
 
 const COMMANDS = new Map<string, Command>()
@@ -133,7 +137,7 @@ const togglePanel = (ctx: CommandContext, panel: RightPanelId): void =>
 // --- File -----------------------------------------------------------------
 
 def({ id: 'file.open', label: 'Open…', shortcut: 'Ctrl+O', run: () => void openFileDialog() })
-def({ id: 'file.save', label: 'Save', shortcut: 'Ctrl+S', needsDocument: true, run: (c) => void saveDocument(c.tabId) })
+def({ id: 'file.save', label: 'Save', shortcut: 'Ctrl+S', needsDocument: true, enabled: (c) => c.dirty, run: (c) => void saveDocument(c.tabId) })
 def({ id: 'file.saveAs', label: 'Save as…', shortcut: 'Ctrl+Shift+S', needsDocument: true, run: (c) => void saveDocument(c.tabId, true) })
 def({ id: 'file.print', label: 'Print…', shortcut: 'Ctrl+P', needsDocument: true, run: (c) => void printDocument(c.tabId) })
 def({ id: 'file.close', label: 'Close', shortcut: 'Ctrl+W', run: () => requestCloseActiveTab() })

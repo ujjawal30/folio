@@ -61,6 +61,7 @@ export function flattenOutline(items: OutlineItem[], trail: string[] = []): Flat
 const REASONS: Record<string, string> = {
   'edit.undo': 'Nothing to undo',
   'edit.redo': 'Nothing to redo',
+  'file.save': 'No unsaved changes',
   'redact.apply': 'Mark something for redaction first',
   'view.previousView': 'No earlier view',
   'view.coverPage': 'Switch to two-page view first',

@@ -139,7 +139,7 @@ export function FieldsPanel({ tabId, onClose }: { tabId: string; onClose(): void
     if (!name || name === entry.widget.field.name) return
     const taken = Object.values(doc?.pages ?? {}).some((page) => page.widgets.some((w) => w.id !== entry.widget.id && w.field.name === name))
     if (taken) {
-      useWorkspace.getState().notify('error', `A field named ${name} already exists.`)
+      useWorkspace.getState().notify('error', `A field named “${name}” already exists. Enter a different name.`)
       return
     }
     void changeWidget(tabId, entry.page, entry.widget, { ...entry.widget, field: { ...entry.widget.field, name } } as PdfWidgetAnnoObject)
@@ -205,8 +205,8 @@ export function FieldsPanel({ tabId, onClose }: { tabId: string; onClose(): void
           <>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Tooltip content="Show only some kinds of field" relationship="label">
-              <Button appearance={hidden.size > 0 ? 'primary' : 'subtle'} size="small" icon={<Filter20Regular />} aria-label="Filter fields" />
+            <Tooltip content="Filter by field type" relationship="label">
+              <Button appearance={hidden.size > 0 ? 'primary' : 'subtle'} size="small" icon={<Filter20Regular />} aria-label="Filter by field type" />
             </Tooltip>
           </MenuTrigger>
           <MenuPopover>
@@ -223,7 +223,7 @@ export function FieldsPanel({ tabId, onClose }: { tabId: string; onClose(): void
           </MenuPopover>
         </Menu>
         <Tooltip content="Sort by name (A to Z)" relationship="label">
-          <Button appearance={sorted ? 'primary' : 'subtle'} size="small" icon={<TextSortAscending20Regular />} aria-label="Sort A to Z" aria-pressed={sorted} onClick={() => setSorted(!sorted)} />
+          <Button appearance={sorted ? 'primary' : 'subtle'} size="small" icon={<TextSortAscending20Regular />} aria-label="Sort by name (A to Z)" aria-pressed={sorted} onClick={() => setSorted(!sorted)} />
         </Tooltip>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
@@ -252,12 +252,12 @@ export function FieldsPanel({ tabId, onClose }: { tabId: string; onClose(): void
       <div className={styles.tree} role="tree" aria-label="Fields">
         {!doc?.complete && total === 0 && (
           <Text className={styles.empty} size={200}>
-            Reading the fields…
+            Loading fields…
           </Text>
         )}
         {doc?.complete && total === 0 && (
           <Text className={styles.empty} size={200}>
-            {hidden.size > 0 ? 'No fields of the chosen kinds.' : 'There are no fields yet. Choose a component and place it on the page.'}
+            {hidden.size > 0 ? 'No fields match this filter.' : 'No fields yet. Choose a field type on the toolbar, then drag on the page to place it.'}
           </Text>
         )}
         {pages.map(({ page, nodes }) => {
@@ -300,7 +300,7 @@ export function FieldsPanel({ tabId, onClose }: { tabId: string; onClose(): void
                         </span>
                         <span className={styles.name}>{node.name}</span>
                       </div>
-                      {groupOpen && node.entries.map((entry, index) => fieldRow(entry, 2, `Choice${index + 1}`))}
+                      {groupOpen && node.entries.map((entry, index) => fieldRow(entry, 2, `Choice ${index + 1}`))}
                     </div>
                   )
                 })}

@@ -99,11 +99,11 @@ export async function printDocument(tabId: string): Promise<void> {
     job.update(null, 'Waiting for the print dialog')
     const result = await window.api.printPages({ title: info.name, pages })
     if (!result.ok) {
-      notify('error', `Printing failed. ${result.reason ?? ''}`.trim())
-      job.fail(result.reason ?? 'Printing failed.')
+      notify('error', `Couldn’t print ${info.name}. Check your printer and try again.${result.reason ? ` (${result.reason})` : ''}`)
+      job.fail(result.reason ?? 'Couldn’t print. Check your printer and try again.')
     } else job.done('Sent to the printer')
   } catch (error) {
-    notify('error', `Printing failed. ${String(error)}`)
+    notify('error', `Couldn’t print ${info.name}. Check your printer and try again. (${String(error)})`)
     job.fail(String(error))
   }
 }

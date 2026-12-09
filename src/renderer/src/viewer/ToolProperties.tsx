@@ -63,7 +63,7 @@ export function ToolProperties({ tool, layout }: { tool: ToolId; layout: 'strip'
         <FormSection title="Appearance" last={!has('fill')}>
           <PropertyGrid>
             {has('color') && (
-              <PropertyRow label="Colour" stacked>
+              <PropertyRow label="Color" stacked>
                 {colour}
               </PropertyRow>
             )}
@@ -114,7 +114,7 @@ export function ToolPropertiesPanel({ tabId, tool, onClose }: { tabId: string; t
         )}
         {propsOf(tool).length === 0 && (
           <FormSection last>
-            <Text size={200}>This tool has no settings.</Text>
+            <Text size={200}>This tool has no properties to change.</Text>
           </FormSection>
         )}
       </div>

@@ -28,7 +28,7 @@ export function TaskLanding({ tabId, tool }: { tabId: string; tool: ToolDefiniti
     <WizardPage tabId={tabId} title={tool.title} onDropPaths={(paths) => void openFilesForToolPage(tool.id, tabId, paths)}>
       <WizardHeading>{tool.headline ?? tool.description.replace(/\.?$/, '.')}</WizardHeading>
       <div className={styles.column}>
-        <DropTarget description="Choose the document to work on. The tool opens on it." onPaths={(paths) => void openFilesForToolPage(tool.id, tabId, paths)} onBrowse={() => void chooseFileForToolPage(tool.id, tabId)} />
+        <DropTarget description="Choose a PDF to work on. It opens in this tool." onPaths={(paths) => void openFilesForToolPage(tool.id, tabId, paths)} onBrowse={() => void chooseFileForToolPage(tool.id, tabId)} />
         <RecentPicker onPick={(file) => void openFilesForToolPage(tool.id, tabId, [file.path])} />
         {offers.length > 0 && (
           <div className={styles.offers} aria-label={`What ${tool.title} offers`}>

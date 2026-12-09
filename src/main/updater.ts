@@ -86,12 +86,12 @@ export function plainNotes(info: Pick<UpdateInfo, 'releaseNotes'>): string | und
 function describeFailure(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error)
   if (/ENOTFOUND|ENETUNREACH|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ERR_INTERNET_DISCONNECTED|ERR_NETWORK|net::/i.test(text)) {
-    return 'Folio could not reach the update server. Check your internet connection and try again.'
+    return 'Folio couldn’t reach the update server. Check your internet connection and try again.'
   }
   if (/404|Cannot find latest|No published versions|HttpError/i.test(text)) {
-    return 'No update information was found for Folio. Try again later.'
+    return 'Folio couldn’t find update information. Try again later.'
   }
-  return `The update check failed: ${text.split('\n')[0].slice(0, 200)}`
+  return 'Folio couldn’t check for updates. Try again later.'
 }
 
 function failed(error: unknown): void {

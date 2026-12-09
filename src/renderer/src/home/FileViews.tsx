@@ -13,7 +13,7 @@ import {
   tokens,
   Tooltip
 } from '@fluentui/react-components'
-import { Delete20Regular, LockClosed16Filled, MoreHorizontal20Regular, Open20Regular, Star20Filled, Star20Regular } from '@fluentui/react-icons'
+import { Dismiss20Regular, LockClosed16Filled, MoreHorizontal20Regular, Open20Regular, Star20Filled, Star20Regular } from '@fluentui/react-icons'
 import type { RecentFile } from '@shared/ipc'
 import { activate } from '../shell/keys'
 import { surfaces } from '../theme/surfaces'
@@ -109,7 +109,7 @@ const useStyles = makeStyles({
 function FileButtons({ file, actions, compact }: { file: RecentFile; actions: FileActions; compact?: boolean }): React.JSX.Element {
   return (
     <span onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} style={{ display: 'inline-flex' }}>
-      <Tooltip content={file.pinned ? 'Remove from starred' : 'Add to starred'} relationship="label">
+      <Tooltip content={file.pinned ? `Unstar ${file.name}` : `Star ${file.name}`} relationship="label">
         <Button
           size="small"
           appearance="transparent"
@@ -129,11 +129,11 @@ function FileButtons({ file, actions, compact }: { file: RecentFile; actions: Fi
               Open
             </MenuItem>
             <MenuItem icon={file.pinned ? <Star20Regular /> : <Star20Filled />} onClick={() => actions.onStar(file)}>
-              {file.pinned ? 'Remove from starred' : 'Add to starred'}
+              {file.pinned ? 'Unstar' : 'Star'}
             </MenuItem>
             <MenuDivider />
-            <MenuItem icon={<Delete20Regular />} onClick={() => actions.onRemove(file)}>
-              Remove from recent
+            <MenuItem icon={<Dismiss20Regular />} onClick={() => actions.onRemove(file)}>
+              Remove from recent files
             </MenuItem>
           </MenuList>
         </MenuPopover>
@@ -204,7 +204,7 @@ export function FileGrid({ files, actions }: { files: RecentFile[]; actions: Fil
 export function FileList({ files, actions }: { files: RecentFile[]; actions: FileActions }): React.JSX.Element {
   const styles = useStyles()
   return (
-    <div className={styles.list} role="table" aria-label="Files">
+    <div className={styles.list} role="table" aria-label="Recent files">
       <div className={styles.head} role="row">
         <span />
         <Text size={200}>Name</Text>

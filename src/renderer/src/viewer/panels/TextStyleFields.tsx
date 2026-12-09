@@ -25,12 +25,12 @@ export function FontSizeField({ value, onChange, disabled, commit = 'change' }: 
   }
   return (
     <div className={styles.stepper} role="group" aria-label="Font size">
-      <Tooltip content="Smaller" relationship="label">
-        <Button size="small" appearance="subtle" icon={<Subtract16Regular />} aria-label="Smaller text" disabled={disabled || value === null} onMouseDown={(event) => event.preventDefault()} onClick={() => step(-1)} />
+      <Tooltip content="Decrease font size" relationship="label">
+        <Button size="small" appearance="subtle" icon={<Subtract16Regular />} aria-label="Decrease font size" disabled={disabled || value === null} onMouseDown={(event) => event.preventDefault()} onClick={() => step(-1)} />
       </Tooltip>
       <NumberField className={styles.sizeBox} label="Font size" value={value} min={1} max={400} step={0.5} unit="pt" commit={commit} disabled={disabled} onChange={onChange} />
-      <Tooltip content="Larger" relationship="label">
-        <Button size="small" appearance="subtle" icon={<Add16Regular />} aria-label="Larger text" disabled={disabled || value === null} onMouseDown={(event) => event.preventDefault()} onClick={() => step(1)} />
+      <Tooltip content="Increase font size" relationship="label">
+        <Button size="small" appearance="subtle" icon={<Add16Regular />} aria-label="Increase font size" disabled={disabled || value === null} onMouseDown={(event) => event.preventDefault()} onClick={() => step(1)} />
       </Tooltip>
     </div>
   )
@@ -87,7 +87,7 @@ export function TextStyleFields({
           )}
         </div>
       )}
-      {fields.color && <ColorSwatches colors={TEXT_SWATCHES} value={value.color} label="Text colour" itemLabel="Colour" custom disabled={disabled} onChange={(color) => set({ color })} />}
+      {fields.color && <ColorSwatches colors={TEXT_SWATCHES} value={value.color} label="Text color" itemLabel="Color" custom disabled={disabled} onChange={(color) => set({ color })} />}
     </>
   )
 }

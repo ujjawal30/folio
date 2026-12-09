@@ -25,7 +25,7 @@ export async function toggleReadAloud(tabId: string): Promise<void> {
   }
   const synth = window.speechSynthesis
   if (!synth) {
-    useWorkspace.getState().notify('warning', 'This computer has no speech voice available to read aloud.')
+    useWorkspace.getState().notify('warning', 'Read aloud needs a Windows speech voice, and none is installed. Add one in Windows Settings > Time & language > Speech.')
     return
   }
   stopReadAloud()
@@ -55,5 +55,5 @@ export async function toggleReadAloud(tabId: string): Promise<void> {
   }
   if (session !== mine) return
   useReadAloud.setState({ tabId: null })
-  if (!spoken) useWorkspace.getState().notify('info', 'There is no text to read on these pages. Scanned pages need Scan & OCR first.')
+  if (!spoken) useWorkspace.getState().notify('info', 'There’s no text to read on these pages. For scanned pages, run Recognize text first.')
 }

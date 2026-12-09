@@ -24,12 +24,12 @@ export function closeError(): void {
 /** The likely reason for a failure, from the error codes and phrases the file system and PDFium use. */
 export function explainFailure(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error)
-  if (/EBUSY|EPERM|EACCES|being used by another|permission denied|read-only/i.test(text)) return 'The file is open in another program, or Folio is not allowed to write there.'
-  if (/ENOSPC|no space/i.test(text)) return 'The disk is full.'
-  if (/ENOENT|not found|no such file/i.test(text)) return 'The file or its folder is no longer there.'
-  if (/format|corrupt|damaged|invalid|xref|trailer/i.test(text)) return 'The file looks damaged or is not a PDF.'
-  if (/password/i.test(text)) return 'The file needs a password that was not accepted.'
-  return 'Something unexpected stopped it.'
+  if (/EBUSY|EPERM|EACCES|being used by another|permission denied|read-only/i.test(text)) return 'Another program is using this file, or Folio doesn’t have permission to save here. Close the other program or choose a different folder.'
+  if (/ENOSPC|no space/i.test(text)) return 'The disk is full. Free up some space or save to a different drive.'
+  if (/ENOENT|not found|no such file/i.test(text)) return 'Folio can’t find the file or its folder. It may have been moved, renamed or deleted.'
+  if (/format|corrupt|damaged|invalid|xref|trailer/i.test(text)) return 'The file looks damaged or isn’t a PDF. Try opening a backup copy.'
+  if (/password/i.test(text)) return 'That password wasn’t accepted. Check it and try again.'
+  return 'Something unexpected went wrong. Try again, and copy the details if you need to report it.'
 }
 
 /** Shows the error sheet for a failure, with the plain reason on top and the raw message under "Details". */

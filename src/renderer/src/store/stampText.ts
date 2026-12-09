@@ -15,9 +15,10 @@ export async function addTextToPages(tabId: string, label: string, options: Stam
     password: info.password
   }))
   if (error) {
-    useWorkspace.getState().notify('error', `Could not ${label.toLowerCase()}. ${error.message}`)
+    useWorkspace.getState().notify('error', `Couldn’t ${label.toLowerCase()}. Try again. (${error.message})`)
     return false
   }
-  useWorkspace.getState().notify('info', `${label} done. Save the file to keep it.`)
+  const added = label.replace(/^Add /, '')
+  useWorkspace.getState().notify('info', `${added.charAt(0).toUpperCase()}${added.slice(1)} added. Save to keep the change.`)
   return true
 }

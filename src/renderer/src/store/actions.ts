@@ -94,7 +94,7 @@ async function openOne(file: OpenedFile, openingId?: number): Promise<void> {
         retry = true
         continue
       }
-      failWithSheet(`Could not open ${file.name}`, error, file.path ? [{ label: 'Try again', run: () => void openPaths([file.path]) }] : [])
+      failWithSheet(`Couldn’t open ${file.name}`, error, file.path ? [{ label: 'Try again', run: () => void openPaths([file.path]) }] : [])
       return
     }
   }
@@ -135,7 +135,7 @@ async function openPath(path: string, quiet: boolean): Promise<void> {
     await whileOpening(baseName(path), async (id) => {
       const file = await window.api.readFile(path)
       if (file) await openOne(file, id)
-      else if (!quiet) useWorkspace.getState().notify('warning', `Could not read ${path}.`)
+      else if (!quiet) useWorkspace.getState().notify('warning', `Couldn’t open ${baseName(path)}. Check that the file still exists, then try again.`)
     })
   } finally {
     openingPaths.delete(path)
@@ -387,7 +387,7 @@ export function runSearch(tabId: string, query: string, matchCase: boolean): voi
       if (error instanceof DOMException && error.name === 'AbortError') return
       searchJobs.delete(tabId)
       patchSearch(tabId, { running: false })
-      useWorkspace.getState().notify('error', `Search failed. ${String(error)}`)
+      useWorkspace.getState().notify('error', 'Search didn’t finish. Try again.')
     }
   )
 }
@@ -407,7 +407,7 @@ export function showProperties(tabId: string): void {
 
 /**
  * Starts a tool from the All tools page or Home, the way Acrobat's buttons do: a tool whose button says
- * "Select a file" asks for the file first and then runs on it; the others open straight away.
+ * "Choose a file" asks for the file first and then runs on it; the others open straight away.
  */
 export async function startTool(toolId: string): Promise<void> {
   const tool = toolById(toolId)
@@ -416,7 +416,7 @@ export async function startTool(toolId: string): Promise<void> {
     launchTool(toolId)
     return
   }
-  if (tool?.button === 'Select a file' && !workspace.documents[workspace.activeTabId]) {
+  if (tool?.button === 'Choose a file' && !workspace.documents[workspace.activeTabId]) {
     const before = workspace.activeTabId
     await openFileDialog()
     const after = useWorkspace.getState()

@@ -26,10 +26,10 @@ export const HIDDEN_ROWS: HiddenRow[] = [
     key: 'metadata',
     label: 'Document information and metadata',
     count: (f) => f.infoFields + f.xmp,
-    detail: (f) => [f.infoFields > 0 && plural(f.infoFields, 'field'), f.xmp > 0 && `${plural(f.xmp, 'XMP stream')}`].filter(Boolean).join(', ')
+    detail: (f) => [f.infoFields > 0 && plural(f.infoFields, 'field'), f.xmp > 0 && `${plural(f.xmp, 'extra metadata item')}`].filter(Boolean).join(', ')
   },
   { key: 'attachments', label: 'Attached files', count: (f) => f.attachments, detail: (f) => plural(f.attachments, 'file') },
-  { key: 'comments', label: 'Comments and markup', count: (f) => f.comments, detail: (f) => plural(f.comments, 'annotation') },
+  { key: 'comments', label: 'Comments and markup', count: (f) => f.comments, detail: (f) => plural(f.comments, 'markup item') },
   { key: 'scripts', label: 'JavaScript', count: (f) => f.scripts, detail: (f) => plural(f.scripts, 'action') },
   { key: 'appData', label: 'Thumbnails and private application data', count: (f) => f.appData, detail: (f) => plural(f.appData, 'item') },
   { key: 'bookmarks', label: 'Bookmarks', count: (f) => f.bookmarks, detail: (f) => plural(f.bookmarks, 'bookmark') }

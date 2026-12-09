@@ -203,7 +203,7 @@ export function ImageEditLayer({ tabId, page, scale }: { tabId: string; page: nu
             key={index}
             data-image-box
             className={mergeClasses(styles.box, !editing && styles.quiet, isSelected && styles.selected)}
-            title={editing ? 'Click to select this picture' : 'Click to select; drag to move'}
+            title={editing ? 'Click to select this image' : 'Click to select, or drag to move'}
             style={{ left: rect.x * scale - (wide - rect.width * scale) / 2, top: rect.y * scale - (high - rect.height * scale) / 2, width: wide, height: high, ...(turned !== 0 ? { transform: `rotate(${turned}deg)` } : {}) }}
             onContextMenu={(event) => {
               if (!image.tagged || image.shape) return
@@ -223,7 +223,7 @@ export function ImageEditLayer({ tabId, page, scale }: { tabId: string; page: nu
                   data-image-box
                   round
                   cursor="grab"
-                  title="Drag to rotate (hold Shift for steps of 15°)"
+                  title="Drag to rotate. Hold Shift to snap to 15°."
                   style={{ left: 'calc(50% - 5px)', top: -KNOB_ARM - 5 }}
                   onPointerDown={(event) => begin(event, image, 'rotate')}
                   onPointerMove={(event) => {
@@ -271,7 +271,7 @@ export function ImageEditLayer({ tabId, page, scale }: { tabId: string; page: nu
               <Text style={{ display: 'block', padding: '4px 12px' }} size={200}>
                 Replace with
               </Text>
-              {signaturesOf(savedSignatures, chosenSignature, 'signature').map((signature) => (
+              {signaturesOf(savedSignatures, chosenSignature, 'signature').map((signature, signatureIndex) => (
                 <MenuItem
                   key={signature.id}
                   onClick={() => {
@@ -279,7 +279,7 @@ export function ImageEditLayer({ tabId, page, scale }: { tabId: string; page: nu
                     void replaceWith(menu.image, signature)
                   }}
                 >
-                  <img src={signature.dataUrl} alt="Saved signature" style={{ display: 'block', height: 28, maxWidth: 160, objectFit: 'contain', background: '#ffffff', padding: 2, borderRadius: 2 }} />
+                  <img src={signature.dataUrl} alt={`Saved signature ${signatureIndex + 1}`} style={{ display: 'block', height: 28, maxWidth: 160, objectFit: 'contain', background: '#ffffff', padding: 2, borderRadius: 2 }} />
                 </MenuItem>
               ))}
               <MenuItem
@@ -288,7 +288,7 @@ export function ImageEditLayer({ tabId, page, scale }: { tabId: string; page: nu
                   openSignatureDialog(true, 'signature')
                 }}
               >
-                Add a new signature…
+                Create signature…
               </MenuItem>
               <MenuDivider />
               <MenuItem
@@ -297,7 +297,7 @@ export function ImageEditLayer({ tabId, page, scale }: { tabId: string; page: nu
                   void editPicture({ tabId, page, rect: menu.image }, null)
                 }}
               >
-                Clear signature
+                Remove signature
               </MenuItem>
             </MenuList>
           </MenuPopover>

@@ -58,10 +58,10 @@ const issuedBy = (child: X509Certificate, parent: X509Certificate): boolean => {
 
 async function downloadBytes(url: string): Promise<Buffer> {
   const response = await fetch(url, { signal: AbortSignal.timeout(10_000) })
-  if (!response.ok) throw new Error(`The server answered ${response.status}.`)
-  if (Number(response.headers.get('content-length') ?? 0) > MAX_DOWNLOAD) throw new Error('The download is too large.')
+  if (!response.ok) throw new Error(`The server returned an error (${response.status}).`)
+  if (Number(response.headers.get('content-length') ?? 0) > MAX_DOWNLOAD) throw new Error('The download was too large to use.')
   const bytes = Buffer.from(await response.arrayBuffer())
-  if (bytes.length > MAX_DOWNLOAD) throw new Error('The download is too large.')
+  if (bytes.length > MAX_DOWNLOAD) throw new Error('The download was too large to use.')
   return bytes
 }
 
@@ -140,13 +140,13 @@ async function loadCrl(url: string, ctx: TrustContext): Promise<Buffer | null> {
 /** Whether `crl` speaks for `issuer` and is current as of `when`; the verdict on `serial` if so, else why not. */
 function readCrl(der: Buffer, issuer: Cert, serial: string, when: Date): CrlOutcome {
   const crl = parseCrl(der)
-  if (crl.delta) return { state: 'none', why: 'a delta CRL' }
-  if (!crl.issuer.equals(certificateParts(issuer.der).subject)) return { state: 'none', why: 'a CRL from another issuer' }
+  if (crl.delta) return { state: 'none', why: 'a partial revocation list' }
+  if (!crl.issuer.equals(certificateParts(issuer.der).subject)) return { state: 'none', why: 'a revocation list from another issuer' }
   if (!verifyRaw(hashForSignatureAlgorithm(crl.signatureAlgorithm), issuer.x.publicKey, crl.tbs, crl.signature)) {
-    return { state: 'none', why: 'a CRL whose signature does not check out' }
+    return { state: 'none', why: 'a revocation list whose signature doesn’t check out' }
   }
-  if (crl.nextUpdate && when.getTime() > crl.nextUpdate.getTime()) return { state: 'none', why: 'an out-of-date CRL' }
-  if (crl.thisUpdate.getTime() > when.getTime() + 24 * 3600 * 1000) return { state: 'none', why: 'a CRL dated after the check' }
+  if (crl.nextUpdate && when.getTime() > crl.nextUpdate.getTime()) return { state: 'none', why: 'an out-of-date revocation list' }
+  if (crl.thisUpdate.getTime() > when.getTime() + 24 * 3600 * 1000) return { state: 'none', why: 'a revocation list dated after the check' }
   const entry = crl.revoked.get(serial)
   // Reason 8 (removeFromCRL) lifts a hold.
   return entry && entry.reason !== 8 ? { state: 'revoked', at: entry.at, reason: entry.reason } : { state: 'good' }
@@ -154,7 +154,7 @@ function readCrl(der: Buffer, issuer: Cert, serial: string, when: Date): CrlOutc
 
 async function revocationOf(cert: Cert, issuer: Cert, at: Date, embedded: Buffer[], ctx: TrustContext): Promise<CrlOutcome> {
   const serial = certificateParts(cert.der).serial
-  let why = 'no CRL address in the certificate'
+  let why = 'the certificate doesn’t say where to check for revocation'
   for (const der of embedded) {
     try {
       const outcome = readCrl(der, issuer, serial, at)
@@ -167,7 +167,7 @@ async function revocationOf(cert: Cert, issuer: Cert, at: Date, embedded: Buffer
     try {
       const der = await loadCrl(address, ctx)
       if (!der) {
-        why = 'the CRL is not stored and internet use is switched off'
+        why = 'the revocation list isn’t saved and internet access is turned off'
         continue
       }
       const outcome = readCrl(der, issuer, serial, new Date())
@@ -177,7 +177,7 @@ async function revocationOf(cert: Cert, issuer: Cert, at: Date, embedded: Buffer
       // Node's fetch says only "fetch failed"; the reason is in `cause`.
       const cause = (error as { cause?: { code?: string; message?: string } } | null)?.cause
       const detail = cause?.code ?? cause?.message ?? (error instanceof Error ? error.message : String(error))
-      why = `${address} could not be downloaded (${detail})`
+      why = `${address} couldn’t be downloaded (${detail})`
     }
   }
   return { state: 'none', why }
@@ -208,7 +208,7 @@ export const UNCHECKED: SignatureTrust = {
 
 export async function evaluateTrust(request: TrustRequest, ctx: TrustContext): Promise<SignatureTrust> {
   const leaf = wrap(request.signer)
-  if (!leaf) return { ...UNCHECKED, problems: ['The signer’s certificate could not be read.'] }
+  if (!leaf) return { ...UNCHECKED, problems: ['Folio couldn’t read the signer’s certificate.'] }
   const when = request.at ?? new Date()
   const notes: string[] = []
   const problems: string[] = []
@@ -239,16 +239,16 @@ export async function evaluateTrust(request: TrustRequest, ctx: TrustContext): P
 
   const name = (index: number): string => `“${commonName(path[index].x.subject)}”`
   path.forEach((cert, index) => {
-    if (when.getTime() < new Date(cert.x.validFrom).getTime()) problems.push(`${name(index)} was not valid yet when the document was signed.`)
+    if (when.getTime() < new Date(cert.x.validFrom).getTime()) problems.push(`${name(index)} wasn’t valid yet when the document was signed.`)
     if (when.getTime() > new Date(cert.x.validTo).getTime()) problems.push(`${name(index)} had expired when the document was signed.`)
   })
   // Certificates between the signer and the anchor must be allowed to issue certificates. The anchor itself is trusted as it is.
   for (let index = 1; index < path.length - (anchor ? 1 : 0); index++) {
-    if (!path[index].x.ca) problems.push(`${name(index)} is not allowed to issue certificates.`)
+    if (!path[index].x.ca) problems.push(`${name(index)} isn’t allowed to vouch for other certificates.`)
   }
   const usages = leaf.x.keyUsage ?? []
   if (usages.length > 0 && !usages.some((usage) => SIGNING_USAGES.has(usage))) {
-    notes.push('The signer’s certificate was not issued for signing documents.')
+    notes.push('The signer’s certificate wasn’t issued for signing documents.')
   }
 
   let revocation: SignatureTrust['revocation'] = 'unchecked'
@@ -260,12 +260,12 @@ export async function evaluateTrust(request: TrustRequest, ctx: TrustContext): P
     if (revoked >= 0) {
       const outcome = outcomes[revoked] as { state: 'revoked'; at: Date }
       revocation = 'revoked'
-      problems.push(`${name(revoked)} was revoked on ${outcome.at.toISOString().slice(0, 10)}.`)
+      problems.push(`${name(revoked)} was revoked on ${outcome.at.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}.`)
     } else if (outcomes.length > 0 && outcomes.every((outcome) => outcome.state === 'good')) {
       revocation = 'good'
     } else {
       outcomes.forEach((outcome, index) => {
-        if (outcome.state === 'none') notes.push(`Revocation could not be checked for ${name(index)}: ${outcome.why}.`)
+        if (outcome.state === 'none') notes.push(`Folio couldn’t check whether ${name(index)} was revoked: ${outcome.why}.`)
       })
     }
   }
@@ -296,8 +296,8 @@ export async function evaluateTrust(request: TrustRequest, ctx: TrustContext): P
   result.source = sourceName(anchor)
   result.state = problems.length > 0 ? 'failed' : 'trusted'
   if (result.state === 'trusted') {
-    result.notes.unshift('The path from the signer’s certificate to a trusted certificate was built and every certificate was valid when the document was signed.')
-    if (revocation === 'good') result.notes.push('No certificate on the path has been revoked.')
+    result.notes.unshift('Every certificate linking the signer to a trusted certificate was valid when the document was signed.')
+    if (revocation === 'good') result.notes.push('None of those certificates has been revoked.')
   }
   result.notes.push(timeFrom === 'signer-clock' ? 'The signing time is from the clock on the signer’s computer.' : 'The signature has no signing time, so today’s date was used.')
   result.notes.push(`Source of trust: ${result.source}.`)

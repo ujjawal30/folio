@@ -70,7 +70,7 @@ class PdfiumEngine implements IPdfEngine {
     this.worker = new Worker(new URL('./pdfium.worker.ts', import.meta.url), { type: 'module' })
     this.worker.onmessage = (event: MessageEvent<WorkerResponse>) => this.handle(event.data)
     this.worker.onerror = (event) => {
-      const error = new PdfError('init', `The PDF engine stopped: ${event.message}`)
+      const error = new PdfError('init', `Folio’s PDF engine stopped unexpectedly. Reopen the document and try again. (${event.message})`)
       for (const entry of this.pending.values()) entry.reject(error)
       this.pending.clear()
     }

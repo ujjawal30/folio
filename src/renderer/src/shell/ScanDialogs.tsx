@@ -113,7 +113,7 @@ function RecognizePanel({ tabId, onBack }: { tabId: string; onBack: (() => void)
     },
     []
   )
-  if (!info) return <Text>The document is no longer open.</Text>
+  if (!info) return <Text>This document was closed. Reopen it and try again.</Text>
 
   const parsed = scope === 'range' ? parsePageRanges(range, info.pageCount) : null
   const rangeError = parsed && 'error' in parsed ? parsed.error : null
@@ -143,8 +143,8 @@ function RecognizePanel({ tabId, onBack }: { tabId: string; onBack: (() => void)
     <>
       <DialogContent className={styles.content}>
       <Text>
-        Recognize the text on the pages of <b>{info.name}</b> ({plural(info.pageCount, 'page')}) so they can be searched and copied.
-        The words are added as an invisible layer; the pages look the same.
+        Recognize the text in <b>{info.name}</b> ({plural(info.pageCount, 'page')}) so you can search and copy it.
+        Folio adds the words as an invisible layer, so the pages look the same.
       </Text>
       {error && (
         <MessageBar intent="error">
@@ -154,8 +154,8 @@ function RecognizePanel({ tabId, onBack }: { tabId: string; onBack: (() => void)
       {languages !== null && languages.length === 0 && (
         <MessageBar intent="error">
           <MessageBarBody>
-            Windows text recognition is not available here. Install a language with text recognition under Settings, Time &amp; language,
-            Language &amp; region.
+            Windows text recognition isn’t available. Add a language in Windows Settings &gt; Time &amp; language &gt; Language &amp; region,
+            then try again.
           </MessageBarBody>
         </MessageBar>
       )}
@@ -179,13 +179,13 @@ function RecognizePanel({ tabId, onBack }: { tabId: string; onBack: (() => void)
         </RadioGroup>
         {scope === 'range' && (
           <Field validationState={rangeError ? 'error' : 'none'} validationMessage={rangeError ?? undefined}>
-            <Input value={range} placeholder="For example 1-3, 5" onChange={(_event, data) => setRange(data.value)} />
+            <Input value={range} placeholder="1-3, 5" onChange={(_event, data) => setRange(data.value)} />
           </Field>
         )}
         <Checkbox
           checked={skip}
           disabled={running}
-          label="Leave pages that already have text alone"
+          label="Skip pages that already have text"
           onChange={(_event, data) => setSkip(data.checked === true)}
         />
       </div>
@@ -197,7 +197,7 @@ function RecognizePanel({ tabId, onBack }: { tabId: string; onBack: (() => void)
               ? `Recognized ${plural(summary.words, 'word')} on ${plural(summary.pages, 'page')}.`
               : 'No pages needed text recognition.'}
             {summary.skipped > 0 ? ` ${plural(summary.skipped, 'page')} already had text.` : ''}
-            {summary.words > 0 ? ' Try searching the document (Ctrl+F).' : ''}
+            {summary.words > 0 ? ' Search with Ctrl+F to try it out.' : ''}
           </MessageBarBody>
         </MessageBar>
       )}
@@ -272,7 +272,7 @@ export function ScanDialog(): React.JSX.Element | null {
     <Dialog open onOpenChange={(_event, data) => !data.open && closeScanDialog()} modalType="modal">
       <DialogSurface>
         <DialogBody>
-          <DialogTitle>{target ? 'Recognize text' : 'Scan & OCR'}</DialogTitle>
+          <DialogTitle>{target ? 'Recognize text' : 'Scan and recognize text'}</DialogTitle>
           {target ? (
             <RecognizePanel tabId={target.tabId} onBack={target.back ? () => setTarget(null) : null} />
           ) : (
@@ -281,7 +281,7 @@ export function ScanDialog(): React.JSX.Element | null {
                 <div className={styles.section}>
                   <Text weight="semibold">Make a PDF from scans or images</Text>
                   <Text className={styles.muted} size={200}>
-                    Scanning uses the Windows scan dialog, where you choose the scanner, colour and resolution. Add as many pages as you need.
+                    Scanning uses the Windows scan dialog, where you choose the scanner, color and resolution. Add as many pages as you need.
                   </Text>
                   <div className={styles.row}>
                     <Button
@@ -329,7 +329,7 @@ export function ScanDialog(): React.JSX.Element | null {
                       </div>
                       <Checkbox
                         checked={thenRecognize}
-                        label="Recognize the text afterwards"
+                        label="Recognize text afterward"
                         onChange={(_event, data) => setThenRecognize(data.checked === true)}
                       />
                       <div className={styles.row}>
@@ -346,10 +346,10 @@ export function ScanDialog(): React.JSX.Element | null {
                   )}
                 </div>
                 <div className={styles.section}>
-                  <Text weight="semibold">Make an open document searchable</Text>
+                  <Text weight="semibold">Make the open file searchable</Text>
                   <Text className={styles.muted} size={200}>
                     {activeTabId !== HOME_TAB_ID && activeInfo
-                      ? `Read the text on the pages of ${activeInfo.name}.`
+                      ? `Recognize text on the pages of ${activeInfo.name}.`
                       : 'Open a scanned PDF first, then choose this again.'}
                   </Text>
                   <div className={styles.row}>
@@ -357,7 +357,7 @@ export function ScanDialog(): React.JSX.Element | null {
                       disabled={activeTabId === HOME_TAB_ID || !activeInfo}
                       onClick={() => setTarget({ tabId: activeTabId, back: true })}
                     >
-                      Recognize text in this document…
+                      Recognize text in this file…
                     </Button>
                   </div>
                 </div>

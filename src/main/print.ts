@@ -20,7 +20,7 @@ export async function printPages(job: PrintJob): Promise<PrintResult> {
     '</style></head><body>',
     job.pages
       .map((page, index) => {
-        if (!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(page.image)) throw new Error('Unexpected page image.')
+        if (!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(page.image)) throw new Error('Folio couldn’t prepare a page for printing. Try again.')
         return `<div class="page p${index}"><img src="${page.image}"></div>`
       })
       .join(''),

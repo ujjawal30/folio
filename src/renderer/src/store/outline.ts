@@ -15,7 +15,7 @@ export async function changeOutline(tabId: string, label: string, edit: OutlineE
     password: info.password
   }))
   if (error) {
-    useWorkspace.getState().notify('error', `Could not change the bookmarks. ${error.message}`)
+    useWorkspace.getState().notify('error', `Couldn’t change the bookmarks. Try again. (${error.message})`)
     return false
   }
   return true

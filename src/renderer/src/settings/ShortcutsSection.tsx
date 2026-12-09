@@ -86,7 +86,7 @@ export function ShortcutsSection(): React.JSX.Element {
           style={{ minWidth: 260 }}
         />
         <Button size="small" disabled={Object.keys(overrides).length === 0} onClick={() => useSettings.getState().set({ shortcuts: {} })}>
-          Reset all
+          Reset all shortcuts
         </Button>
       </div>
       {problem && (
@@ -103,7 +103,7 @@ export function ShortcutsSection(): React.JSX.Element {
               <Text className={styles.label}>{row.label}</Text>
               <span className={styles.keys}>
                 {isRecording ? (
-                  <Text className={styles.recording}>Press the new keys…</Text>
+                  <Text className={styles.recording}>Press the new keys (Esc to cancel)…</Text>
                 ) : (
                   <span className={changed ? styles.changed : undefined}>
                     <Kbd keys={row.keys} />
@@ -115,6 +115,7 @@ export function ShortcutsSection(): React.JSX.Element {
                   <Button
                     size="small"
                     appearance={isRecording ? 'primary' : 'subtle'}
+                    aria-label={isRecording ? `Cancel changing shortcut for ${row.label}` : `Change shortcut for ${row.label}`}
                     onClick={() => {
                       setProblem(null)
                       setRecording(isRecording ? null : row.id)
@@ -122,7 +123,7 @@ export function ShortcutsSection(): React.JSX.Element {
                   >
                     {isRecording ? 'Cancel' : 'Change'}
                   </Button>
-                  <Button size="small" appearance="subtle" disabled={!changed} onClick={() => rebind(row.id, null)} aria-label={`Put back the default keys for ${row.label}`}>
+                  <Button size="small" appearance="subtle" disabled={!changed} onClick={() => rebind(row.id, null)} aria-label={`Reset ${row.label} to its default shortcut`}>
                     Reset
                   </Button>
                 </>
@@ -136,12 +137,12 @@ export function ShortcutsSection(): React.JSX.Element {
         })}
         {rows.length === 0 && (
           <div className={styles.row}>
-            <Text className={styles.note}>No shortcut matches “{query}”.</Text>
+            <Text className={styles.note}>No shortcuts match “{query}”</Text>
           </div>
         )}
       </div>
       <Text size={200} className={styles.note} block style={{ marginTop: tokens.spacingVerticalM }}>
-        Keys that mean something fixed ({fixed.map((row) => row.keys).slice(0, 6).join(', ')} and others) cannot be given to a command. Press ? anywhere to see every key.
+        Some keys are reserved ({fixed.map((row) => row.keys).slice(0, 6).join(', ')} and others) and can’t be assigned to commands. Press ? anywhere to see all shortcuts.
       </Text>
     </div>
   )

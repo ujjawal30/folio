@@ -98,5 +98,5 @@ export const POINTS_PER_UNIT: Record<PageUnit, number> = { in: 72, cm: 72 / 2.54
 export function formatPageSize(widthPt: number, heightPt: number, unit: PageUnit): string {
   const digits = unit === 'pt' ? 0 : unit === 'mm' ? 0 : 2
   const k = POINTS_PER_UNIT[unit]
-  return `${(widthPt / k).toFixed(digits)} x ${(heightPt / k).toFixed(digits)} ${unit}`
+  return `${(widthPt / k).toFixed(digits)} × ${(heightPt / k).toFixed(digits)} ${unit}`
 }

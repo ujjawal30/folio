@@ -71,7 +71,7 @@ export function SearchBar({ tabId }: { tabId: string }): React.JSX.Element | nul
 
   let status = ''
   if (search.running) status = 'Searching…'
-  else if (search.query.length > 0 && search.matches.length === 0) status = 'No results'
+  else if (search.query.length > 0 && search.matches.length === 0) status = 'No results found'
   else if (search.matches.length > 0) {
     status = `${search.current + 1} of ${search.matches.length}${search.truncated ? '+' : ''}`
   }
@@ -109,6 +109,7 @@ export function SearchBar({ tabId }: { tabId: string }): React.JSX.Element | nul
         <ToggleButton
           size="small"
           appearance="subtle"
+          aria-label="Match case"
           checked={search.matchCase}
           onClick={() => runSearch(tabId, text, !search.matchCase)}
         >

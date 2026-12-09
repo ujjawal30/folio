@@ -141,7 +141,7 @@ export function uniqueName(tabId: string, prefix: string): string {
 }
 
 function report(error: unknown, what: string): void {
-  useWorkspace.getState().notify('error', `${what} ${error instanceof Error ? error.message : String(error)}`)
+  useWorkspace.getState().notify('error', `${what} (${error instanceof Error ? error.message : String(error)})`)
 }
 
 /** Places a field of the kind a tool makes in `area` (points from the top-left of the page). */
@@ -162,7 +162,7 @@ export async function createField(
       const result = await getEngine().addSignatureField({ data: before, password: current.password }, page, area, name)
       return { data: result, password: current.password }
     })
-    if (error) report(error, 'Could not add the signature field.')
+    if (error) report(error, 'Couldn’t add the signature field. Try again.')
     return
   }
 
@@ -173,7 +173,7 @@ export async function createField(
       data: await getEngine().addFormField({ data: before, password: current.password }, { kind, page, rect: { x: area.x, y: area.y, width: area.width, height: area.height }, name }),
       password: current.password
     }))
-    if (error) report(error, 'Could not add the field.')
+    if (error) report(error, 'Couldn’t add the form field. Try again.')
     return
   }
 
@@ -215,7 +215,7 @@ export async function createField(
       const data = await getEngine().turnFieldText({ data: created, password: current.password }, page, String(field.name))
       return { data, password: current.password }
     })
-    if (error) report(error, 'Could not add the field.')
+    if (error) report(error, 'Couldn’t add the form field. Try again.')
     else selectWidget(tabId, page, widget.id)
     return
   }
@@ -225,7 +225,7 @@ export async function createField(
     pushHistory(tabId, { kind: 'create', page, annotation: widget as unknown as PdfAnnotationObject })
     selectWidget(tabId, page, widget.id)
   } catch (error) {
-    report(error, 'Could not add the field.')
+    report(error, 'Couldn’t add the form field. Try again.')
   }
 }
 
@@ -238,7 +238,7 @@ export async function changeWidget(tabId: string, page: number, before: PdfWidge
     await refreshPage(tabId, page)
     pushHistory(tabId, { kind: 'update', page, before: before as unknown as PdfAnnotationObject, after: after as unknown as PdfAnnotationObject })
   } catch (error) {
-    report(error, 'Could not change the field.')
+    report(error, 'Couldn’t change the form field. Try again.')
   }
 }
 
@@ -253,7 +253,7 @@ export async function changeWidgets(tabId: string, page: number, changes: { befo
       done.push({ kind: 'update', page, before: before as unknown as PdfAnnotationObject, after: after as unknown as PdfAnnotationObject })
     }
   } catch (error) {
-    report(error, 'Could not change the fields.')
+    report(error, 'Couldn’t change the form fields. Try again.')
   }
   await refreshPage(tabId, page)
   if (done.length === 1) pushHistory(tabId, done[0])
@@ -361,7 +361,7 @@ async function deleteFields(tabId: string, page: number, widgets: PdfWidgetAnnoO
     data: await getEngine().removeFormFields({ data: before, password: info.password }, fields),
     password: info.password
   }))
-  if (error) report(error, 'Could not delete the field.')
+  if (error) report(error, 'Couldn’t delete the form field. Try again.')
   else {
     selectWidget(tabId, page, null)
     useWorkspace.getState().notify('info', widgets.length === 1 ? 'Deleted the field.' : `Deleted ${widgets.length} fields.`, { label: 'Undo', run: () => void undo(tabId) })

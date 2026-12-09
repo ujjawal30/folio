@@ -67,7 +67,7 @@ export function AllToolsPage({ category, query }: { category?: ToolCategory; que
 
   return (
     <div>
-      {tools.length === 0 && <div className={styles.empty}>No tool matches &ldquo;{query}&rdquo;.</div>}
+      {tools.length === 0 && <div className={styles.empty}>No tools match &ldquo;{query}&rdquo;</div>}
       {TOOL_CATEGORIES.map((group) => {
         const inGroup = tools.filter((tool) => tool.category === group.id)
         if (inGroup.length === 0) return null
@@ -114,10 +114,10 @@ export function AllToolsPage({ category, query }: { category?: ToolCategory; que
                           <MenuItem onClick={() => void startTool(tool.id)}>{tool.button}</MenuItem>
                           <MenuItem
                             onClick={() => {
-                              if (!toggleQuick(tool.id)) notify('info', 'Home shows four quick actions. Remove one first.')
+                              if (!toggleQuick(tool.id)) notify('info', 'Home shows up to four quick tasks. Remove one to add another.')
                             }}
                           >
-                            {quickIds.includes(tool.id) ? 'Remove from Home quick actions' : 'Add to Home quick actions'}
+                            {quickIds.includes(tool.id) ? 'Remove from quick tasks' : 'Add to quick tasks'}
                           </MenuItem>
                         </MenuList>
                       </MenuPopover>

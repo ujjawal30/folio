@@ -77,7 +77,7 @@ export function startGesture(setup: GestureSetup): void {
     const turned = Math.abs((now.angle ?? 0) - (start.angle ?? 0)) > 0.05
     const same = Math.abs(now.x - start.x) < 0.1 && Math.abs(now.y - start.y) < 0.1 && Math.abs(now.width - start.width) < 0.1 && Math.abs(now.height - start.height) < 0.1
     if (same && !turned) return
-    const label = grip === 'move' ? 'Move objects' : grip === 'rotate' ? 'Rotate object' : 'Resize objects'
+    const label = grip === 'move' ? 'Move selection' : grip === 'rotate' ? 'Rotate selection' : 'Resize selection'
     void transformSelection(tabId, page, setup.objects, setup.blocks, frameTransform(start, now), label)
   }
   const onUp = (): void => finish(true)

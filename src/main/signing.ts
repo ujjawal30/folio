@@ -73,8 +73,8 @@ function openIdentity(pkcs12: Uint8Array, password: string): Identity {
     parsed = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(Buffer.from(pkcs12).toString('binary')), password)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    if (/mac|password/i.test(message)) throw new Error('The password is incorrect.')
-    throw new Error('This file is not a digital ID (.pfx or .p12).')
+    if (/mac|password/i.test(message)) throw new Error('That password isn’t correct. Try again.')
+    throw new Error('This file isn’t a digital ID. Choose a .pfx or .p12 file.')
   }
   const keys = parsed.getBags({ bagType: forge.pki.oids['pkcs8ShroudedKeyBag'] })[forge.pki.oids['pkcs8ShroudedKeyBag']] ?? []
   const plain = parsed.getBags({ bagType: forge.pki.oids['keyBag'] })[forge.pki.oids['keyBag']] ?? []
@@ -82,7 +82,7 @@ function openIdentity(pkcs12: Uint8Array, password: string): Identity {
   const certificates = (parsed.getBags({ bagType: forge.pki.oids['certBag'] })[forge.pki.oids['certBag']] ?? [])
     .map((bag) => bag.cert)
     .filter((cert): cert is forge.pki.Certificate => !!cert)
-  if (!key || certificates.length === 0) throw new Error('This digital ID has no private key and certificate.')
+  if (!key || certificates.length === 0) throw new Error('This digital ID is missing its private key or certificate, so it can’t sign. Choose a different digital ID.')
   // The signer's certificate is the one that matches the private key.
   const modulus = key.n.toString(16)
   const certificate = certificates.find((cert) => (cert.publicKey as forge.pki.rsa.PublicKey).n.toString(16) === modulus) ?? certificates[0]
@@ -124,7 +124,7 @@ async function addPlaceholder(pdf: Uint8Array, options: SignRequestOptions, sign
   try {
     doc = await PDFDocument.load(pdf, { updateMetadata: false })
   } catch {
-    throw new Error('This file cannot be signed as it is. If it is password protected, remove the protection first.')
+    throw new Error('Folio can’t sign this file as it is. If it’s password protected, remove the password first, then try again.')
   }
   const { context } = doc
   const page = doc.getPage(Math.max(0, Math.min(doc.getPageCount() - 1, options.page)))
@@ -222,7 +222,7 @@ export function fixRanges(placeholder: Uint8Array): PreparedSignature {
 
   const contentsAt = text.lastIndexOf('/Contents <' + '0'.repeat(64))
   const rangeMatch = new RegExp(`/ByteRange\\s*\\[\\s*0\\s+${RANGE_PLACEHOLDER}\\s+${RANGE_PLACEHOLDER}\\s+${RANGE_PLACEHOLDER}\\s*\\]`).exec(text)
-  if (contentsAt < 0 || !rangeMatch) throw new Error('The signature space could not be reserved.')
+  if (contentsAt < 0 || !rangeMatch) throw new Error('Folio couldn’t prepare the file for signing. Try again.')
   const start = contentsAt + '/Contents '.length
   const end = start + 1 + PLACEHOLDER_HEX + 1
   const ranges = [0, start, end, prepared.length - end]
@@ -234,7 +234,7 @@ export function fixRanges(placeholder: Uint8Array): PreparedSignature {
 /** Puts a DER CMS signature into the reserved space. The result must be written to disk as it is. */
 export function embedSignature(prepared: PreparedSignature, der: Buffer): Uint8Array {
   const hex = der.toString('hex')
-  if (hex.length > PLACEHOLDER_HEX) throw new Error('The certificate chain is too large to fit in the signature.')
+  if (hex.length > PLACEHOLDER_HEX) throw new Error('This digital ID’s certificate chain is too large to fit in a signature. Use a digital ID with a shorter chain.')
   const file = Buffer.from(prepared.file)
   file.write(hex.padEnd(PLACEHOLDER_HEX, '0'), prepared.start + 1, 'latin1')
   return Uint8Array.from(file)
@@ -391,10 +391,10 @@ export async function verifySignatures(pdf: Uint8Array, trust?: TrustContext, hi
       certification: certified as SignatureReport['certification']
     }
     try {
-      if (a !== 0 || b <= 0 || c < b || c + d > buffer.length) throw new Error('The signature has an invalid range.')
+      if (a !== 0 || b <= 0 || c < b || c + d > buffer.length) throw new Error('This signature is damaged or in a format Folio can’t read.')
       const gap = buffer.subarray(b, c).toString('latin1')
       const hex = /^<([0-9A-Fa-f]*)>$/.exec(gap.trim())?.[1]
-      if (!hex) throw new Error('The signature data is missing.')
+      if (!hex) throw new Error('This signature has no data, so Folio can’t check it.')
       const asn1 = ASN1.fromDer(Buffer.from(hex, 'hex').toString('binary'), { strict: false, parseAllBytes: false } as never)
 
       // ContentInfo { signedData, [0] SignedData { version, digestAlgorithms, content, [0] certificates, [1] crls, signerInfos } }
@@ -412,16 +412,16 @@ export async function verifySignatures(pdf: Uint8Array, trust?: TrustContext, hi
         })
       const signerInfo = (parts[parts.length - 1].value as forge.asn1.Asn1[])[0].value as forge.asn1.Asn1[]
       const signerCertificate = findSigner(signerInfo, certificates) ?? certificates[0]
-      if (!signerCertificate) throw new Error('The signature has no certificate.')
+      if (!signerCertificate) throw new Error('This signature doesn’t include the signer’s certificate, so Folio can’t check it.')
       const described = describeX509(signerCertificate.x509)
       Object.assign(base, described, { signer: described.subject })
 
       const digestOid = ASN1.derToOid(((signerInfo[2].value as forge.asn1.Asn1[])[0].value as string))
       const hashName = HASHES[digestOid]
-      if (!hashName) throw new Error('The signature uses a hash method this app does not check.')
+      if (!hashName) throw new Error('This signature uses a method Folio can’t check yet.')
       const attributesNode = signerInfo.find((part) => part.tagClass === ASN1.Class.CONTEXT_SPECIFIC && part.type === 0)
       const encryptedDigest = signerInfo.filter((part) => part.type === ASN1.Type.OCTETSTRING).pop()
-      if (!attributesNode || !encryptedDigest) throw new Error('The signature is missing signed attributes.')
+      if (!attributesNode || !encryptedDigest) throw new Error('This signature is incomplete, so Folio can’t check it.')
 
       // 1. The document: its hash must be the one the signer signed.
       const digest = createHash(hashName).update(buffer.subarray(a, a + b)).update(buffer.subarray(c, c + d)).digest()
@@ -464,22 +464,22 @@ export async function verifySignatures(pdf: Uint8Array, trust?: TrustContext, hi
 
       if (!signatureGenuine) {
         base.status = 'invalid'
-        base.message = 'The signature does not match the signer’s certificate.'
+        base.message = 'The signature doesn’t match the signer’s certificate, so it can’t be trusted.'
       } else if (!documentIntact) {
         base.status = 'modified'
         base.message = 'The document was changed after it was signed.'
       } else if (!base.wholeFile) {
         base.status = 'modified'
-        base.message = 'The signed part is unchanged, but more was added to the file after signing.'
+        base.message = 'The signed content is unchanged, but something was added to the file after signing.'
       } else {
         base.status = 'valid'
         base.message = base.selfSigned && base.trust.state !== 'trusted'
-          ? 'The document is unchanged since it was signed. The certificate is self-signed, so the signer’s identity is not confirmed by anyone else.'
+          ? 'The document hasn’t changed since it was signed. The certificate is self-signed, so no one else confirms who the signer is.'
           : base.trust.state === 'trusted'
-            ? `The document is unchanged since it was signed, and the signer’s certificate is trusted.`
+            ? `The document hasn’t changed since it was signed, and the signer’s certificate is trusted.`
             : base.trust.state === 'failed'
-              ? `The document is unchanged since it was signed, but the signer’s certificate has a problem: ${base.trust.problems[0]}`
-              : 'The document is unchanged since it was signed. No certificate authority you trust vouches for the signer yet.'
+              ? `The document hasn’t changed since it was signed, but the signer’s certificate has a problem: ${base.trust.problems[0]}`
+              : 'The document hasn’t changed since it was signed, but none of your trusted certificates vouches for the signer yet. Add the signer’s certificate to trust it.'
       }
     } catch (error) {
       base.status = 'unsupported'

@@ -43,7 +43,7 @@ export const MODES: WorkbenchMode[] = [
     id: 'read',
     label: 'Read',
     groups: [
-      { id: 'pointer', label: 'Pointer', entries: [viewTool('select', 'Select'), viewTool('pan', 'Pan'), viewTool('zoom', 'Marquee zoom'), viewTool('snapshot', 'Snapshot')] },
+      { id: 'pointer', label: 'Pointer', entries: [viewTool('select', 'Select'), viewTool('pan', 'Pan'), viewTool('zoom', 'Zoom to area'), viewTool('snapshot', 'Snapshot')] },
       { id: 'reading', label: 'Reading', entries: [cmd('view.readAloud'), cmd('view.readMode'), cmd('view.fullScreen'), cmd('edit.find')] }
     ]
   },
@@ -51,16 +51,16 @@ export const MODES: WorkbenchMode[] = [
     id: 'annotate',
     label: 'Annotate',
     groups: [
-      { id: 'comment', label: 'Comment', entries: [pageTool('note', 'Add a comment'), pageTool('textbox', 'Add text comment')] },
+      { id: 'comment', label: 'Comment', entries: [pageTool('note', 'Add note'), pageTool('textbox', 'Add text box')] },
       {
         id: 'markup',
         label: 'Mark up text',
-        entries: [pageTool('highlight', 'Highlight'), pageTool('underline', 'Underline'), pageTool('strikeout', 'Strikethrough'), pageTool('squiggly', 'Squiggly underline')]
+        entries: [pageTool('highlight', 'Highlight'), pageTool('underline', 'Underline'), pageTool('strikeout', 'Strikethrough'), pageTool('squiggly', 'Wavy underline')]
       },
       {
         id: 'draw',
         label: 'Draw',
-        entries: [pageTool('pen', 'Draw'), pageTool('line', 'Line'), pageTool('arrow', 'Arrow'), pageTool('rectangle', 'Rectangle'), pageTool('ellipse', 'Circle'), pageTool('stamp', 'Stamps palette'), cmd('tool.stamp')]
+        entries: [pageTool('pen', 'Pen'), pageTool('line', 'Line'), pageTool('arrow', 'Arrow'), pageTool('rectangle', 'Rectangle'), pageTool('ellipse', 'Ellipse'), pageTool('stamp', 'Stamps'), cmd('tool.stamp')]
       },
       { id: 'measure', label: 'Measure', entries: [cmd('measure.distance'), cmd('measure.perimeter'), cmd('measure.area')] },
       { id: 'review', label: 'Review', entries: [cmd('tool.compare')] }
@@ -79,8 +79,8 @@ export const MODES: WorkbenchMode[] = [
           form('watermark', 'Watermark'),
           form('background', 'Background'),
           form('bates', 'Bates numbering'),
-          form('link', 'Link'),
-          form('button', 'Button'),
+          form('link', 'Add link'),
+          form('button', 'Add button'),
           form('attach', 'Attach file')
         ]
       }
@@ -88,7 +88,7 @@ export const MODES: WorkbenchMode[] = [
   },
   {
     id: 'forms',
-    label: 'Forms & Sign',
+    label: 'Forms and signing',
     groups: [
       {
         id: 'fill',
@@ -96,8 +96,8 @@ export const MODES: WorkbenchMode[] = [
         entries: [
           cmd('tool.fill-sign'),
           pageTool('fs-text', 'Type text', 'fillsign'),
-          pageTool('fs-check', 'Checkmark', 'fillsign'),
-          pageTool('fs-cross', 'Crossmark', 'fillsign'),
+          pageTool('fs-check', 'Check mark', 'fillsign'),
+          pageTool('fs-cross', 'Cross mark', 'fillsign'),
           pageTool('fs-dot', 'Dot', 'fillsign'),
           pageTool('fs-rect', 'Rectangle', 'fillsign'),
           pageTool('fs-line', 'Line', 'fillsign'),
@@ -121,7 +121,7 @@ export const MODES: WorkbenchMode[] = [
     label: 'Protect',
     groups: [
       { id: 'secure', label: 'Secure', entries: [cmd('protect.password'), cmd('protect.sanitize')] },
-      { id: 'redact', label: 'Redact', entries: [pageTool('redact-text', 'Mark text', 'redact'), pageTool('redact-area', 'Mark area', 'redact'), cmd('redact.find'), cmd('redact.apply')] },
+      { id: 'redact', label: 'Redact', entries: [pageTool('redact-text', 'Mark text to redact', 'redact'), pageTool('redact-area', 'Mark area to redact', 'redact'), cmd('redact.find'), cmd('redact.apply')] },
       { id: 'standards', label: 'Standards', entries: [cmd('save.pdfa')] }
     ]
   },
@@ -130,7 +130,7 @@ export const MODES: WorkbenchMode[] = [
     label: 'Convert',
     groups: [
       { id: 'export', label: 'Export', entries: [cmd('tool.export'), cmd('export.word'), cmd('export.powerpoint'), cmd('export.excel'), cmd('export.images'), cmd('export.text')] },
-      { id: 'optimise', label: 'Optimise', entries: [cmd('save.reduced'), cmd('tool.scan-ocr')] },
+      { id: 'optimise', label: 'Optimize', entries: [cmd('save.reduced'), cmd('tool.scan-ocr')] },
       { id: 'create', label: 'Create', entries: [cmd('tool.convert-to-pdf'), cmd('create.fromFile'), cmd('create.blank'), cmd('create.scan')] }
     ]
   }

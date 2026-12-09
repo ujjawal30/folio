@@ -14,7 +14,7 @@ const useStyles = makeStyles({
   label: { minWidth: 0 }
 })
 
-const ORDER = ['Modes and tools', 'File', 'Edit', 'View', 'Pages', 'Window', 'Protect', 'Forms & Sign', 'Annotate', 'Convert', 'Tools', 'Help', 'Other']
+const ORDER = ['Modes and tools', 'File', 'Edit', 'View', 'Pages', 'Window', 'Protect', 'Forms and signing', 'Annotate', 'Convert', 'Tools', 'Help', 'Other']
 
 function Rows(): React.JSX.Element {
   const styles = useStyles()
@@ -24,7 +24,7 @@ function Rows(): React.JSX.Element {
   const groups = ORDER.map((group) => ({ group, rows: shown.filter((row) => row.group === group) })).filter((entry) => entry.rows.length > 0)
   return (
     <>
-      <Input contentBefore={<Search16Regular />} placeholder="Find a shortcut" aria-label="Find a shortcut" value={query} onChange={(_event, data) => setQuery(data.value)} />
+      <Input contentBefore={<Search16Regular />} placeholder="Search shortcuts" aria-label="Search shortcuts" value={query} onChange={(_event, data) => setQuery(data.value)} />
       <div className={styles.body} data-frame="shortcuts-list">
         {groups.map(({ group, rows: inGroup }) => (
           <section key={group} className={styles.group} aria-label={group}>
@@ -39,7 +39,7 @@ function Rows(): React.JSX.Element {
             ))}
           </section>
         ))}
-        {groups.length === 0 && <Text>No shortcut matches.</Text>}
+        {groups.length === 0 && <Text>No matching shortcuts</Text>}
       </div>
     </>
   )

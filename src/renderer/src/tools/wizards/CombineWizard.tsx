@@ -102,7 +102,7 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
                   ...e,
                   password,
                   status: needsPassword ? 'password' : 'error',
-                  message: error instanceof PdfError && error.code === 'wrong-password' ? 'That password is incorrect.' : error instanceof Error && !needsPassword ? error.message : undefined
+                  message: error instanceof PdfError && error.code === 'wrong-password' ? 'That password isn’t correct. Try again.' : error instanceof Error && !needsPassword ? error.message : undefined
                 }
               : e
           )
@@ -136,7 +136,7 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
     for (const info of Object.values(documents)) {
       items.push({ name: info.name, data: await getEngine().save(info.engineId), password: info.password })
     }
-    if (items.length === 0) useWorkspace.getState().notify('info', 'No files are open.')
+    if (items.length === 0) useWorkspace.getState().notify('info', 'There are no open files to add.')
     else addEntries(items)
   }
 
@@ -181,7 +181,7 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
         </MenuTrigger>
         <MenuPopover>
           <MenuList>
-            <MenuItem onClick={() => void addFromDisk()}>Add files…</MenuItem>
+            <MenuItem onClick={() => void addFromDisk()}>Choose files…</MenuItem>
             <MenuItem onClick={() => void addOpen()}>Add open files</MenuItem>
           </MenuList>
         </MenuPopover>
@@ -196,16 +196,16 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
         <Button appearance={mode === 'list' ? 'secondary' : 'subtle'} icon={<TextBulletListLtr20Regular />} aria-pressed={mode === 'list'} onClick={() => setMode('list')} />
       </Tooltip>
       <Button appearance="subtle" icon={<ArrowUp20Regular />} disabled={selectedIndex <= 0} onClick={() => move(-1)}>
-        Move Up
+        Move up
       </Button>
       <Button appearance="subtle" icon={<ArrowDown20Regular />} disabled={selectedIndex < 0 || selectedIndex >= entries.length - 1} onClick={() => move(1)}>
-        Move Down
+        Move down
       </Button>
     </>
   )
 
   const status = (entry: Entry): string =>
-    entry.status === 'loading' ? 'Reading…' : entry.status === 'ready' ? `${entry.pageCount} ${entry.pageCount === 1 ? 'page' : 'pages'}` : entry.status === 'password' ? 'Password protected' : (entry.message ?? 'Could not be read')
+    entry.status === 'loading' ? 'Reading…' : entry.status === 'ready' ? `${entry.pageCount} ${entry.pageCount === 1 ? 'page' : 'pages'}` : entry.status === 'password' ? 'Password protected' : (entry.message ?? 'Couldn’t be read')
 
   const rangeField = (entry: Entry, i: number): React.JSX.Element => (
     <Field validationState={parsed[i] && 'error' in parsed[i]! ? 'error' : 'none'} validationMessage={parsed[i] && 'error' in parsed[i]! ? (parsed[i] as { error: string }).error : undefined}>
@@ -254,16 +254,16 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
         <div className={styles.empty}>
           <DocumentPdf20Regular className={styles.emptyIcon} />
           <Text size={400}>
-            Add files by clicking the button below.
+            Add the PDFs you want to combine.
             <br />
-            You can also add the files that are open now.
+            You can also add files that are already open.
           </Text>
           <div className={styles.buttons}>
             <Button onClick={() => void addOpen()}>
-              Add Open Files
+              Add open files
             </Button>
             <Button appearance="primary" onClick={() => void addFromDisk()}>
-              Add Files
+              Add files
             </Button>
           </div>
         </div>

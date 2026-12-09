@@ -49,20 +49,20 @@ function ExtractDialog(): React.JSX.Element | null {
           <DialogContent className={styles.content}>
             <Field
               label="Pages to extract"
-              hint={`The document has ${target.pageCount} pages. Use ranges such as 1-3, 5.`}
+              hint={`This document has ${target.pageCount} ${target.pageCount === 1 ? 'page' : 'pages'}. Enter pages or ranges, like 1-3, 5.`}
               validationState={'error' in parsed ? 'error' : 'none'}
               validationMessage={'error' in parsed ? parsed.error : undefined}
             >
               <Input value={text} onChange={(_event, data) => setText(data.value)} autoFocus />
             </Field>
             <Checkbox
-              label="Delete these pages from the original document"
+              label="Also delete these pages from the original"
               checked={remove && canRemove}
               disabled={!canRemove}
               onChange={(_event, data) => setRemove(data.checked === true)}
             />
             <Text size={200} className={styles.muted}>
-              The pages open in a new tab. Save that document to keep it.
+              The extracted pages open in a new tab. Save that file to keep them.
             </Text>
           </DialogContent>
           <DialogActions>
@@ -115,7 +115,7 @@ function SplitDialog(): React.JSX.Element | null {
     if (mode === 'each') return { groups: Array.from({ length: count }, (_, i) => [i]) }
     if (mode === 'every') {
       const size = Number(every)
-      if (!Number.isInteger(size) || size < 1) return { error: 'Enter a whole number of pages, 1 or more.' }
+      if (!Number.isInteger(size) || size < 1) return { error: 'Enter a whole number, 1 or higher.' }
       const groups: number[][] = []
       for (let start = 0; start < count; start += size) {
         groups.push(Array.from({ length: Math.min(size, count - start) }, (_, i) => start + i))
@@ -125,7 +125,7 @@ function SplitDialog(): React.JSX.Element | null {
     const groups: number[][] = []
     for (const part of ranges.split(',')) {
       const parsed = parsePageRanges(part, count)
-      if ('error' in parsed) return { error: ranges.trim() === '' ? 'Enter the page ranges, one per file, for example 1-3, 4-10.' : parsed.error }
+      if ('error' in parsed) return { error: ranges.trim() === '' ? 'Enter page ranges separated by commas, one per file. Example: 1-3, 4-10.' : parsed.error }
       groups.push(parsed.pages)
     }
     return { groups }
@@ -142,7 +142,7 @@ function SplitDialog(): React.JSX.Element | null {
           <DialogTitle>Split document</DialogTitle>
           <DialogContent className={styles.content}>
             <RadioGroup value={mode} onChange={(_event, data) => setMode(data.value as SplitMode)}>
-              <Radio value="every" label="Every N pages" />
+              <Radio value="every" label="Every set number of pages" />
               <Radio value="ranges" label="By page ranges (one file per range)" />
               <Radio value="each" label="Each page as its own file" />
             </RadioGroup>
@@ -154,18 +154,18 @@ function SplitDialog(): React.JSX.Element | null {
             {mode === 'ranges' && (
               <Field
                 label="Page ranges"
-                hint={`The document has ${target.pageCount} pages. Each comma-separated range becomes a file.`}
+                hint={`This document has ${target.pageCount} ${target.pageCount === 1 ? 'page' : 'pages'}. Each comma-separated range becomes a file.`}
                 validationState={'error' in plan ? 'error' : 'none'}
                 validationMessage={'error' in plan ? plan.error : undefined}
               >
                 <Input value={ranges} placeholder="1-3, 4-10, 11" onChange={(_event, data) => setRanges(data.value)} />
               </Field>
             )}
-            <Field label="File name">
+            <Field label="File name prefix">
               <Input value={prefix} onChange={(_event, data) => setPrefix(data.value)} />
             </Field>
             <Text size={200} className={styles.muted}>
-              {valid ? `This makes ${fileCount} ${fileCount === 1 ? 'file' : 'files'}. You choose the folder next.` : ' '}
+              {valid ? `This creates ${fileCount} ${fileCount === 1 ? 'file' : 'files'}. You’ll choose the folder next.` : ' '}
             </Text>
           </DialogContent>
           <DialogActions>
@@ -216,9 +216,9 @@ function InsertDialog(): React.JSX.Element | null {
       },
       (error: unknown) => {
         if (error instanceof PdfError && (error.code === 'password-required' || error.code === 'wrong-password')) {
-          setState({ status: 'password', count: 0, message: error.code === 'wrong-password' ? 'That password is incorrect.' : undefined })
+          setState({ status: 'password', count: 0, message: error.code === 'wrong-password' ? 'That password isn’t correct. Try again.' : undefined })
         } else {
-          setState({ status: 'error', count: 0, message: error instanceof Error ? error.message : String(error) })
+          setState({ status: 'error', count: 0, message: `Couldn’t read this file. ${error instanceof Error ? error.message : String(error)}` })
         }
       }
     )
@@ -262,7 +262,7 @@ function InsertDialog(): React.JSX.Element | null {
             {state.status === 'loading' && <Spinner size="tiny" label="Reading the file…" />}
             {state.status === 'error' && <Text style={{ color: tokens.colorPaletteRedForeground1 }}>{state.message}</Text>}
             {state.status === 'password' && (
-              <Field label="This file is password protected" validationState={state.message ? 'error' : 'none'} validationMessage={state.message}>
+              <Field label="Enter the password for this file" validationState={state.message ? 'error' : 'none'} validationMessage={state.message}>
                 <Input
                   type="password"
                   value={password}
@@ -282,11 +282,11 @@ function InsertDialog(): React.JSX.Element | null {
             {state.status === 'ready' && (
               <>
                 <Field
-                  label={replacing ? 'Pages to use instead' : 'Pages to insert'}
+                  label={replacing ? 'Replacement pages' : 'Pages to insert'}
                   hint={
                     replacing
-                      ? `The file has ${state.count} pages. Choose ${replace.length} ${replace.length === 1 ? 'page' : 'pages'} to take the place of page${replace.length === 1 ? '' : 's'} ${formatPageRanges(replace)}.`
-                      : `The file has ${state.count} pages.`
+                      ? `The file has ${state.count} ${state.count === 1 ? 'page' : 'pages'}. Choose ${replace.length} ${replace.length === 1 ? 'page' : 'pages'} to replace page${replace.length === 1 ? '' : 's'} ${formatPageRanges(replace)}.`
+                      : `The file has ${state.count} ${state.count === 1 ? 'page' : 'pages'}.`
                   }
                   validationState={(parsed && 'error' in parsed) || mismatch ? 'error' : 'none'}
                   validationMessage={parsed && 'error' in parsed ? parsed.error : mismatch ? `Choose exactly ${replace?.length} ${replace?.length === 1 ? 'page' : 'pages'}.` : undefined}
@@ -294,7 +294,7 @@ function InsertDialog(): React.JSX.Element | null {
                   <Input value={range} onChange={(_event, data) => setRange(data.value)} />
                 </Field>
                 {!replacing && (
-                  <Field label="Where">
+                  <Field label="Position">
                     <Select value={where} onChange={(_event, data) => setWhere(data.value as InsertWhere)}>
                       {hasSelection && <option value="after">After page {target.selection[target.selection.length - 1] + 1}</option>}
                       {hasSelection && <option value="before">Before page {target.selection[0] + 1}</option>}

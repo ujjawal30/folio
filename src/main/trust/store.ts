@@ -35,7 +35,7 @@ export function commonName(name: string): string {
 
 /** What a user-facing label says about where an anchor came from. */
 export const sourceName = (anchor: Pick<Anchor, 'kind' | 'label'>): string =>
-  anchor.kind === 'acrobat' ? 'the list Adobe Acrobat keeps on this PC' : anchor.kind === 'file' ? anchor.label : 'a certificate you trusted'
+  anchor.kind === 'acrobat' ? 'Adobe Acrobat’s trusted certificates' : anchor.kind === 'file' ? anchor.label : 'a certificate you added'
 
 export class TrustStore {
   private anchors = new Map<string, Anchor>()

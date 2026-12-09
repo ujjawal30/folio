@@ -47,7 +47,7 @@ export async function scanOnePage(): Promise<ScanResult> {
       let stdout = ''
       child.stdout.setEncoding('utf8')
       child.stdout.on('data', (chunk: string) => (stdout += chunk))
-      child.on('error', (error) => reject(new Error(`Could not start Windows PowerShell: ${error.message}`)))
+      child.on('error', (error) => reject(new Error(`Folio couldn’t start Windows PowerShell (${error.message}). Check that it’s available and not blocked by your organization.`)))
       child.on('close', () => resolve(stdout))
     })
     const line = output
@@ -69,7 +69,7 @@ export async function scanOnePage(): Promise<ScanResult> {
     if (result.code && NO_DEVICE.has(result.code.toUpperCase())) {
       return { error: 'No scanner was found. Connect a scanner, turn it on and try again.' }
     }
-    return { error: result.error || 'The scanner did not return an image.' }
+    return { error: result.error || 'The scanner didn’t return a scan. Check that it’s on and connected, then try again.' }
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   } finally {

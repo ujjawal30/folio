@@ -48,7 +48,7 @@ export async function reopenClosedTab(): Promise<boolean> {
   const workspace = useWorkspace.getState()
   const closed = workspace.popClosedTab()
   if (!closed) {
-    workspace.notify('info', 'There is no closed tab to reopen.')
+    workspace.notify('info', 'No closed tabs to reopen.')
     return false
   }
   const before = new Set(useWorkspace.getState().tabs.map((tab) => tab.id))
@@ -78,7 +78,7 @@ export async function duplicateTab(id: string): Promise<void> {
 export async function revealTabFile(id: string): Promise<void> {
   const path = useWorkspace.getState().documents[id]?.path
   if (!path) return
-  if (!(await window.api.revealInFolder(path))) useWorkspace.getState().notify('warning', 'That file could not be found.')
+  if (!(await window.api.revealInFolder(path))) useWorkspace.getState().notify('warning', 'Folio couldn’t find that file. It may have been moved or deleted.')
 }
 
 /** Puts the tab's file path on the clipboard. */
@@ -86,7 +86,7 @@ export async function copyTabPath(id: string): Promise<void> {
   const path = useWorkspace.getState().documents[id]?.path
   if (!path) return
   const ok = await window.api.writeClipboardText(path)
-  useWorkspace.getState().notify(ok ? 'info' : 'warning', ok ? 'Copied the file path.' : 'The path could not be copied.')
+  useWorkspace.getState().notify(ok ? 'info' : 'warning', ok ? 'File path copied.' : 'Couldn’t copy the file path. Try again.')
 }
 
 /** Adds the tab's file to the starred files, or removes it. */

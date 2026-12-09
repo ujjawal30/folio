@@ -111,7 +111,7 @@ export function PageCanvas({
   return (
     <div className={`${styles.frame} ${className ?? ''}`} style={{ ...style, width, height }} data-view-rotation={turn ?? 0}>
       <canvas ref={canvasRef} className={styles.canvas} />
-      {failed && !hasDrawn.current && <div className={styles.error}>This page could not be displayed.</div>}
+      {failed && !hasDrawn.current && <div className={styles.error}>Couldn’t load this page. Try again, or reopen the document.</div>}
       {children}
     </div>
   )

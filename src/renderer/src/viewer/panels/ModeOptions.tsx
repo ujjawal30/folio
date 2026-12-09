@@ -37,11 +37,11 @@ function RedactOptions({ tabId }: { tabId: string }): React.JSX.Element {
       <FormSection title="Marks">
         <Text size={200} className={styles.hint}>
           {count === 0
-            ? 'Nothing is marked yet. Select text or draw an area to mark it. Nothing is removed until you apply the marks.'
-            : `${count} ${count === 1 ? 'place is' : 'places are'} marked. Nothing is removed until you apply the marks.`}
+            ? 'Nothing is marked for redaction yet. Select text or draw an area to mark it. Nothing is removed until you apply the redactions.'
+            : `${count} ${count === 1 ? 'mark is' : 'marks are'} ready. Nothing is removed until you apply the redactions.`}
         </Text>
         {count > 0 && (
-          <div className={styles.markList} role="list" aria-label="Marked places">
+          <div className={styles.markList} role="list" aria-label="Redaction marks">
             {marks.map((mark) => (
               <div key={mark.id} role="listitem" className={styles.markRow}>
                 <Button className={styles.markShow} appearance="transparent" size="small" onClick={() => useWorkspace.getState().scrollToPage(tabId, mark.pageIndex, mark.rect.origin.y)}>
@@ -53,7 +53,7 @@ function RedactOptions({ tabId }: { tabId: string }): React.JSX.Element {
           </div>
         )}
         <ActionGrid label="Marks" columns={1}>
-          <ActionButton danger label={count === 0 ? 'Apply marks' : `Apply ${count} ${count === 1 ? 'mark' : 'marks'}`} icon={<ShieldCheckmark20Regular />} disabled={count === 0} onClick={() => openApplyDialog(tabId)} />
+          <ActionButton danger label={count === 0 ? 'Remove marked content' : `Apply ${count} ${count === 1 ? 'redaction' : 'redactions'}`} icon={<ShieldCheckmark20Regular />} disabled={count === 0} onClick={() => openApplyDialog(tabId)} />
           {count > 1 && <ActionButton label="Remove all marks" icon={<Delete20Regular />} onClick={() => void deleteAnnotations(tabId, marks.map((mark) => ({ page: mark.pageIndex, annotation: mark })), 'Remove marks')} />}
         </ActionGrid>
       </FormSection>
@@ -73,7 +73,7 @@ function MeasureOptions({ tabId }: { tabId: string }): React.JSX.Element {
       ) : (
         <FormSection title="Appearance">
           <Text size={200} className={styles.hint}>
-            Pick Distance, Perimeter or Area on the toolbar to set how the next measurement looks.
+            Choose Distance, Perimeter or Area on the toolbar to set how the next measurement looks.
           </Text>
         </FormSection>
       )}

@@ -46,13 +46,13 @@ export function ToolOptionsBar({ tabId }: { tabId: string }): React.JSX.Element 
       {!inDock && <ToolProperties tool={tool} layout="strip" />}
       <div className={styles.spacer} />
       {!view.inspectorOpen && !view.leftPanel && (
-        <Tooltip content="All the settings of this tool, in the side panel" relationship="label">
+        <Tooltip content="Show all settings for this tool in the side panel" relationship="label">
           <Button size="small" appearance="subtle" onClick={() => patchView(tabId, { inspectorOpen: true })}>
-            More
+            More options
           </Button>
         </Tooltip>
       )}
-      <Tooltip content={view.pinTool ? 'The tool stays selected. Click to go back to Select after each use.' : 'Keep this tool selected'} relationship="label">
+      <Tooltip content={view.pinTool ? 'Tool stays selected. Click to return to Select after each use.' : 'Keep this tool selected'} relationship="label">
         <ToggleButton size="small" appearance="subtle" checked={view.pinTool} icon={view.pinTool ? <Pin20Filled /> : <Pin20Regular />} aria-label="Keep this tool selected" onClick={() => patchView(tabId, { pinTool: !view.pinTool })}>
           Keep selected
         </ToggleButton>

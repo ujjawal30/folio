@@ -43,7 +43,7 @@ export function ErrorSheet(): React.JSX.Element {
     <Sheet
       open={report !== null}
       onClose={close}
-      title={report?.title ?? 'Something went wrong'}
+      title={report?.title ?? 'That didn’t work'}
       size="sm"
       actions={
         <>
@@ -81,7 +81,7 @@ export function ErrorSheet(): React.JSX.Element {
       </div>
       <div className={styles.more}>
         <Button size="small" appearance="transparent" onClick={() => setShowDetail((value) => !value)} aria-expanded={showDetail}>
-          {showDetail ? 'Hide details' : 'Details'}
+          {showDetail ? 'Hide details' : 'Show details'}
         </Button>
         {showDetail && report && (
           <>

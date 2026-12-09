@@ -56,7 +56,7 @@ const item = (text: string, position: TextPosition, style: TextStyle, extra: Par
 /** The line under a form that says what its button will do to the pages. */
 const addsTo = (pages: number[] | null, pageCount: number): string => (pages ? `Adds to ${plural(pages.length, 'page')}` : `Adds to all ${plural(pageCount, 'page')}`)
 
-const PLACES = ['Left', 'Centre', 'Right']
+const PLACES = ['Left', 'Center', 'Right']
 
 function HeaderFooterForm({ tabId, pageCount }: { tabId: string; pageCount: number }): React.JSX.Element {
   const [header, setHeader] = useState(['', '', ''])
@@ -97,10 +97,10 @@ function HeaderFooterForm({ tabId, pageCount }: { tabId: string; pageCount: numb
     <TaskForm applyLabel="Add header and footer" onApply={() => void apply()} disabled={!any || !!scope.error} busy={busy} summary={addsTo(scope.pages, pageCount)} disabledReason={!any ? 'Type something in a header or footer first.' : (scope.error ?? undefined)}>
       <AppliesTo tabId={tabId} />
       <FormSection title="Header">{rows('Header', header, setHeader)}</FormSection>
-      <FormSection title="Footer" description={`{page} is the page number, {pages} the page count and {date} today's date.`}>
+      <FormSection title="Footer" description={`{page} is the page number, {pages} the page count and {date} today’s date.`}>
         {rows('Footer', footer, setFooter)}
       </FormSection>
-      <FormSection title="Text">
+      <FormSection title="Text style">
         <TextStyleFields value={style} onChange={setStyle} fonts="standard" />
       </FormSection>
       <FormSection title="Pages" last>
@@ -112,9 +112,9 @@ function HeaderFooterForm({ tabId, pageCount }: { tabId: string; pageCount: numb
 
 /** The angles a watermark is offered at. */
 const ANGLES: { angle: number; label: string; short: string }[] = [
-  { angle: 45, label: '45° up', short: '↗ 45°' },
-  { angle: 0, label: 'Straight', short: 'Flat' },
-  { angle: -45, label: '45° down', short: '↘ 45°' }
+  { angle: 45, label: 'Rising diagonal', short: '↗ 45°' },
+  { angle: 0, label: 'Horizontal', short: 'Flat' },
+  { angle: -45, label: 'Falling diagonal', short: '↘ 45°' }
 ]
 
 function WatermarkForm({ tabId, pageCount }: { tabId: string; pageCount: number }): React.JSX.Element {
@@ -134,13 +134,13 @@ function WatermarkForm({ tabId, pageCount }: { tabId: string; pageCount: number 
   return (
     <TaskForm applyLabel="Add watermark" onApply={() => void apply()} disabled={text.trim() === '' || !!scope.error} busy={busy} summary={addsTo(scope.pages, pageCount)} disabledReason={text.trim() === '' ? 'Type the watermark text first.' : (scope.error ?? undefined)}>
       <AppliesTo tabId={tabId} />
-      <FormSection title="Text">
+      <FormSection title="Watermark text">
         <Input size="small" aria-label="Watermark text" value={text} onChange={(_event, data) => setText(data.value)} />
       </FormSection>
       <FormSection title="Style">
         <TextStyleFields value={style} onChange={setStyle} fonts="standard" />
       </FormSection>
-      <FormSection title="Look">
+      <FormSection title="Appearance">
         <PropertyGrid>
           <PropertyRow label="Opacity">
             <OpacityField value={opacity} onChange={setOpacity} />
@@ -182,21 +182,21 @@ function BatesForm({ tabId, pageCount }: { tabId: string; pageCount: number }): 
   }
 
   return (
-    <TaskForm applyLabel="Add Bates numbers" onApply={() => void apply()} disabled={startNumber === null || !!scope.error} busy={busy} summary={addsTo(scope.pages, pageCount)} disabledReason={startNumber === null ? 'Enter a number, 0 or more.' : (scope.error ?? undefined)}>
+    <TaskForm applyLabel="Add Bates numbers" onApply={() => void apply()} disabled={startNumber === null || !!scope.error} busy={busy} summary={addsTo(scope.pages, pageCount)} disabledReason={startNumber === null ? 'Enter a starting number, 0 or higher.' : (scope.error ?? undefined)}>
       <AppliesTo tabId={tabId} />
       <FormSection title="Number">
         <PropertyGrid>
           <PropertyRow label="Prefix">
-            <Input size="small" aria-label="Before the number" value={prefix} onChange={(_event, data) => setPrefix(data.value)} />
+            <Input size="small" aria-label="Prefix" value={prefix} onChange={(_event, data) => setPrefix(data.value)} />
           </PropertyRow>
           <PropertyRow label="Suffix">
-            <Input size="small" aria-label="After the number" value={suffix} onChange={(_event, data) => setSuffix(data.value)} />
+            <Input size="small" aria-label="Suffix" value={suffix} onChange={(_event, data) => setSuffix(data.value)} />
           </PropertyRow>
           <PropertyRow label="Start at">
             <NumberField fill label="Start at" value={startNumber} min={0} max={999999999} digits={0} step={1} onChange={setStart} onClear={() => setStart(null)} />
           </PropertyRow>
-          <PropertyRow label="Digits">
-            <NumberField fill label="Digits" value={digits} min={1} max={9} digits={0} step={1} onChange={setDigits} />
+          <PropertyRow label="Number of digits">
+            <NumberField fill label="Number of digits" value={digits} min={1} max={9} digits={0} step={1} onChange={setDigits} />
           </PropertyRow>
         </PropertyGrid>
         <Text size={200} style={{ color: tokens.colorNeutralForeground3 }} data-bates-preview>
@@ -206,7 +206,7 @@ function BatesForm({ tabId, pageCount }: { tabId: string; pageCount: number }): 
       <FormSection title="Position">
         <PositionGrid value={position} onChange={(place) => setPosition(place as TextPosition)} allowed={EDGE_PLACES} />
       </FormSection>
-      <FormSection title="Text">
+      <FormSection title="Text style">
         <TextStyleFields value={style} onChange={setStyle} fonts="standard" />
       </FormSection>
       <FormSection title="Pages" last>
@@ -237,9 +237,9 @@ function CompressForm({ tabId }: { tabId: string }): React.JSX.Element {
 
   return (
     <TaskForm
-      applyLabel="Reduce file size"
+      applyLabel="Reduce size"
       onApply={() => void run()}
-      summary="Applies to the open document. You can undo it."
+      summary="Reduces the size of this document. You can undo it."
       busy={busy}
       notices={[
         error ? { intent: 'danger', text: error } : null,
@@ -247,14 +247,14 @@ function CompressForm({ tabId }: { tabId: string }): React.JSX.Element {
           ? {
               intent: report ? 'success' : 'info',
               text: report
-                ? `Reduced from ${formatBytes(report.before)} to ${formatBytes(report.after)}${saved > 0 ? ` (${saved}% smaller)` : ''}. ${report.imagesSeen > 0 ? `${report.imagesChanged} of ${plural(report.imagesSeen, 'image')} recompressed. ` : ''}Save the file to keep it.`
-                : 'This file is already as small as these settings can make it. Try a stronger setting.'
+                ? `Reduced from ${formatBytes(report.before)} to ${formatBytes(report.after)}${saved > 0 ? ` (${saved}% smaller)` : ''}. ${report.imagesSeen > 0 ? `${report.imagesChanged} of ${plural(report.imagesSeen, 'image')} recompressed. ` : ''}Save to keep the change.`
+                : 'This file is already as small as this quality level allows. Try a lower quality setting.'
             }
           : null
       ]}
     >
       <AppliesTo tabId={tabId} />
-      <FormSection title="Quality" description={`Now ${formatBytes(info.fileSize)} on disk.`}>
+      <FormSection title="Quality" description={`Current size: ${formatBytes(info.fileSize)}.`}>
         <ChoiceList choices={PRESETS.map((choice) => ({ id: choice.id, title: choice.title, description: choice.description }))} value={preset} onChange={(id) => setPreset(id as PresetId)} label="Quality" />
       </FormSection>
       <FormSection last>
@@ -271,7 +271,7 @@ function StampForm({ tabId }: { tabId: string }): React.JSX.Element {
   return (
     <TaskForm>
       <AppliesTo tabId={tabId} />
-      <FormSection title="Stamp" description="Choose a stamp, then click the page where it goes." last>
+      <FormSection title="Stamp" description="Choose a stamp, then click the page to place it." last>
         <StampPicker
           variant="grid"
           colourOf={stampColour}

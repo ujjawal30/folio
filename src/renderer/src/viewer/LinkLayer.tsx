@@ -64,7 +64,7 @@ export function LinkLayer({ tabId, page, scale }: { tabId: string; page: number;
   const follow = (link: PageLink): void => {
     if (link.url) {
       if (OPENABLE.test(link.url)) window.open(link.url, '_blank')
-      else useWorkspace.getState().notify('info', `This link goes to ${link.url}, which cannot be opened from here.`)
+      else useWorkspace.getState().notify('info', `Folio can’t open this kind of link: ${link.url}. Use Copy link address to open it elsewhere.`)
     } else if (link.page !== undefined) {
       useWorkspace.getState().scrollToPage(tabId, link.page)
     }
@@ -108,12 +108,12 @@ export function LinkLayer({ tabId, page, scale }: { tabId: string; page: number;
                 }
                 return (
                   <>
-                    <MenuItem onClick={close(() => follow(link))}>{link.url ? (/^https?:/i.test(link.url) ? 'Open Weblink in Browser' : 'Open Link') : 'Go to Page'}</MenuItem>
+                    <MenuItem onClick={close(() => follow(link))}>{link.url ? (/^https?:/i.test(link.url) ? 'Open in browser' : 'Open link') : 'Go to page'}</MenuItem>
                     <MenuDivider />
-                    <MenuItem onClick={close(() => void navigator.clipboard.writeText(location))}>Copy Link Location</MenuItem>
+                    <MenuItem onClick={close(() => void navigator.clipboard.writeText(location))}>Copy link address</MenuItem>
                     <MenuDivider />
-                    <MenuItem onClick={close(() => void removeLinkFrom(tabId, page, link.rect))}>Delete Link</MenuItem>
-                    <MenuItem onClick={close(() => askForLink({ tabId, page, rect: link.rect, existing: { url: link.url, targetPage: link.page, style: link.style } }))}>Edit Link…</MenuItem>
+                    <MenuItem onClick={close(() => void removeLinkFrom(tabId, page, link.rect))}>Remove link</MenuItem>
+                    <MenuItem onClick={close(() => askForLink({ tabId, page, rect: link.rect, existing: { url: link.url, targetPage: link.page, style: link.style } }))}>Edit link…</MenuItem>
                   </>
                 )
               })()}

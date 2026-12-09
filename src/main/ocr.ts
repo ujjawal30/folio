@@ -101,12 +101,12 @@ async function runScript(args: string[], dir: string, onLine: (value: Record<str
       }
     })
     child.stderr.on('data', (chunk: string) => (stderr += chunk))
-    child.on('error', (error) => reject(new Error(`Could not start Windows PowerShell: ${error.message}`)))
+    child.on('error', (error) => reject(new Error(`Folio couldn’t start Windows PowerShell (${error.message}). Check that it’s available and not blocked by your organization.`)))
     child.on('close', (code, signal) => {
       if (running === child) running = null
       if (signal) reject(new Error('cancelled'))
       else if (failure) reject(new Error(failure))
-      else if (code !== 0) reject(new Error(stderr.trim().split('\n')[0] || `The text recognizer stopped (code ${code}).`))
+      else if (code !== 0) reject(new Error(stderr.trim().split('\n')[0] || `Text recognition stopped unexpectedly (error ${code}). Try again.`))
       else resolve()
     })
   })
@@ -138,8 +138,8 @@ export async function runOcr(
   language: string,
   onProgress: (done: number, total: number) => void
 ): Promise<OcrResult> {
-  if (language && !LANGUAGE_TAG.test(language)) throw new Error('That language is not valid.')
-  if (running) throw new Error('Text recognition is already running.')
+  if (language && !LANGUAGE_TAG.test(language)) throw new Error('Folio doesn’t recognize that language. Choose another one.')
+  if (running) throw new Error('Text recognition is already running. Wait for it to finish, then try again.')
   const dir = await mkdtemp(join(tmpdir(), 'folio-ocr-'))
   try {
     const digits = String(pages.length).length
@@ -159,7 +159,7 @@ export async function runOcr(
       })
       onProgress(results.length, pages.length)
     })
-    if (results.length !== pages.length) throw new Error('The text recognizer did not read every page.')
+    if (results.length !== pages.length) throw new Error('Text recognition didn’t finish every page. Try again.')
     return { pages: results }
   } finally {
     await rm(dir, { recursive: true, force: true })

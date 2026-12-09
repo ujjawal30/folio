@@ -34,5 +34,8 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  shortcutName: Folio
+  uninstallDisplayName: Folio ${version}
+  createDesktopShortcut: true
   artifactName: ${productName}-${version}-setup.${ext}
   include: build/installer.nsh

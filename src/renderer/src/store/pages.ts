@@ -17,17 +17,17 @@ import { useWorkspace, type DocumentInfo } from './workspace'
  */
 export function parsePageRanges(text: string, pageCount: number): { pages: number[] } | { error: string } {
   const trimmed = text.trim()
-  if (trimmed === '') return { error: 'Enter the pages to use, for example 1-3, 5.' }
+  if (trimmed === '') return { error: 'Enter page numbers, for example 1-3, 5.' }
   const pages: number[] = []
   const seen = new Set<number>()
   for (const part of trimmed.split(',')) {
     const token = part.trim()
     const match = token.match(/^(\d+)?\s*(-)?\s*(\d+)?$/)
-    if (!token || !match || (!match[1] && !match[3])) return { error: `"${token || part}" is not a page range.` }
+    if (!token || !match || (!match[1] && !match[3])) return { error: `“${token || part}” isn’t a valid page range. Use numbers like 1-3, 5.` }
     const from = match[1] ? Number(match[1]) : 1
     const to = match[2] ? (match[3] ? Number(match[3]) : pageCount) : from
     if (from < 1 || to < 1 || from > pageCount || to > pageCount) {
-      return { error: `Pages must be between 1 and ${pageCount}.` }
+      return { error: `Enter page numbers from 1 to ${pageCount}.` }
     }
     const step = from <= to ? 1 : -1
     for (let page = from; step > 0 ? page <= to : page >= to; page += step) {
@@ -87,7 +87,7 @@ export async function chooseFileToInsert(tabId: string, replace?: number[]): Pro
   const files = await window.api.openFileDialog()
   if (files.length === 0) return
   if (files.length > 1) {
-    useWorkspace.getState().notify('info', 'Only the first file was used. Use Combine files to join several files.')
+    useWorkspace.getState().notify('info', 'Folio used only the first file. To join several files, use Combine files.')
   }
   usePageDialogs.setState({ insert: { tabId, file: files[0], replace } })
 }
@@ -109,7 +109,7 @@ const baseName = (name: string): string => name.replace(/\.pdf$/i, '')
 
 function failure(error: unknown, what: string): void {
   const message = error instanceof PdfError || error instanceof Error ? error.message : String(error)
-  useWorkspace.getState().notify('error', `${what} ${message}`)
+  useWorkspace.getState().notify('error', `${what} (${message})`)
 }
 
 /** What a change to a whole document produces: the new file and, if it changed, the password to open it with. */
@@ -131,7 +131,7 @@ export async function runChange(
 ): Promise<Error | null> {
   const workspace = useWorkspace.getState()
   const info = workspace.documents[tabId]
-  if (!info || workspace.views[tabId]?.busy) return new Error('The document is busy.')
+  if (!info || workspace.views[tabId]?.busy) return new Error('Folio is still working on this document. Try again in a moment.')
   workspace.patchView(tabId, { busy: true })
   try {
     // Saving first means edits not yet saved to disk are part of the file that is changed.
@@ -163,7 +163,7 @@ async function changePages(
     async (before, info) => ({ data: await getEngine().transform({ data: before, password: info.password }, operations) }),
     select
   )
-  if (error) failure(error, `Could not ${label.toLowerCase()}.`)
+  if (error) failure(error, `Couldn’t ${label.toLowerCase()}. Try again.`)
   return error === null
 }
 
@@ -176,7 +176,7 @@ export function deletePages(tabId: string, pages: number[]): Promise<boolean> {
   const info = useWorkspace.getState().documents[tabId]
   if (!info || pages.length === 0) return Promise.resolve(false)
   if (pages.length >= info.pageCount) {
-    useWorkspace.getState().notify('warning', 'A document needs at least one page, so not every page can be deleted.')
+    useWorkspace.getState().notify('warning', 'A document needs at least one page, so you can’t remove them all. Select fewer pages.')
     return Promise.resolve(false)
   }
   return changePages(tabId, 'Delete pages', [{ type: 'delete', pages }], []).then((ok) => {
@@ -275,7 +275,7 @@ export async function extractToNewTab(tabId: string, pages: number[], removeFrom
     }
     return true
   } catch (error) {
-    failure(error, 'Could not extract the pages.')
+    failure(error, 'Couldn’t extract the pages. Try again.')
     return false
   }
 }
@@ -295,10 +295,10 @@ export async function splitToFolder(tabId: string, groups: number[][], prefix: s
       }))
     )
     if (!saved) return false
-    useWorkspace.getState().notify('info', `Saved ${saved.written} files to ${saved.folder}.`)
+    useWorkspace.getState().notify('info', `Saved ${saved.written} ${saved.written === 1 ? 'file' : 'files'} to ${saved.folder}.`)
     return true
   } catch (error) {
-    failure(error, 'Could not split the document.')
+    failure(error, 'Couldn’t split the document. Try again.')
     return false
   }
 }
@@ -322,7 +322,7 @@ export async function combineIntoNewTab(sources: MergeSource[]): Promise<boolean
     job.done('Opened in a new tab', { tabId })
     return true
   } catch (error) {
-    failure(error, 'Could not combine the files.')
+    failure(error, 'Couldn’t combine the files. Try again.')
     job.fail(error instanceof Error ? error.message : String(error))
     return false
   }

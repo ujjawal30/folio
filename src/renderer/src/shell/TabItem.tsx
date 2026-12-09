@@ -219,11 +219,11 @@ export function TabItem({
           {isDocument && (
             <>
               <MenuItem icon={<CopyAdd20Regular />} onClick={() => void duplicateTab(tab.id)}>
-                Duplicate as a copy
+                Duplicate tab
               </MenuItem>
               {info?.path && (
                 <MenuItem icon={starred ? <Star20Filled /> : <Star20Regular />} onClick={() => void toggleTabStar(tab.id)}>
-                  {starred ? 'Remove from starred' : 'Add to starred'}
+                  {starred ? 'Unstar' : 'Star'}
                 </MenuItem>
               )}
               {info?.path && (

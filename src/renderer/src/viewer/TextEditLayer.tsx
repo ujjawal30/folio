@@ -500,7 +500,7 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
           key={index}
           data-text-block
           className={`${styles.block} ${(session && sameBlock(session.block, block)) || chosen?.blocks.some((other) => sameBlock(other, block)) ? styles.selected : ''}`}
-          title="Click to edit this text, or drag to move it"
+          title="Click to edit, or drag to move"
           style={{ left: block.x * scale - 2, top: block.y * scale - 2, width: block.width * scale + 4, height: block.height * scale + 4, ...turnedAbout(block, scale, 2) }}
           onPointerDown={(event) => blockDown(event, block)}
           onPointerMove={(event) => blockMove(event, block)}
@@ -599,13 +599,13 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
             <div data-text-editor className={styles.grip} title="Drag to move" style={{ cursor: 'move', left: frame.left - BAND, top: frame.top + frame.height, width: frame.width + 2 * BAND, height: BAND }} {...gripProps('move')} />
             <div data-text-editor className={styles.grip} title="Drag to move" style={{ cursor: 'move', left: frame.left - BAND, top: frame.top, width: BAND, height: frame.height }} {...gripProps('move')} />
             <div data-text-editor className={styles.grip} title="Drag to move" style={{ cursor: 'move', left: frame.left + frame.width, top: frame.top, width: BAND, height: frame.height }} {...gripProps('move')} />
-            <Handle data-text-editor title="Drag to change the width" cursor="ew-resize" style={{ left: frame.left - HANDLE / 2 - 1, top: frame.top + frame.height / 2 - HANDLE / 2 }} {...gripProps('west')} />
-            <Handle data-text-editor title="Drag to change the width" cursor="ew-resize" style={{ left: frame.left + frame.width - HANDLE / 2 + 1, top: frame.top + frame.height / 2 - HANDLE / 2 }} {...gripProps('east')} />
+            <Handle data-text-editor title="Drag to resize width" cursor="ew-resize" style={{ left: frame.left - HANDLE / 2 - 1, top: frame.top + frame.height / 2 - HANDLE / 2 }} {...gripProps('west')} />
+            <Handle data-text-editor title="Drag to resize width" cursor="ew-resize" style={{ left: frame.left + frame.width - HANDLE / 2 + 1, top: frame.top + frame.height / 2 - HANDLE / 2 }} {...gripProps('east')} />
             {(['n', 's'] as const).map((side) => (
               <Handle
                 key={side}
                 data-text-editor
-                title="Drag to make the text bigger or smaller"
+                title="Drag to resize the text"
                 cursor="ns-resize"
                 style={{ left: frame.left + frame.width / 2 - HANDLE / 2, top: side === 'n' ? frame.top - HANDLE / 2 : frame.top + frame.height - HANDLE / 2 }}
                 {...gripProps(side)}
@@ -616,7 +616,7 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
                 key={corner}
                 data-text-editor
                 data-corner={corner}
-                title="Drag to make the text bigger or smaller"
+                title="Drag to resize the text"
                 cursor={corner === 'nw' || corner === 'se' ? 'nwse-resize' : 'nesw-resize'}
                 style={{
                   left: corner.endsWith('w') ? frame.left - HANDLE / 2 : frame.left + frame.width - HANDLE / 2,
@@ -630,7 +630,7 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
               data-text-editor
               data-rotate
               round
-              title="Drag to rotate (hold Shift for steps of 15°)"
+              title="Drag to rotate. Hold Shift to snap to 15°."
               cursor="grab"
               // Over the middle of the text itself, which is what it turns about.
               style={{ left: frame.left + frame.width / 2 - HANDLE / 2, top: frame.top - ROTATE_ARM - HANDLE / 2 }}

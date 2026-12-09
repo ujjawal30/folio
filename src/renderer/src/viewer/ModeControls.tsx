@@ -26,7 +26,7 @@ export function EditHint(): React.JSX.Element {
   const styles = useStyles()
   return (
     <Text className={styles.hint} size={200}>
-      Click a block of text to edit it. Drag the block, or the edges of its frame, to move it, and the side handles to change its width (the text re-wraps). The corner handles make the text bigger or smaller, and the round handle above turns it. Enter starts a new line; clicking elsewhere or Ctrl+Enter finishes, and Esc cancels. Emptying the box deletes the text. The font itself, when it is not installed here, is replaced.
+      Click text to edit it. Drag a block or its frame to move it. Drag a side handle to change its width (the text re-wraps) or a corner handle to resize the text. Drag the round handle to rotate it. Press Enter for a new line, Ctrl+Enter or click outside to finish, and Esc to cancel. Deleting all the text removes the box. If a font isn’t installed on this computer, Folio substitutes another.
     </Text>
   )
 }
@@ -35,7 +35,7 @@ export function SignHint(): React.JSX.Element {
   const styles = useStyles()
   return (
     <Text className={styles.hint} size={200}>
-      Drag a rectangle where the signature should appear on the page. Choose Cancel to go back without one.
+      Drag a box on the page where the signature should go. Select Cancel to go back without signing.
     </Text>
   )
 }
@@ -46,11 +46,11 @@ export function FormControls(): React.JSX.Element {
   const group = useFormAuthor((s) => s.radioGroup)
   return (
     <div className={styles.stack}>
-      <Field label="New radio buttons join">
-        <Input size="small" aria-label="Radio group name" value={group} onChange={(_event, data) => useFormAuthor.setState({ radioGroup: data.value })} />
+      <Field label="Radio group for new buttons">
+        <Input size="small" aria-label="Radio group for new buttons" value={group} onChange={(_event, data) => useFormAuthor.setState({ radioGroup: data.value })} />
       </Field>
       <Text className={styles.hint} size={200}>
-        Drag on the page to place a field (or click for a standard size). Select a field to change it.
+        Drag on the page to draw a field, or click to place one at the default size. Select a field to change it.
       </Text>
     </div>
   )
@@ -58,9 +58,9 @@ export function FormControls(): React.JSX.Element {
 
 const HINTS: Record<string, string> = {
   select: 'Select a measurement to move or delete it.',
-  'measure-distance': 'Drag from one point to another. Hold Shift for a straight 45° line.',
-  'measure-perimeter': 'Click each corner, then double-click or press Enter to finish (Backspace undoes a corner, Esc cancels).',
-  'measure-area': 'Click each corner, then double-click or press Enter to finish (Backspace undoes a corner, Esc cancels).',
+  'measure-distance': 'Drag from one point to another. Hold Shift to snap to 45° angles.',
+  'measure-perimeter': 'Click each point. Double-click or press Enter to finish, Backspace to undo a point, Esc to cancel.',
+  'measure-area': 'Click each point. Double-click or press Enter to finish, Backspace to undo a point, Esc to cancel.',
   'measure-calibrate': 'Drag along something whose real length you know.'
 }
 
@@ -132,7 +132,7 @@ export function MeasureControls({ tabId }: { tabId: string }): React.JSX.Element
           <div className={styles.pair}>
             <Input
               size="small"
-              aria-label="Real length"
+              aria-label="Length in real life"
               value={worldText}
               onChange={(_event, data) => {
                 setWorldText(data.value)
@@ -153,7 +153,7 @@ export function MeasureControls({ tabId }: { tabId: string }): React.JSX.Element
 
       {calibration ? (
         <div className={styles.stack}>
-          <Text size={200} weight="semibold" className={styles.subheading}>{`That line is ${formatNumber(calibration.points / 72)} in on the page. How long is it really?`}</Text>
+          <Text size={200} weight="semibold" className={styles.subheading}>{`You drew a line ${formatNumber(calibration.points / 72)} in long on the page. How long is it in real life?`}</Text>
           <div className={styles.stack}>
             <div className={styles.pair}>
               <Input
@@ -187,8 +187,8 @@ export function MeasureControls({ tabId }: { tabId: string }): React.JSX.Element
           </div>
         </div>
       ) : (
-        <ActionGrid label="Set the scale" columns={1}>
-          <ActionButton label="Set from a known length" icon={<Ruler20Regular />} onClick={() => patchView(tabId, { tool: 'measure-calibrate' })} />
+        <ActionGrid label="Scale" columns={1}>
+          <ActionButton label="Set scale from a known length" icon={<Ruler20Regular />} onClick={() => patchView(tabId, { tool: 'measure-calibrate' })} />
         </ActionGrid>
       )}
       {!calibration && (

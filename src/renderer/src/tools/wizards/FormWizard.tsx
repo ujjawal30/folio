@@ -42,34 +42,34 @@ export function FormWizard({ tabId }: { tabId: string }): React.JSX.Element {
 
   return (
     <WizardPage tabId={tabId} title="Prepare a form" onDropPaths={(paths) => void dropFile(paths)}>
-      <WizardHeading>Choose an option to create a form</WizardHeading>
+      <WizardHeading>Choose how to start your form</WizardHeading>
       <OptionColumns<Source>
         options={[
-          { id: 'file' as Source, label: 'Select a file' },
-          { id: 'blank' as Source, label: 'Start from blank page' }
+          { id: 'file' as Source, label: 'Choose a file' },
+          { id: 'blank' as Source, label: 'Start from a blank page' }
         ]}
         value={source}
         onChange={setSource}
       >
         {source === 'file' ? (
           <>
-            <FileTile onClick={() => void choose()} label="Select a file" />
+            <FileTile onClick={() => void choose()} label="Choose a file" />
             <Button appearance="transparent" onClick={() => void choose()}>
-              {file ? file.name : 'Select a file'}
+              {file ? file.name : 'Choose a file'}
             </Button>
           </>
         ) : (
           <>
             <FileTile label="Blank page" />
-            <Muted>A new one-page document to put fields on.</Muted>
+            <Muted>A new blank page to add form fields to.</Muted>
           </>
         )}
-        <Checkbox checked={signatures} label="This document requires signatures" onChange={(_event, data) => setSignatures(data.checked === true)} />
+        <Checkbox checked={signatures} label="This form needs signatures" onChange={(_event, data) => setSignatures(data.checked === true)} />
         <Centered>
           <Button appearance="primary" size="large" disabled={source === 'file' && !file} onClick={() => void create()}>
             Create form
           </Button>
-          {source === 'file' && <Text size={200}>Existing form fields in the file are kept. Fields are added with the form tools.</Text>}
+          {source === 'file' && <Text size={200}>Existing form fields in your file are kept. Next, add new fields with the form tools.</Text>}
         </Centered>
       </OptionColumns>
     </WizardPage>

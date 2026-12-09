@@ -140,18 +140,18 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
 
   return (
     <WizardPage tabId={tabId} title={title === 'Convert to PDF' ? 'Convert to PDF' : 'Create a PDF'}>
-      <WizardHeading>Create PDF from any format</WizardHeading>
+      <WizardHeading>Create a PDF from almost any file</WizardHeading>
       <OptionColumns options={PAGES} value={page} onChange={choose}>
         {(page === 'single' || page === 'multiple') && (
           <>
             {page === 'single' ? (
               <>
-                <FileTile onClick={() => void pickSingle()} label="Select a file" />
+                <FileTile onClick={() => void pickSingle()} label="Choose a file" />
                 {files[0] ? <Text weight="semibold">{files[0].name}</Text> : null}
                 <Button appearance="outline" onClick={() => void pickSingle()} disabled={running}>
-                  {files[0] ? 'Choose another file' : 'Select a file'}
+                  {files[0] ? 'Choose another file' : 'Choose a file'}
                 </Button>
-                <Muted>Choose from .docx, .xlsx, .pptx, .txt, .html, pictures and more.</Muted>
+                <Muted>Works with Word, Excel and PowerPoint files, text, web pages and images.</Muted>
               </>
             ) : (
               <>
@@ -159,7 +159,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
                   Add files…
                 </Button>
                 {files.length === 0 ? (
-                  <Muted>No files yet. Add the files to turn into PDFs.</Muted>
+                  <Muted>No files yet. Add the files you want to turn into PDFs.</Muted>
                 ) : (
                   <div className={styles.list}>
                     {files.map((file) => (
@@ -170,7 +170,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
                     ))}
                   </div>
                 )}
-                {files.length > 1 && <Checkbox checked={combine} disabled={running} label="Combine everything into one PDF" onChange={(_event, data) => setCombine(data.checked === true)} />}
+                {files.length > 1 && <Checkbox checked={combine} disabled={running} label="Combine all files into one PDF" onChange={(_event, data) => setCombine(data.checked === true)} />}
               </>
             )}
             <Button appearance="transparent" icon={<Settings20Regular />} onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
@@ -178,7 +178,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
             </Button>
             {advanced && (
               <div className={styles.advanced}>
-                <Field label="Paper size for text files and web pages (pictures are fitted to it too)">
+                <Field label="Paper size" hint="Used for text files, web pages and images.">
                   <Select value={pageSize} disabled={running} onChange={(_event, data) => setPageSize(data.value as 'letter' | 'a4')}>
                     <option value="letter">US Letter</option>
                     <option value="a4">A4</option>
@@ -189,7 +189,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
             {missing.length > 0 && (
               <MessageBar intent="warning">
                 <MessageBarBody>
-                  {missing.join(' and ')} {missing.length === 1 ? 'is' : 'are'} not installed here, and neither is LibreOffice, so those files cannot be converted.
+                  {missing.join(' and ')} {missing.length === 1 ? 'is' : 'are'} not installed on this computer, and neither is LibreOffice, so Folio can’t convert those files.
                 </MessageBarBody>
               </MessageBar>
             )}
@@ -216,7 +216,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
 
         {page === 'scanner' && (
           <>
-            <Muted>Scanning uses the Windows scan dialog, where you choose the scanner, colour and resolution. Add as many pages as you need.</Muted>
+            <Muted>Scanning uses the Windows scan dialog, where you choose the scanner, color and resolution. Add as many pages as you need.</Muted>
             <div style={{ display: 'flex', gap: tokens.spacingHorizontalS }}>
               <Button icon={busy ? <Spinner size="tiny" /> : <ScanCamera20Regular />} disabled={busy} onClick={() => void fromScanner()}>
                 Scan a page…
@@ -241,11 +241,11 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
                     </div>
                   ))}
                 </div>
-                <Field label="Page size">
+                <Field label="Paper size">
                   <Select value={scanSize} onChange={(_event, data) => setScanSize(data.value as 'letter' | 'a4' | 'image')}>
                     <option value="letter">US Letter</option>
                     <option value="a4">A4</option>
-                    <option value="image">The size of each picture</option>
+                    <option value="image">Match each image</option>
                   </Select>
                 </Field>
               </>
@@ -258,7 +258,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
 
         {page === 'clipboard' && (
           <>
-            <Muted>Makes a PDF from the picture or text you copied.</Muted>
+            <Muted>Creates a PDF from the image or text on your clipboard.</Muted>
             <Centered>
               <Button
                 appearance="primary"
@@ -281,7 +281,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
         {page === 'blank' && (
           <>
             <FileTile label="Blank page" />
-            <Muted>A new one-page document, US Letter.</Muted>
+            <Muted>A new blank page, US Letter size.</Muted>
             <Button
               appearance="primary"
               size="large"

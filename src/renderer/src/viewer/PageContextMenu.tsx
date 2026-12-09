@@ -91,7 +91,7 @@ export function PageContextMenu({ tabId, target, onClose }: { tabId: string; tar
             <MenuItem
               onClick={place(() =>
                 void copyWithFormatting(tabId, target.page, target.point, target.selection).then((ok) => {
-                  if (!ok) useWorkspace.getState().notify('warning', 'The text could not be put on the clipboard.')
+                  if (!ok) useWorkspace.getState().notify('warning', 'Couldn’t copy the text. Try again.')
                 })
               )}
             >
@@ -112,8 +112,8 @@ export function PageContextMenu({ tabId, target, onClose }: { tabId: string; tar
             <MenuDivider />
             <MenuItem onClick={place(() => void applyTextMarkup(tabId, 'highlight', target.rects))}>Highlight text</MenuItem>
             <MenuItem onClick={place(() => void applyTextMarkup(tabId, 'strikeout', target.rects))}>Strikethrough text</MenuItem>
-            <MenuItem onClick={comment(() => applyTextReplace(tabId, target.rects))}>Add a comment to replace text</MenuItem>
-            <MenuItem onClick={comment(() => applyTextComment(tabId, target.rects))}>Add a comment</MenuItem>
+            <MenuItem onClick={comment(() => applyTextReplace(tabId, target.rects))}>Add comment to replace text</MenuItem>
+            <MenuItem onClick={comment(() => applyTextComment(tabId, target.rects))}>Add note</MenuItem>
             <MenuDivider />
             <MenuItem onClick={place(() => void addBookmark(words.slice(0, 80) || undefined))}>Add bookmark</MenuItem>
             <MenuItem
@@ -142,7 +142,7 @@ export function PageContextMenu({ tabId, target, onClose }: { tabId: string; tar
     >
       <MenuPopover>
         <MenuList>
-          <MenuItem onClick={place(() => void addComment())}>Add a comment</MenuItem>
+          <MenuItem onClick={place(() => void addComment())}>Add note</MenuItem>
           <MenuItem onClick={place(() => void addBookmark())}>Add bookmark</MenuItem>
           <MenuDivider />
           <MenuItem onClick={place(signYourself)}>Sign yourself</MenuItem>
@@ -159,11 +159,11 @@ export function PageContextMenu({ tabId, target, onClose }: { tabId: string; tar
           >
             Pan
           </MenuItem>
-          <MenuItem onClick={place(() => runCommand('view.marqueeZoom'))}>Marquee zoom</MenuItem>
+          <MenuItem onClick={place(() => runCommand('view.marqueeZoom'))}>Zoom to area</MenuItem>
           <MenuItem disabled={view.back.length === 0} onClick={place(() => runCommand('view.previousView'))}>
             Previous view
           </MenuItem>
-          <MenuItem onClick={place(() => runCommand('view.rotateView'))}>Rotate clockwise</MenuItem>
+          <MenuItem onClick={place(() => runCommand('view.rotateView'))}>Rotate view clockwise</MenuItem>
           <MenuDivider />
           {target.selection && <MenuItem onClick={place(() => void document.execCommand('copy'))}>Copy</MenuItem>}
           <MenuItem secondaryContent="Ctrl+P" onClick={place(() => runCommand('file.print'))}>

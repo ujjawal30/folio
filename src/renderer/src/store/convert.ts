@@ -59,7 +59,7 @@ export interface CreateSettings {
 async function convertOne(file: SourceFile, settings: CreateSettings): Promise<ArrayBuffer> {
   if (file.kind === 'image') {
     const bytes = await window.api.readSourceFile(file.path)
-    if (!bytes) throw new Error('The file could not be read.')
+    if (!bytes) throw new Error('Folio couldn’t read this file. Check that it still exists and isn’t open in another program.')
     const page = await stageImage(file.name, bytes)
     URL.revokeObjectURL(page.preview)
     return getEngine().imagesToPdf([{ data: page.data, width: page.width, height: page.height, dpi: page.dpi }], {
@@ -88,7 +88,7 @@ export async function createPdfs(settings: CreateSettings): Promise<void> {
       errors.push(`${file.name}: ${(error instanceof Error ? error.message : String(error)).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`)
     }
     if (!useCreateDialog.getState().open) {
-      job.cancelled('The page was closed')
+      job.cancelled('Canceled because you closed Create a PDF')
       return
     }
   }
@@ -101,14 +101,14 @@ export async function createPdfs(settings: CreateSettings): Promise<void> {
       for (const item of made) await openBytes(item.name, item.data)
     }
   } catch (error) {
-    errors.push(`Could not open the result: ${error instanceof Error ? error.message : String(error)}`)
+    errors.push(`Couldn’t open the new PDF. ${error instanceof Error ? error.message : String(error)}`)
   }
   const count = settings.combine && made.length > 1 ? 1 : made.length
-  if (count === 0) job.fail(errors[0] ?? 'Nothing was created.')
+  if (count === 0) job.fail(errors[0] ?? 'No PDFs were created. Check the files and try again.')
   else job.done(`Created ${count} ${count === 1 ? 'PDF' : 'PDFs'}${errors.length > 0 ? `, ${errors.length} failed` : ''}`, { tabId: useWorkspace.getState().activeTabId })
   useCreateDialog.setState({ running: false, done: files.length, current: '', errors, made: count })
   if (count > 0) {
-    useWorkspace.getState().notify('info', `Created ${count} ${count === 1 ? 'PDF' : 'PDFs'}. Save ${count === 1 ? 'it' : 'them'} to keep ${count === 1 ? 'it' : 'them'}.`)
+    useWorkspace.getState().notify('info', `Created ${count} ${count === 1 ? 'PDF' : 'PDFs'}. Save to keep the change.`)
   }
 }
 
@@ -172,9 +172,9 @@ export async function createFromClipboard(pageSize: 'letter' | 'a4'): Promise<bo
       await openBytes('Clipboard.pdf', await textToPdf(content.text, pageSize === 'a4' ? { width: 595, height: 842 } : { width: 612, height: 792 }))
       return true
     }
-    notify('warning', 'The clipboard has no picture or text to make a PDF from.')
+    notify('warning', 'Nothing to paste. Copy an image or some text, then try again.')
   } catch (error) {
-    notify('error', `Could not make a PDF from the clipboard. ${error instanceof Error ? error.message : String(error)}`)
+    notify('error', `Couldn’t make a PDF from the clipboard. Try again. (${error instanceof Error ? error.message : String(error)})`)
   }
   return false
 }

@@ -129,7 +129,7 @@ Rules the components follow, and so should the code around them:
 
 ### Where a tool's properties are drawn (phase O2)
 
-An armed tool's colour, opacity, width, text size, stamp and redaction fill are drawn by `viewer/ToolProperties.tsx` from the table `propsOf` in `viewer/toolOptions.ts`. Add a property to a tool there, not in a panel. The quick strip (`layout="strip"`) and the Inspector (`layout="panel"`) read and write the same stores, so they cannot disagree.
+An armed tool's colour, opacity, width, text size, stamp and redaction fill are drawn by `viewer/ToolProperties.tsx` from the table `propsOf` in `viewer/toolOptions.ts`. Add a property to a tool there, not in a panel. The Inspector (and the Redact and Measure panels) draw them; there is no options row under the toolbar, and arming a tool with properties brings the Inspector up on it.
 
 ### Task forms (phase O3)
 

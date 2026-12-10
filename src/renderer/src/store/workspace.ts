@@ -432,6 +432,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       if (panel === undefined) {
         if (patch.mode !== undefined && patch.mode !== view.mode && MODE_PANEL[patch.mode]) panel = MODE_PANEL[patch.mode]
         else if (patch.organize === true && !view.organize) panel = ORGANIZE_PANEL
+        // Starting a mode that has no panel (Annotate's tools, Fill & Sign) while another mode's panel is still open: that panel
+        // is about the old mode and would sit there with nothing to show, so it closes.
+        else if (patch.mode !== undefined && patch.mode !== 'view' && patch.mode !== view.mode && !MODE_PANEL[patch.mode] && view.leftPanel && Object.values(MODE_PANEL).includes(view.leftPanel)) {
+          next.leftPanel = null
+          next.openForm = null
+        }
         if (panel !== undefined) next.leftPanel = panel
       }
       if (panel !== undefined) {

@@ -85,6 +85,28 @@ export function ToolProperties({ tool, last = true }: { tool: ToolId; layout?: '
 }
 
 /**
+ * The armed tool's own settings inside a tool panel that is open for its mode (Fill & sign): its properties, if it has any, and
+ * whether it stays selected. The same pieces the Inspector's page for an armed tool has.
+ */
+export function ArmedToolSettings({ tabId }: { tabId: string }): React.JSX.Element | null {
+  const tool = useWorkspace((s) => {
+    const v = s.views[tabId]
+    return v && v.tool !== 'select' && !v.panTool && !v.areaTool ? v.tool : null
+  })
+  const pinTool = useWorkspace((s) => s.views[tabId]?.pinTool ?? false)
+  const patchView = useWorkspace((s) => s.patchView)
+  if (!tool) return null
+  return (
+    <>
+      {hasProperties(tool) && <ToolProperties tool={tool} last={false} />}
+      <FormSection title="Behavior" last={false}>
+        <CheckOption label="Keep this tool selected" description="Stay on the tool after each use. Press Esc or V to stop." checked={pinTool} onChange={(checked) => patchView(tabId, { pinTool: checked })} />
+      </FormSection>
+    </>
+  )
+}
+
+/**
  * The Inspector page for an armed tool: its properties, and for the measuring tools the scale. It shows when the Inspector is
  * open (from "More" on the quick strip, or the toolbar's Details button) and a tool with properties is armed.
  */

@@ -13,6 +13,7 @@ import { ThumbnailPanel } from '../ThumbnailPanel'
 import { ToolPanel } from './ToolPanel'
 import { ExportForm } from './ExportForm'
 import { SignatureList } from './SignatureList'
+import { ArmedToolSettings } from '../ToolProperties'
 import { PanelHeader } from '../../ui'
 import { DocumentMultiple20Regular } from '@fluentui/react-icons'
 
@@ -56,9 +57,14 @@ export function LeftPanelHost({ tabId }: { tabId: string }): React.JSX.Element |
     return (
       <ToolPanel
         key="esign"
-        tool={asPanel('fill-sign', 'E-sign', { panel: [] })}
+        tool={asPanel('fill-sign', 'Fill and sign', { panel: [] })}
         onClose={close}
-        intro={<SignatureList tabId={tabId} hasDocument />}
+        intro={
+          <>
+            <ArmedToolSettings tabId={tabId} />
+            <SignatureList tabId={tabId} hasDocument />
+          </>
+        }
       />
     )
   }

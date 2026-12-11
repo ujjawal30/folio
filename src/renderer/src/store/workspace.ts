@@ -29,6 +29,7 @@ export type LeftPanelId = 'edit' | 'convert' | 'esign' | (string & {})
 export const MODE_PANEL: Partial<Record<ToolMode, LeftPanelId>> = {
   redact: 'redact',
   measure: 'measure',
+  fillsign: 'esign',
   edit: 'edit',
   form: 'prepare-form',
   sign: 'certificates'
@@ -451,6 +452,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       // However the mode ends (Done, another tool, the panel closed or changed), the form's panel has nothing left to show and the Fields pane goes.
       const leavingForm = view.mode === 'form' && next.mode !== 'form'
       if (leavingForm && patch.leftPanel === undefined && next.leftPanel === MODE_PANEL.form) next.leftPanel = null
+      // Fill & Sign is the same: when its tool is put away (Select, V, choosing the tool again) the mode ends and its panel goes too.
+      if (view.mode === 'fillsign' && next.mode === 'view' && patch.leftPanel === undefined && next.leftPanel === MODE_PANEL.fillsign) next.leftPanel = null
       // Preparing a form brings the Fields pane with it.
       if (leavingForm && patch.rightPanel === undefined && next.rightPanel === 'fields') next.rightPanel = null
       else if (patch.mode === 'form' && view.mode !== 'form' && patch.rightPanel === undefined) next.rightPanel = 'fields'

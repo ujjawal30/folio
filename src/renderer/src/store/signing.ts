@@ -219,3 +219,12 @@ const plural = (count: number, one: string): string => `${count} ${count === 1 ?
 export const dismissSignatureBar = (tabId: string): void =>
   useSignatures.setState((state) => ({ dismissed: { ...state.dismissed, [tabId]: true } }))
 export const showSignatureDetails = (tabId: string | null): void => useSignatures.setState({ details: tabId })
+
+/** Check signatures: opens the details of the document's signatures, or says there are none (a click must never do nothing) */
+export function reviewSignatures(tabId: string): void {
+  if ((useSignatures.getState().reports[tabId] ?? []).length === 0) {
+    useWorkspace.getState().notify('info', 'This document has no digital signatures to check.')
+    return
+  }
+  showSignatureDetails(tabId)
+}

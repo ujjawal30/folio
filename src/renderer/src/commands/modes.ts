@@ -88,13 +88,12 @@ export const MODES: WorkbenchMode[] = [
   },
   {
     id: 'forms',
-    label: 'Forms and signing',
+    label: 'Forms & Sign',
     groups: [
       {
         id: 'fill',
         label: 'Fill',
         entries: [
-          cmd('tool.fill-sign'),
           pageTool('fs-text', 'Type text', 'fillsign'),
           pageTool('fs-check', 'Check mark', 'fillsign'),
           pageTool('fs-cross', 'Cross mark', 'fillsign'),
@@ -153,6 +152,7 @@ export const TOOL_VIA: Record<string, string> = {
   redact: 'tool:redact-text',
   standards: 'command:save.pdfa',
   certificates: 'command:sign.digital',
+  'fill-sign': 'tool:fs-text',
   compress: 'command:save.reduced',
   'create-pdf': 'command:create.fromFile'
 }

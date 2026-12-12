@@ -29,6 +29,7 @@ export type LeftPanelId = 'edit' | 'convert' | 'esign' | (string & {})
 export const MODE_PANEL: Partial<Record<ToolMode, LeftPanelId>> = {
   redact: 'redact',
   measure: 'measure',
+  fillsign: 'esign',
   edit: 'edit',
   form: 'prepare-form',
   sign: 'certificates'
@@ -432,6 +433,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       if (panel === undefined) {
         if (patch.mode !== undefined && patch.mode !== view.mode && MODE_PANEL[patch.mode]) panel = MODE_PANEL[patch.mode]
         else if (patch.organize === true && !view.organize) panel = ORGANIZE_PANEL
+        // Starting a mode that has no panel (Annotate's tools, Fill & Sign) while another mode's panel is still open: that panel
+        // is about the old mode and would sit there with nothing to show, so it closes.
+        else if (patch.mode !== undefined && patch.mode !== 'view' && patch.mode !== view.mode && !MODE_PANEL[patch.mode] && view.leftPanel && Object.values(MODE_PANEL).includes(view.leftPanel)) {
+          next.leftPanel = null
+          next.openForm = null
+        }
         if (panel !== undefined) next.leftPanel = panel
       }
       if (panel !== undefined) {
@@ -445,6 +452,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       // However the mode ends (Done, another tool, the panel closed or changed), the form's panel has nothing left to show and the Fields pane goes.
       const leavingForm = view.mode === 'form' && next.mode !== 'form'
       if (leavingForm && patch.leftPanel === undefined && next.leftPanel === MODE_PANEL.form) next.leftPanel = null
+      // Fill & Sign is the same: when its tool is put away (Select, V, choosing the tool again) the mode ends and its panel goes too.
+      if (view.mode === 'fillsign' && next.mode === 'view' && patch.leftPanel === undefined && next.leftPanel === MODE_PANEL.fillsign) next.leftPanel = null
       // Preparing a form brings the Fields pane with it.
       if (leavingForm && patch.rightPanel === undefined && next.rightPanel === 'fields') next.rightPanel = null
       else if (patch.mode === 'form' && view.mode !== 'form' && patch.rightPanel === undefined) next.rightPanel = 'fields'

@@ -1,7 +1,7 @@
 // Runs the app's signature steps on one PDF and says where they stop: the appearance layout, the texts the
 // signature carries, and the trust verdict. It prints no page content.
 //   $env:PDF_PASSWORD = "<password>"   (only for a protected file)
-//   node test/trust/diagnose-signature.mjs <file.pdf>
+//   node tools/diagnose-signature.mjs <file.pdf>
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -11,18 +11,18 @@ import { PDFDocument } from 'pdf-lib'
 
 const path = process.argv[2]
 if (!path) {
-  console.error('Usage: node test/trust/diagnose-signature.mjs <file.pdf>')
+  console.error('Usage: node tools/diagnose-signature.mjs <file.pdf>')
   process.exit(2)
 }
 const here = dirname(fileURLToPath(import.meta.url))
-const root = resolve(here, '../..')
+const root = resolve(here, '..')
 const outDir = join(here, '.build-diagnose')
 await build({
   configFile: false,
   logLevel: 'warn',
   root,
   resolve: { alias: { '@shared': join(root, 'src/shared') } },
-  build: { ssr: join(here, 'entry.ts'), outDir, emptyOutDir: true, minify: false, rollupOptions: { output: { format: 'es', entryFileNames: 'entry.mjs' } } }
+  build: { ssr: join(root, 'test/integration/trust.entry.ts'), outDir, emptyOutDir: true, minify: false, rollupOptions: { output: { format: 'es', entryFileNames: 'entry.mjs' } } }
 })
 const lib = await import(new URL(`file:///${join(outDir, 'entry.mjs').replace(/\\/g, '/')}`).href)
 

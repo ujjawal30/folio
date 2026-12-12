@@ -1,7 +1,7 @@
 import { Input, Text } from '@fluentui/react-components'
 import { MODES } from '../commands/modes'
 import { useWorkspace } from '../store/workspace'
-import { ColorSwatches, FormSection, OpacityField, PanelFrame, PanelHeader, PropertyGrid, PropertyRow, SizeField, StampPicker } from '../ui/index'
+import { CheckOption, ColorSwatches, FormSection, OpacityField, PanelFrame, PanelHeader, PropertyGrid, PropertyRow, SizeField, StampPicker } from '../ui/index'
 import { entryIcon } from './modeEntries'
 import { MeasureControls } from './ModeControls'
 import { PALETTE, REDACT_FILLS, STAMPS, useRedactSettings, useStampChoice, useToolStyles, type StampName, type ToolId } from './markupTools'
@@ -28,7 +28,7 @@ export const hasProperties = (tool: ToolId): boolean => propsOf(tool).length > 0
  * write the same stores (`useToolStyles`, `useRedactSettings`, `useStampChoice`), so what is chosen in one is what the other
  * shows.
  */
-export function ToolProperties({ tool, layout }: { tool: ToolId; layout: 'strip' | 'panel' }): React.JSX.Element | null {
+export function ToolProperties({ tool, last = true }: { tool: ToolId; layout?: 'panel'; /** False when more sections follow, so the last one keeps its divider. */ last?: boolean }): React.JSX.Element | null {
   const style = useToolStyles((s) => s.styles[tool])
   const setStyle = useToolStyles((s) => s.setStyle)
   const redact = useRedactSettings((s) => s.settings)
@@ -45,22 +45,10 @@ export function ToolProperties({ tool, layout }: { tool: ToolId; layout: 'strip'
   const text = has('textSize') && <SizeField kind="text" value={style.fontSize} onChange={(value) => setStyle(tool, { fontSize: value })} />
   const stampPicker = has('stamp') && <StampPicker stamps={STAMPS} value={stamp} onChange={(value) => setStamp(value as StampName)} />
 
-  if (layout === 'strip') {
-    // Colour or fill, then the one size that matters (a line width when there is one), then the stamp.
-    return (
-      <>
-        {colour}
-        {fill}
-        {width || text}
-        {stampPicker}
-      </>
-    )
-  }
-
   return (
     <>
       {(has('color') || has('opacity') || has('width') || has('textSize') || has('stamp')) && (
-        <FormSection title="Appearance" last={!has('fill')}>
+        <FormSection title="Appearance" last={last && !has('fill')}>
           <PropertyGrid>
             {has('color') && (
               <PropertyRow label="Color" stacked>
@@ -79,7 +67,7 @@ export function ToolProperties({ tool, layout }: { tool: ToolId; layout: 'strip'
         </FormSection>
       )}
       {has('fill') && (
-        <FormSection title="Redaction" last>
+        <FormSection title="Redaction" last={last}>
           <PropertyGrid>
             <PropertyRow label="Fill" stacked>
               {fill}
@@ -97,16 +85,43 @@ export function ToolProperties({ tool, layout }: { tool: ToolId; layout: 'strip'
 }
 
 /**
+ * The armed tool's own settings inside a tool panel that is open for its mode (Fill & sign): its properties, if it has any, and
+ * whether it stays selected. The same pieces the Inspector's page for an armed tool has.
+ */
+export function ArmedToolSettings({ tabId }: { tabId: string }): React.JSX.Element | null {
+  const tool = useWorkspace((s) => {
+    const v = s.views[tabId]
+    return v && v.tool !== 'select' && !v.panTool && !v.areaTool ? v.tool : null
+  })
+  const pinTool = useWorkspace((s) => s.views[tabId]?.pinTool ?? false)
+  const patchView = useWorkspace((s) => s.patchView)
+  if (!tool) return null
+  return (
+    <>
+      {hasProperties(tool) && <ToolProperties tool={tool} last={false} />}
+      <FormSection title="Behavior" last={false}>
+        <CheckOption label="Keep this tool selected" description="Stay on the tool after each use. Press Esc or V to stop." checked={pinTool} onChange={(checked) => patchView(tabId, { pinTool: checked })} />
+      </FormSection>
+    </>
+  )
+}
+
+/**
  * The Inspector page for an armed tool: its properties, and for the measuring tools the scale. It shows when the Inspector is
  * open (from "More" on the quick strip, or the toolbar's Details button) and a tool with properties is armed.
  */
 export function ToolPropertiesPanel({ tabId, tool, onClose }: { tabId: string; tool: ToolId; onClose: () => void }): React.JSX.Element {
   const measuring = tool.startsWith('measure-')
   const mode = useWorkspace((s) => s.views[tabId]?.mode)
+  const pinTool = useWorkspace((s) => s.views[tabId]?.pinTool ?? false)
+  const patchView = useWorkspace((s) => s.patchView)
   return (
     <PanelFrame header={<PanelHeader title={toolName(tool)} icon={entryIcon({ kind: 'page-tool', tool, mode: 'comment', label: toolName(tool) })} onClose={onClose} />} label={`${toolName(tool)} properties`}>
       <div data-inspector="tool">
-        <ToolProperties tool={tool} layout="panel" />
+        <ToolProperties tool={tool} last={false} />
+        <FormSection title="Behavior" last={!measuring && mode !== 'measure'}>
+          <CheckOption label="Keep this tool selected" description="Stay on the tool after each use. Press Esc or V to stop." checked={pinTool} onChange={(checked) => patchView(tabId, { pinTool: checked })} />
+        </FormSection>
         {(measuring || mode === 'measure') && (
           <FormSection title="Scale" last>
             <MeasureControls tabId={tabId} />

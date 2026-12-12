@@ -12,6 +12,9 @@ import { ToolForm } from './ToolForms'
 /** The mode a tool's panel hosts the options of (see MODE_PANEL in the workspace store). */
 const MODE_OF_TOOL: Record<string, ToolMode> = { redact: 'redact', measure: 'measure', edit: 'edit', 'prepare-form': 'form', certificates: 'sign' }
 
+/** What the Measure panel is called while each measuring tool is armed. */
+const MEASURE_TITLES: Record<string, string> = { 'measure-distance': 'Measure distance', 'measure-perimeter': 'Measure perimeter', 'measure-area': 'Measure area' }
+
 /** What a form's panel is called. */
 const FORM_TITLES: Record<PanelFormId, string> = {
   'header-footer': 'Header and footer',
@@ -65,9 +68,11 @@ export function ToolPanel({
   // A panel that is about settings or a selection does not fall back to a form; it shows one only when one was asked for.
   const form = formAsked ? (asked as PanelFormId) : showMode || showOrganize ? null : fallback
   const empty = !intro && !showMode && !showOrganize && !form
+  // The Measure panel is named for the measuring tool that is armed (Distance, Perimeter, Area), as the toolbar names it.
+  const armedMeasure = tool.id === 'measure' ? MEASURE_TITLES[ctx.view?.tool ?? ''] : undefined
 
   return (
-    <PanelFrame header={<PanelHeader title={form ? FORM_TITLES[form] : (title ?? tool.title)} icon={form ? entryIcon({ kind: 'form', form, label: FORM_TITLES[form] }) : hasToolIcon(tool.id) ? <ToolIcon id={tool.id} /> : undefined} onClose={onClose} />} label={tool.title}>
+    <PanelFrame header={<PanelHeader title={form ? FORM_TITLES[form] : (armedMeasure ?? title ?? tool.title)} icon={form ? entryIcon({ kind: 'form', form, label: FORM_TITLES[form] }) : hasToolIcon(tool.id) ? <ToolIcon id={tool.id} /> : undefined} onClose={onClose} />} label={tool.title}>
       {intro}
       {showMode && <ModeOptions tabId={ctx.tabId} mode={mode} />}
       {showOrganize && <OrganizePanelOptions tabId={ctx.tabId} hasDocument={ctx.hasDocument} />}

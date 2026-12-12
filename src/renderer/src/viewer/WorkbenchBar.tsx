@@ -25,6 +25,7 @@ import { motion, radius } from '../theme/tokens'
 import { openPalette } from '../store/palette'
 import { Kbd } from '../ui/index'
 import { ModeStrip } from './ModeStrip'
+import { hasProperties } from './ToolProperties'
 
 const BAR_HEIGHT = 48
 /** Under this width only the chosen mode keeps its label (the others show their icon), so the tools get the room. */
@@ -131,7 +132,9 @@ export function WorkbenchBar({ tabId }: { tabId: string }): React.JSX.Element | 
   if (!view) return null
   const current = MODES.find((candidate) => candidate.id === view.workbench) ?? MODES[0]
   const compact = width < COMPACT_BELOW
-  const dockOpen = !!view.leftPanel || view.inspectorOpen
+  // The dock is also open on an armed tool's properties; closing it puts that tool away (Select, same mode).
+  const toolDock = view.tool !== 'select' && !view.panTool && !view.areaTool && hasProperties(view.tool)
+  const dockOpen = !!view.leftPanel || view.inspectorOpen || toolDock
 
   const action = (id: string, icon: React.ReactElement, label: string, primary = false): React.JSX.Element => {
     const command = getCommand(id)
@@ -208,7 +211,7 @@ export function WorkbenchBar({ tabId }: { tabId: string }): React.JSX.Element | 
             icon={<PanelRight20Regular />}
             aria-label="Side panel"
             aria-pressed={dockOpen}
-            onClick={() => patchView(tabId, dockOpen ? { leftPanel: null, inspectorOpen: false } : { inspectorOpen: true })}
+            onClick={() => patchView(tabId, dockOpen ? { leftPanel: null, inspectorOpen: false, ...(toolDock ? { tool: 'select' as const } : {}) } : { inspectorOpen: true })}
           />
         </Tooltip>
       </div>

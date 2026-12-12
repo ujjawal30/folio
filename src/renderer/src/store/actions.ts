@@ -190,7 +190,6 @@ export function launchTool(toolId: string): void {
     organize: 'organize',
     export: 'convert',
     compress: 'compress',
-    'fill-sign': 'esign',
     protect: 'protect',
     redact: 'redact',
     stamp: 'stamp',
@@ -216,7 +215,7 @@ export function launchTool(toolId: string): void {
   if (toolId === 'combine') void startCombine(hasDocument ? tabId : undefined)
   else if (toolId === 'organize') workspace.patchView(tabId, { organize: true, pageSelection: [workspace.views[tabId]?.currentPage ?? 0] })
   else if (toolId === 'comment') enterMode(tabId, 'comment')
-  else if (toolId === 'fill-sign') enterMode(tabId, 'fillsign')
+  else if (toolId === 'fill-sign') enterMode(tabId, 'fillsign', 'fs-text')
   else if (toolId === 'stamp') enterMode(tabId, 'comment', 'stamp')
   else if (toolId === 'redact') enterMode(tabId, 'redact', 'redact-text')
   else if (toolId === 'protect') openProtectDialog(tabId)

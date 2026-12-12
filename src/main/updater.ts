@@ -3,6 +3,7 @@ import { appendFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { autoUpdater, type UpdateInfo } from 'electron-updater'
 import type { UpdatePhase, UpdateStatus } from '@shared/ipc'
+import { normalizeReleaseNotes } from '@shared/releaseNotes'
 import { getSettings, saveSettings } from './settings'
 import { describeFailure, type FailureStage } from './updateMessages'
 
@@ -15,7 +16,7 @@ import { describeFailure, type FailureStage } from './updateMessages'
 
 /** Wait this long after start-up so the check never competes with opening the window and the restored tabs. */
 const STARTUP_DELAY_MS = 10_000
-const MAX_NOTES = 4000
+const MAX_NOTES = 8000
 const MAX_LOG_BYTES = 256 * 1024
 
 interface Hooks {
@@ -63,25 +64,9 @@ function set(phase: UpdatePhase, extra: Partial<UpdateStatus> = {}): void {
   emit()
 }
 
-/** Release notes arrive as the HTML of the GitHub release (or a list of per-version notes); show them as text. */
-export function plainNotes(info: Pick<UpdateInfo, 'releaseNotes'>): string | undefined {
-  const raw = info.releaseNotes
-  const html = Array.isArray(raw) ? raw.map((entry) => entry.note ?? '').join('\n') : (raw ?? '')
-  const text = html
-    .replace(/<\s*li[^>]*>/gi, '\n• ')
-    .replace(/<\s*(br|\/p|\/div|\/h[1-6]|\/ul|\/ol)[^>]*>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-  if (!text) return undefined
-  return text.length > MAX_NOTES ? `${text.slice(0, MAX_NOTES).trimEnd()}…` : text
+/** Release notes arrive as GitHub release HTML (or Markdown / per-version list); normalize them to clean Markdown. */
+export function formatReleaseNotes(info: Pick<UpdateInfo, 'releaseNotes'>): string | undefined {
+  return normalizeReleaseNotes(info.releaseNotes, MAX_NOTES)
 }
 
 function failed(error: unknown): void {
@@ -103,7 +88,7 @@ function wireEvents(): void {
   })
   autoUpdater.on('update-available', (info) => {
     log('info', `update available: ${info.version}`)
-    set('downloading', { version: info.version, percent: 0, notes: plainNotes(info), checkedAt: Date.now() })
+    set('downloading', { version: info.version, percent: 0, notes: formatReleaseNotes(info), checkedAt: Date.now() })
   })
   autoUpdater.on('update-not-available', () => {
     manualCheck = false
@@ -121,7 +106,7 @@ function wireEvents(): void {
   autoUpdater.on('update-downloaded', (info) => {
     log('info', `update downloaded: ${info.version}`)
     manualCheck = false
-    set('ready', { version: info.version, notes: plainNotes(info) ?? status.notes, checkedAt: Date.now() })
+    set('ready', { version: info.version, notes: formatReleaseNotes(info) ?? status.notes, checkedAt: Date.now() })
   })
   autoUpdater.on('error', (error) => failed(error))
 }

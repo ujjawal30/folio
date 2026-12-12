@@ -5,7 +5,7 @@ import type { ToolId, ToolMode } from '../viewer/markupTools'
  * The workbench modes, as data: which tools and commands each mode's toolbar
  * shows. Nothing here defines a feature. Entries name commands that already exist in `registry.ts`, tools that
  * the page tools list in `shared/tools` and `markupTools` already place on the page, or option forms that tool panels already hold. The parity test
- * (`test/ui/scenarios/00-parity.mjs`) checks that every command and every tool in the app is placed somewhere
+ * (`test/e2e/scenarios/00-parity.mjs`) checks that every command and every tool in the app is placed somewhere
  * in this file, in the app menu, or on the palette-only list, so a redesign cannot silently drop a feature.
  */
 
@@ -88,13 +88,12 @@ export const MODES: WorkbenchMode[] = [
   },
   {
     id: 'forms',
-    label: 'Forms and signing',
+    label: 'Forms & Sign',
     groups: [
       {
         id: 'fill',
         label: 'Fill',
         entries: [
-          cmd('tool.fill-sign'),
           pageTool('fs-text', 'Type text', 'fillsign'),
           pageTool('fs-check', 'Check mark', 'fillsign'),
           pageTool('fs-cross', 'Cross mark', 'fillsign'),
@@ -153,6 +152,7 @@ export const TOOL_VIA: Record<string, string> = {
   redact: 'tool:redact-text',
   standards: 'command:save.pdfa',
   certificates: 'command:sign.digital',
+  'fill-sign': 'tool:fs-text',
   compress: 'command:save.reduced',
   'create-pdf': 'command:create.fromFile'
 }

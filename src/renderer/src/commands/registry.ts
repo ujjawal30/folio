@@ -13,7 +13,7 @@ import { openPdfaDialog } from '../store/pdfa'
 import { toggleReadAloud } from '../store/readAloud'
 import { openSettings } from '../store/preferences'
 import { openApplyDialog, openFindDialog, openProtectDialog, openSanitizeDialog } from '../store/security'
-import { showSignatureDetails, openSignDialog } from '../store/signing'
+import { showSignatureDetails, openSignDialog, reviewSignatures } from '../store/signing'
 import {
   chooseFileToInsert,
   deletePages,
@@ -271,8 +271,8 @@ def({
 })
 def({ id: 'redact.apply', label: 'Apply redactions…', needsDocument: true, enabled: (c) => c.marks > 0, run: (c) => openApplyDialog(c.tabId) })
 def({ id: 'sign.digital', label: 'Sign with digital ID…', needsDocument: true, run: (c) => openSignDialog(c.tabId) })
-def({ id: 'sign.validate', label: 'Check signatures', needsDocument: true, run: (c) => showSignatureDetails(c.tabId) })
-def({ id: 'esign.fill', label: 'Fill and sign', needsDocument: true, run: (c) => enterMode(c.tabId, 'fillsign') })
+def({ id: 'sign.validate', label: 'Check signatures', needsDocument: true, run: (c) => reviewSignatures(c.tabId) })
+def({ id: 'esign.fill', label: 'Fill and sign', needsDocument: true, run: (c) => enterMode(c.tabId, 'fillsign', 'fs-text') })
 
 // --- Measure --------------------------------------------------------------------
 

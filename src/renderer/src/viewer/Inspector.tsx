@@ -27,10 +27,10 @@ const useStyles = makeStyles({
  * 3. the document: its file, properties, protection, signatures and actions.
  *
  *
- * With the Inspector open and a tool that has properties armed (and nothing selected), the first page is that tool's
- * properties, the same ones the quick strip shows, with all of them labelled.
+ * While a tool that has properties is armed (and no tool panel is open) the dock is open on that tool's properties. It is
+ * derived from the armed tool, never remembered, so it leaves with the tool; closing it puts the tool away (Select, same mode).
  *
- * It is shown while a tool panel is open or the Inspector was opened, and is absent otherwise.
+ * It is shown while a tool panel is open, a tool with properties is armed, or the Inspector was opened, and is absent otherwise.
  */
 export function Inspector({ tabId }: { tabId: string }): React.JSX.Element | null {
   const styles = useStyles()
@@ -46,19 +46,23 @@ export function Inspector({ tabId }: { tabId: string }): React.JSX.Element | nul
     return doc?.selectedId ? allAnnotations(doc).find((annotation) => annotation.id === doc.selectedId) : undefined
   })
   const [width, setWidth] = usePanelWidth('folio.inspector-width', 320, MIN_WIDTH, MAX_WIDTH)
-  if (!leftPanel && !inspectorOpen) return null
+  // The dock follows the armed tool: while a tool with properties is armed the dock is open on it, and it goes when the tool does.
+  // Nothing is remembered, so no stale page is left behind when the tool changes.
+  if (!leftPanel && !inspectorOpen && !armed) return null
 
   const close = (): void => patchView(tabId, { inspectorOpen: false })
+  // Closing the page of an armed tool puts the tool away (back to Select, in the same workbench mode).
+  const closeTool = (): void => patchView(tabId, { inspectorOpen: false, tool: 'select', panTool: false, areaTool: null })
   return (
     <div className={styles.dock} style={{ width }} data-frame="inspector">
       <PanelResizer side="left" width={width} min={MIN_WIDTH} max={MAX_WIDTH} onChange={setWidth} label="Resize side panel" />
       <div className={styles.host}>
         {inspectorOpen && selected ? (
           <AnnotationInspector key={selected.id} tabId={tabId} annotation={selected} onClose={close} />
-        ) : inspectorOpen && armed && !leftPanel ? (
-          <ToolPropertiesPanel tabId={tabId} tool={armed} onClose={close} />
         ) : leftPanel ? (
           <LeftPanelHost tabId={tabId} />
+        ) : armed ? (
+          <ToolPropertiesPanel tabId={tabId} tool={armed} onClose={closeTool} />
         ) : (
           <DocumentInspector tabId={tabId} onClose={close} />
         )}

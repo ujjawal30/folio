@@ -90,7 +90,7 @@ and behave like it, whatever it is for. `EDIT_PANEL_PLAN.md` has the audit of wh
   it is not seen, so the rules cannot go blind.
 - `24-panel-audit` still checks fit at 280, 400 and 520 px, names, tab order and the icon.
 
-Reviewing the panels side by side: `PANEL_SHOTS=<folder> node test/ui/run.mjs --only panel-shots` writes a picture of the dock
+Reviewing the panels side by side: `PANEL_SHOTS=<folder> node test/e2e/run.mjs --only panel-shots` writes a picture of the dock
 in each of its 20 states.
 
 ## How the app talks back (phase R7)
@@ -111,7 +111,7 @@ Do not confirm what Undo can reverse: Undo costs the reader less than a question
 
 ## Panel pieces (phase O1)
 
-Colour dots, opacity, sizes, property rows, section titles and the panel frame are built once, in `Properties.tsx`. Screens must not build their own: `test/ui/scenarios/19-kit.mjs` fails if a file outside `ui/` adds a colour-dot row (a button named `Colour …`, `Fill …` or `Background …` in a loop) or a small capital-letter section label (`letterSpacing: '0.04em'`). The files that still do are on an allow-list in that test (empty since O5, so it is now a hard rule), and it may only shrink.
+Colour dots, opacity, sizes, property rows, section titles and the panel frame are built once, in `Properties.tsx`. Screens must not build their own: `test/e2e/scenarios/19-kit.mjs` fails if a file outside `ui/` adds a colour-dot row (a button named `Colour …`, `Fill …` or `Background …` in a loop) or a small capital-letter section label (`letterSpacing: '0.04em'`). The files that still do are on an allow-list in that test (empty since O5, so it is now a hard rule), and it may only shrink.
 
 The **specimen page** shows every piece in the two panel shapes (a properties panel and a task form), with a Compact switch. It exists for review and tests only: nothing in the app opens it. In a test run, `window.__studio.uiSpecimen.useSpecimen.setState({ open: true })` shows it.
 
@@ -133,12 +133,12 @@ An armed tool's colour, opacity, width, text size, stamp and redaction fill are 
 
 ### Task forms (phase O3)
 
-A form that does something to the document is `viewer/panels/TaskForm.tsx` with `FormSection`s inside: sections, then notices (errors, results) and a progress bar, then one footer with one primary button named for the result ("Add watermark"). Use `PropertyGrid` for label and control pairs, `ChoiceList` for one choice with explanations, `CheckOption` for a checkbox with a line under it, `PageScopeField` for pages, `ColorSwatches`, `OpacityField` and `SizeField` for the look. `test/ui/scenarios/21-forms.mjs` fails if a form has two primary buttons, uses capital-letter labels, or spills at 280 px.
+A form that does something to the document is `viewer/panels/TaskForm.tsx` with `FormSection`s inside: sections, then notices (errors, results) and a progress bar, then one footer with one primary button named for the result ("Add watermark"). Use `PropertyGrid` for label and control pairs, `ChoiceList` for one choice with explanations, `CheckOption` for a checkbox with a line under it, `PageScopeField` for pages, `ColorSwatches`, `OpacityField` and `SizeField` for the look. `test/e2e/scenarios/21-forms.mjs` fails if a form has two primary buttons, uses capital-letter labels, or spills at 280 px.
 
 ### What a tool panel holds (phase O4)
 
-A tool's panel in the Inspector (`viewer/panels/ToolPanel.tsx`) is the form that was asked for (or the tool's usual one) and the settings of its mode. It never lists commands: the toolbar has them. A toolbar button that opens a panel sets the panel and the form together (`patchView(tabId, { leftPanel, openForm })`). `test/ui/scenarios/22-panels.mjs` fails if a panel has expanding rows, a back arrow, an OTHER OPTIONS list, or a button named like a toolbar button.
+A tool's panel in the Inspector (`viewer/panels/ToolPanel.tsx`) is the form that was asked for (or the tool's usual one) and the settings of its mode. It never lists commands: the toolbar has them. A toolbar button that opens a panel sets the panel and the form together (`patchView(tabId, { leftPanel, openForm })`). `test/e2e/scenarios/22-panels.mjs` fails if a panel has expanding rows, a back arrow, an OTHER OPTIONS list, or a button named like a toolbar button.
 
 ### Checks that guard the panels (phase O6)
 
-`test/ui/scenarios/24-panel-audit.mjs` opens every state of the right-hand dock at 280, 400 and 520 px and fails if anything spills sideways, a control has no name, or the tab order jumps back up the panel. When you add a panel or a form, add its state to the list at the top of that scenario (forms listed in `shared/tools.ts` are picked up on their own). `noUnusedLocals` is on, so an unused import or variable fails `pnpm typecheck`.
+`test/e2e/scenarios/24-panel-audit.mjs` opens every state of the right-hand dock at 280, 400 and 520 px and fails if anything spills sideways, a control has no name, or the tab order jumps back up the panel. When you add a panel or a form, add its state to the list at the top of that scenario (forms listed in `shared/tools.ts` are picked up on their own). `noUnusedLocals` is on, so an unused import or variable fails `pnpm typecheck`.

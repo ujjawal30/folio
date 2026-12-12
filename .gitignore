@@ -31,6 +31,8 @@ pnpm-debug.log*
 # Test & Coverage Outputs
 coverage/
 .nyc_output/
+shots/
+.build-*/
 
 # Editor & IDE Directories
 .vscode/*

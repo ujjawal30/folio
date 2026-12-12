@@ -1,5 +1,5 @@
 // Tests for signature trust: builds real certificate chains with OpenSSL, signs PDFs with them and checks
-// what verifySignatures says. Run with `node test/trust/run.mjs` (needs `openssl` on PATH).
+// what verifySignatures says. Run with `pnpm test:integration` (needs `openssl` on PATH).
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -11,14 +11,14 @@ import { PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../..')
-const outDir = join(here, '.build')
+const outDir = join(here, '.build-trust')
 
 await build({
   configFile: false,
   logLevel: 'warn',
   root,
   resolve: { alias: { '@shared': join(root, 'src/shared') } },
-  build: { ssr: join(here, 'entry.ts'), outDir, emptyOutDir: true, minify: false, rollupOptions: { output: { format: 'es', entryFileNames: 'entry.mjs' } } }
+  build: { ssr: join(here, 'trust.entry.ts'), outDir, emptyOutDir: true, minify: false, rollupOptions: { output: { format: 'es', entryFileNames: 'entry.mjs' } } }
 })
 const lib = await import(pathUrl(join(outDir, 'entry.mjs')))
 function pathUrl(p) {
@@ -50,7 +50,31 @@ const base = `http://127.0.0.1:${server.address().port}`
 
 // --- Certificate authorities (OpenSSL) ----------------------------------------
 const work = mkdtempSync(join(tmpdir(), 'folio-trust-'))
-const openssl = (args, cwd = work) => execFileSync('openssl', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+const opensslBin = (() => {
+  const candidates = [
+    process.env.OPENSSL_BIN,
+    'openssl',
+    ...(process.platform === 'win32'
+      ? [
+          'C:\\Program Files\\Git\\ucrt64\\bin\\openssl.exe',
+          'C:\\Program Files\\Git\\mingw64\\bin\\openssl.exe',
+          'C:\\Program Files\\OpenSSL-Win64\\bin\\openssl.exe',
+          'C:\\Program Files\\Git\\usr\\bin\\openssl.exe'
+        ]
+      : [])
+  ].filter(Boolean)
+  for (const bin of candidates) {
+    if ((bin.includes('\\') || bin.includes('/')) && !existsSync(bin)) continue
+    try {
+      execFileSync(bin, ['version'], { stdio: ['ignore', 'pipe', 'pipe'] })
+      return bin
+    } catch {
+      // Try next candidate.
+    }
+  }
+  return 'openssl'
+})()
+const openssl = (args, cwd = work) => execFileSync(opensslBin, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
 
 function config(dir, crlName, interName) {
   return `[ca]
@@ -238,7 +262,7 @@ try {
   check('signature is intact', r.status === 'valid', JSON.stringify(r))
   check('untrusted without an anchor', r.trust.state === 'untrusted' && r.trust.path.length === 2, JSON.stringify(r.trust))
   check('path stops at the issuing CA', r.trust.path[1].role === 'top' && /Issuing CA/.test(r.trust.path[1].subject))
-  check('message says nobody vouches for the signer', /No certificate authority you trust/.test(r.message), r.message)
+  check('message says nobody vouches for the signer', /none of your trusted certificates vouches/.test(r.message), r.message)
   check('signer name read', r.signer === 'Alice Good' && r.issuer === 'Test Issuing CA', `${r.signer} / ${r.issuer}`)
 
   // 2. The root is trusted: path built through the embedded intermediate, CRLs fetched.
@@ -249,7 +273,7 @@ try {
   check('path is signer, issuing CA, root', r.trust.path.map((p) => p.role).join() === 'signer,intermediate,anchor', r.trust.path.map((p) => p.role).join())
   check('revocation checked and good', r.trust.revocation === 'good', JSON.stringify(r.trust.notes))
   check('both CRLs were downloaded', hits.includes('/inter.crl') && hits.includes('/root.crl'), hits.join())
-  check('source of trust is named', r.trust.source === 'a certificate you trusted', r.trust.source)
+  check('source of trust is named', r.trust.source === 'a certificate you added', r.trust.source)
   check('signing time is from the signer clock', r.trust.timeFrom === 'signer-clock')
   check('trusted message', /signer’s certificate is trusted/.test(r.message), r.message)
 
@@ -279,7 +303,7 @@ try {
   const offline = context('c', { online: false })
   await offline.store.add([derOf(rootCert)], 'user', '')
   r = await first(signed, offline)
-  check('offline: trusted, revocation unchecked', r.trust.state === 'trusted' && r.trust.revocation === 'unchecked' && r.trust.notes.some((n) => /Revocation could not be checked/.test(n)), JSON.stringify(r.trust))
+  check('offline: trusted, revocation unchecked', r.trust.state === 'trusted' && r.trust.revocation === 'unchecked' && r.trust.notes.some((n) => /couldn’t check whether .* was revoked/.test(n)), JSON.stringify(r.trust))
 
   // 8. The file lacks the issuer: it is fetched from the AIA address.
   const lonelyPdf = await signWith(lonely)

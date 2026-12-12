@@ -46,7 +46,12 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "test:trust": "node test/trust/run.mjs",
+    "test": "node test/run.mjs",
+    "test:unit": "node test/run.mjs --suite unit",
+    "test:integration": "node test/run.mjs --suite integration",
+    "test:e2e": "node test/run.mjs --suite e2e",
+    "test:parity": "node test/run.mjs --suite e2e --only parity",
+    "test:e2e:shots": "node tools/e2e-shots.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "postinstall": "node node_modules/electron/install.js",
     "dist": "electron-vite build && electron-builder --win --publish never"

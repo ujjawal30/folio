@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, makeStyles, mergeClasses, Text, tokens } from '@fluentui/react-components'
+import { makeStyles, mergeClasses, Text, tokens } from '@fluentui/react-components'
 import { DocumentText48Regular } from '@fluentui/react-icons'
 import { toolById } from '@shared/tools'
 import { requestCloseTab } from '../../store/edits'

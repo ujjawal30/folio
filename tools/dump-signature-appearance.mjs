@@ -1,12 +1,12 @@
 // Prints how the appearance of each signature field in a PDF is built (its forms, layers and the drawing
 // instructions), and nothing else from the file: no page content, no text outside the signature box.
-//   node test/trust/dump-signature-appearance.mjs <file.pdf>
+//   node tools/dump-signature-appearance.mjs <file.pdf>
 import { readFileSync } from 'node:fs'
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream } from 'pdf-lib'
 
 const path = process.argv[2]
 if (!path) {
-  console.error('Usage: node test/trust/dump-signature-appearance.mjs <file.pdf>')
+  console.error('Usage: node tools/dump-signature-appearance.mjs <file.pdf>')
   process.exit(2)
 }
 let bytes = readFileSync(path)
@@ -18,7 +18,7 @@ try {
   // Protected (UIDAI letters are): let PDFium open it with an empty password, drop the protection from a copy in memory, and read that.
   const { init } = await import('@embedpdf/pdfium')
   const { PdfiumNative } = await import('@embedpdf/engines/pdfium')
-  const wasmBinary = readFileSync(new URL('../../node_modules/@embedpdf/pdfium/dist/pdfium.wasm', import.meta.url))
+  const wasmBinary = readFileSync(new URL('../node_modules/@embedpdf/pdfium/dist/pdfium.wasm', import.meta.url))
   const pdfium = await init({ wasmBinary })
   const native = new PdfiumNative(pdfium, { fontFallback: null })
   const opened = await native
@@ -26,7 +26,7 @@ try {
     .toPromise()
     .catch((failure) => {
       if (failure?.reason?.code === 4) {
-        console.error('This file needs a password. Set it for this run only, for example in PowerShell:\n  $env:PDF_PASSWORD = "<password>"; node test/trust/dump-signature-appearance.mjs "<file.pdf>"')
+        console.error('This file needs a password. Set it for this run only, for example in PowerShell:\n  $env:PDF_PASSWORD = "<password>"; node tools/dump-signature-appearance.mjs "<file.pdf>"')
         process.exit(3)
       }
       throw failure

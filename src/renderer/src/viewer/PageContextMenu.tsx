@@ -11,7 +11,6 @@ import { useToolStyles } from './markupTools'
 import { askForLink } from './CreateLinkDialog'
 import { applyTextComment, applyTextMarkup, applyTextRedaction, applyTextReplace } from './selectionMarkup'
 import { boxOf, copyWithFormatting, editBlockAt, exportSelection, lookUp } from './selectionActions'
-import { hasSignature, useSignatures } from './signatures'
 import { pointMenu, useBlockPageScroll } from './pointMenu'
 
 /** Where the menu was opened: the window position, and the page and point on that page (in page points) under it. */
@@ -29,8 +28,6 @@ export interface ContextTarget {
 /** Acrobat's right-click menu, cut down to what this app can do. */
 export function PageContextMenu({ tabId, target, onClose }: { tabId: string; target: ContextTarget | null; onClose(): void }): React.JSX.Element | null {
   const view = useWorkspace((s) => s.views[tabId])
-  useSignatures((s) => s.signatures)
-  const openSignatureDialog = useSignatures((s) => s.openDialog)
   useBlockPageScroll(!!target)
   if (!target || !view) return null
 
@@ -51,7 +48,6 @@ export function PageContextMenu({ tabId, target, onClose }: { tabId: string; tar
   }
 
   const signYourself = (): void => {
-    if (!hasSignature('signature')) return openSignatureDialog(true, 'signature')
     patch(tabId, { panTool: false })
     enterMode(tabId, 'fillsign', 'fs-signature')
   }

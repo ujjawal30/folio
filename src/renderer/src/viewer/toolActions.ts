@@ -1,6 +1,5 @@
 import { enterTool, setAreaTool } from '../store/actions'
 import { useWorkspace, type ViewState } from '../store/workspace'
-import { hasSignature, useSignatures } from './signatures'
 import { applyTextMarkup } from './selectionMarkup'
 import { isTextMarkupTool, type ToolId, type ToolMode } from './markupTools'
 
@@ -39,10 +38,7 @@ export function pickViewTool(tabId: string, action: ViewToolAction): void {
 }
 
 export function pickPageTool(tabId: string, tool: ToolId, mode: Exclude<ToolMode, 'view'>): void {
-  if ((tool === 'fs-signature' || tool === 'fs-initials') && !hasSignature(tool === 'fs-signature' ? 'signature' : 'initials')) {
-    useSignatures.getState().openDialog(true, tool === 'fs-signature' ? 'signature' : 'initials')
-    return
-  }
+  // Sign and Initials are like any other tool, saved or not: with nothing saved the panel offers to add one, and a click on the page asks.
   const view = useWorkspace.getState().views[tabId]
   // Choosing the tool that is already armed puts it away (there is no Done); with text selected it marks that text instead.
   const selecting = !(window.getSelection()?.isCollapsed ?? true)

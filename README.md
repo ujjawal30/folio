@@ -9,7 +9,7 @@
   <a href="https://github.com/ujjawal30/folio/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ujjawal30/folio?style=flat-square&color=e4441a&label=release"></a>
   <a href="https://github.com/ujjawal30/folio/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/ujjawal30/folio/total?style=flat-square&color=e4441a&label=downloads"></a>
   <a href="https://github.com/ujjawal30/folio/actions/workflows/draft-release.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/ujjawal30/folio/draft-release.yml?style=flat-square&label=build"></a>
-  <a href="package.json"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-brightgreen?style=flat-square"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-brightgreen?style=flat-square"></a>
   <img alt="Windows 11 x64" src="https://img.shields.io/badge/Windows%2011-x64-0078D4?style=flat-square&logo=windows11&logoColor=white">
 </p>
 
@@ -266,6 +266,6 @@ Folio stands on the work of these open-source projects:
 
 ## License
 
-Folio is released under the **MIT License** (see [`package.json`](package.json) for project metadata), created by [**Ujjawal Gupta**](https://github.com/ujjawal30). Third-party libraries and components retain their respective open-source licenses.
+Folio is released under the [MIT License](LICENSE), created by [**Ujjawal Gupta**](https://github.com/ujjawal30). Third-party libraries and components retain their respective open-source licenses.
 
 <sub>Folio is an independent open-source project and is not affiliated with or endorsed by Adobe or Microsoft. Adobe and Acrobat are trademarks of Adobe Inc.; product and company names are trademarks of their respective owners.</sub>

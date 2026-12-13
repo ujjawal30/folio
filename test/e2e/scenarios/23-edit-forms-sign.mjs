@@ -93,6 +93,18 @@ export default {
     await app.sleep(250)
     check('putting the tool away by choosing Select closes the panel too', (await state()).left === null)
 
+    // --- Sign and Initials with nothing saved: the panel opens (no modal), says what to do, and a click on the page asks -----------------------------------------
+    await app.run(() => window.__studio.signatureStore.useSignatures.setState({ signatures: [], chosen: {} }))
+    for (const key of ['tool:fs-signature', 'tool:fs-initials']) {
+      await reset('forms')
+      await app.run((k) => document.querySelector(`[data-entry="${k}"]`).click(), key)
+      await app.sleep(400)
+      const s = await state()
+      const text = await dockText()
+      const modal = await app.run(() => !!document.querySelector('[role="dialog"]'))
+      check(`${key} with nothing saved opens the Fill and sign panel, lights its button and shows no dialog`, s.left === 'esign' && s.tool === key.slice(5) && !modal && /saved yet\. Add one to place it/.test(text), JSON.stringify({ s, modal, text: text.slice(0, 120) }))
+    }
+
     // --- Check signatures says something when there is nothing to check ------------------------------------------------------------------------------------------------
     await reset('forms')
     await app.run((id) => window.__studio.commands.runCommand('sign.validate'), tab)

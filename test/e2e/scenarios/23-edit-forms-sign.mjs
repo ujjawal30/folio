@@ -86,12 +86,17 @@ export default {
     await app.run((s) => document.querySelector(`${s} button[aria-label="Close panel"], ${s} button[aria-label^="Close "]`).click(), dock)
     await app.sleep(300)
     const closedSign = await state()
-    check('closing the panel puts the tool away: Select, still in Forms and signing, nothing lit', closedSign.tool === 'select' && closedSign.left === null && closedSign.wb === 'forms' && (await lit()).length === 0, JSON.stringify(closedSign))
+    check('closing the panel puts the tool away: Select, still in Forms & Sign, nothing lit', closedSign.tool === 'select' && closedSign.left === null && closedSign.wb === 'forms' && (await lit()).length === 0, JSON.stringify(closedSign))
     await app.run((id) => window.__studio.actions.enterMode(id, 'fillsign', 'fs-text'), tab)
     await app.sleep(250)
     await app.run((id) => window.__studio.workspace.getState().patchView(id, { mode: 'view', tool: 'select' }), tab)
     await app.sleep(250)
     check('putting the tool away by choosing Select closes the panel too', (await state()).left === null)
+    await app.run((id) => window.__studio.actions.enterMode(id, 'fillsign', 'fs-text'), tab)
+    await app.sleep(250)
+    await app.run(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    await app.sleep(300)
+    check('Esc puts the Fill and sign tool away and closes its panel', (await state()).left === null && (await state()).tool === 'select')
 
     // --- Sign and Initials with nothing saved: the panel opens (no modal), says what to do, and a click on the page asks -----------------------------------------
     await app.run(() => window.__studio.signatureStore.useSignatures.setState({ signatures: [], chosen: {} }))

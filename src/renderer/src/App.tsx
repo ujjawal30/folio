@@ -195,7 +195,9 @@ function useShortcuts(): void {
         } else if (event.key === 'Escape' && views[activeTabId]?.search.open) {
           closeSearch(activeTabId)
         } else if (event.key === 'Escape' && views[activeTabId]?.tool !== 'select' && !isTypingTarget(event.target)) {
-          useWorkspace.getState().patchView(activeTabId, { tool: 'select' })
+          // Esc puts the tool away. In Redact and Fill & sign the tool is the mode, so the mode ends and its panel goes with it.
+          const own = views[activeTabId]?.mode === 'redact' || views[activeTabId]?.mode === 'fillsign'
+          useWorkspace.getState().patchView(activeTabId, own ? { mode: 'view', tool: 'select' } : { tool: 'select' })
         } else if (event.key === 'Escape' && !isTypingTarget(event.target) && clearSelection(activeTabId)) {
           // Esc puts away whatever is selected: an annotation, a picture or a form field.
         } else if ((event.key === 'Delete' || event.key === 'Backspace') && !isTypingTarget(event.target)) {

@@ -41,7 +41,6 @@ export default {
       // [label, workbench, entry to press, expected title, a control the panel must show]
       ['Protect with password', 'protect', 'command:protect.password', 'Protect with password', 'Apply protection'],
       ['Remove hidden information', 'protect', 'command:protect.sanitize', 'Remove hidden information', 'Remove selected'],
-      ['Find text and redact', 'protect', 'command:redact.find', 'Find text and redact', 'Find'],
       ['Reduce file size', 'convert', 'command:save.reduced', 'Reduce file size', 'Reduce size'],
       ['Header and footer', 'edit', 'form:header-footer', 'Header and footer', 'Add header and footer'],
       ['Watermark', 'edit', 'form:watermark', 'Watermark', 'Add watermark'],
@@ -67,7 +66,7 @@ export default {
 
     // --- Panels that hold settings or a selection, not a form ------------------------------------------------------------------------------------
     const others = [
-      ['Redact settings', 'protect', 'tool:redact-area', 'Redact a PDF'],
+      ['Redact settings', 'protect', 'tool:redact-area', 'Mark an area'],
       ['Measure settings', 'annotate', 'command:measure.distance', 'Measure distance'],
       ['Pages selection', 'pages', 'command:pages.organize', 'Organize pages'],
       ['Convert', 'convert', 'command:tool.export', 'Convert'],

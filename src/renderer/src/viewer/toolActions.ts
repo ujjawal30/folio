@@ -38,7 +38,7 @@ export function pickViewTool(tabId: string, action: ViewToolAction): void {
 }
 
 export function pickPageTool(tabId: string, tool: ToolId, mode: Exclude<ToolMode, 'view'>): void {
-  // Sign and Initials are like any other tool, saved or not: with nothing saved the panel offers to add one, and a click on the page asks.
+  // Sign and Initials arm like any other tool, saved or not: with nothing saved the panel offers to add one, and a click on the page asks.
   const view = useWorkspace.getState().views[tabId]
   // Choosing the tool that is already armed puts it away (there is no Done); with text selected it marks that text instead.
   const selecting = !(window.getSelection()?.isCollapsed ?? true)

@@ -9,7 +9,7 @@ export type ToolCategory = 'edit' | 'convert' | 'create' | 'esign' | 'protect' |
 export type ToolLanding = 'wizard' | 'panel'
 
 /** The option forms a panel can hold in place (instead of a dialog). */
-export type PanelFormId = 'header-footer' | 'watermark' | 'bates' | 'link' | 'button' | 'attach' | 'background' | 'compress' | 'stamp' | 'protect' | 'sanitize' | 'redact-find' | 'redact-apply'
+export type PanelFormId = 'header-footer' | 'watermark' | 'bates' | 'link' | 'button' | 'attach' | 'background' | 'compress' | 'stamp' | 'protect' | 'sanitize'
 
 /** One row of a tool's panel: a command from the command registry, or a form that opens in the panel. */
 export interface PanelItem {
@@ -223,7 +223,7 @@ export const TOOLS: ToolDefinition[] = [
     button: 'Open',
     headline: 'Permanently remove sensitive content and hidden data.',
     panel: [
-      { items: [{ command: 'redact.mark', label: 'Redact text and images' }, { form: 'redact-find', label: 'Find text and redact' }, { form: 'redact-apply', label: 'Apply redactions' }] },
+      { items: [{ command: 'redact.mark', label: 'Redact text and images' }, { command: 'redact.find', label: 'Find text to redact' }, { command: 'redact.apply', label: 'Apply redactions' }] },
       { items: [{ form: 'sanitize', label: 'Remove hidden information' }] }
     ]
   },

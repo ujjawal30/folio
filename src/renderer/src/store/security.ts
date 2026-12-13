@@ -1,3 +1,4 @@
+import { create } from 'zustand'
 import { PdfAnnotationSubtype } from '@embedpdf/models'
 import { getEngine } from '../engine/pdfiumEngine'
 import {
@@ -21,8 +22,46 @@ function showForm(tabId: string, tool: string, form: string): void {
 }
 
 export const openProtectDialog = (tabId: string): void => showForm(tabId, 'protect', 'protect')
-export const openApplyDialog = (tabId: string): void => showForm(tabId, 'redact', 'redact-apply')
-export const openFindDialog = (tabId: string): void => showForm(tabId, 'redact', 'redact-find')
+/** The tab whose "Apply redactions" confirmation is open (a sheet, because it permanently removes content). */
+export const useApplyRequest = create<{ tabId: string | null }>(() => ({ tabId: null }))
+
+/** Asks to apply the redaction marks; with none, says so (a click must never do nothing). */
+export function openApplyDialog(tabId: string): void {
+  if (redactionMarks(tabId).length === 0) {
+    useWorkspace.getState().notify('info', 'Nothing is marked for redaction yet. Mark text or an area first.')
+    return
+  }
+  useApplyRequest.setState({ tabId })
+}
+export const closeApplyDialog = (): void => useApplyRequest.setState({ tabId: null })
+
+/** Goes to a redaction mark: scrolls to it and selects it. */
+export function showMark(tabId: string, mark: PdfAnnotationObject): void {
+  useMarkup.getState().patch(tabId, { selectedId: mark.id, editingId: null })
+  useWorkspace.getState().scrollToPage(tabId, mark.pageIndex, mark.rect.origin.y)
+}
+
+/** The marks in reading order (page, then top to bottom). */
+export function orderedMarks(tabId: string): PdfAnnotationObject[] {
+  return [...redactionMarks(tabId)].sort((a, b) => a.pageIndex - b.pageIndex || a.rect.origin.y - b.rect.origin.y || a.rect.origin.x - b.rect.origin.x)
+}
+
+/**
+ * The Redact panel has four pages and one is on at a time: Mark text and Mark area (the two tools), Find and Review (no tool). Find and
+ * Review are the panel's `openForm`; arming a marking tool puts them away. Choosing the page that is already on puts it away.
+ */
+export function showRedactPage(tabId: string, page: 'find' | 'review'): void {
+  const form = page === 'find' ? 'redact-find' : 'redact-review'
+  const workspace = useWorkspace.getState()
+  const view = workspace.views[tabId]
+  if (view?.leftPanel === 'redact' && view.openForm === form) {
+    workspace.patchView(tabId, { leftPanel: null, openForm: null, mode: 'view', tool: 'select' })
+    return
+  }
+  if (!guard(tabId, 'modify')) return
+  workspace.patchView(tabId, { mode: 'redact', tool: 'select', leftPanel: 'redact', openForm: form, readMode: false })
+  if (page === 'find') setTimeout(() => document.querySelector<HTMLInputElement>('[data-frame="inspector"] input[aria-label="Text to find"]')?.focus(), 250)
+}
 export const openSanitizeDialog = (tabId: string): void => showForm(tabId, 'protect', 'sanitize')
 
 // --- Results ----------------------------------------------------------------

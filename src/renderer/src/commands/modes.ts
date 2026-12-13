@@ -120,7 +120,7 @@ export const MODES: WorkbenchMode[] = [
     label: 'Protect',
     groups: [
       { id: 'secure', label: 'Secure', entries: [cmd('protect.password'), cmd('protect.sanitize')] },
-      { id: 'redact', label: 'Redact', entries: [pageTool('redact-text', 'Mark text to redact', 'redact'), pageTool('redact-area', 'Mark area to redact', 'redact'), cmd('redact.find'), cmd('redact.apply')] },
+      { id: 'redact', label: 'Redact', entries: [pageTool('redact-text', 'Mark text to redact', 'redact'), pageTool('redact-area', 'Mark area to redact', 'redact'), cmd('redact.find')] },
       { id: 'standards', label: 'Standards', entries: [cmd('save.pdfa')] }
     ]
   },
@@ -188,7 +188,7 @@ export const CHROME: Record<'appMenu' | 'workbench' | 'navigator' | 'statusBar',
  * none appears by accident. `esign.fill` starts Fill & Sign with nothing chosen; the Forms & Sign toolbar starts it by picking a mark.
  * `redact.mark` starts Redact with Mark text armed; the Protect toolbar offers Mark text and Mark area as the tools themselves. `view.marqueeZoom` and `view.snapshot` are the view tools in the Read strip; their commands are for the palette.
  */
-export const PALETTE_ONLY: string[] = ['esign.fill', 'redact.mark', 'view.marqueeZoom', 'view.snapshot']
+export const PALETTE_ONLY: string[] = ['esign.fill', 'redact.mark', 'redact.apply', 'view.marqueeZoom', 'view.snapshot']
 
 /** A stable key for an entry; the same one `data-entry` carries (`viewer/modeEntries.tsx`). */
 export function entryKeyOf(entry: ModeEntry): string {

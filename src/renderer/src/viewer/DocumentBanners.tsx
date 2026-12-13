@@ -3,6 +3,8 @@ import { Button, makeStyles, Switch, tokens } from '@fluentui/react-components'
 import { showProperties } from '../store/actions'
 import { documentHasFields, useMarkup } from '../store/markup'
 import { isRestricted } from '../store/permissions'
+import { openApplyDialog, redactionMarks } from '../store/security'
+import { setWorkbench } from '../store/workbench'
 import { dismissSignatureBar, showSignatureDetails, useSignatures } from '../store/signing'
 import { useWorkspace } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
@@ -36,6 +38,8 @@ export function DocumentBanners({ tabId }: { tabId: string }): React.JSX.Element
   const reports = useSignatures((s) => s.reports[tabId])
   const signaturesDismissed = useSignatures((s) => s.dismissed[tabId])
   const hasFields = useMarkup((s) => documentHasFields(s.docs[tabId]))
+  useMarkup((s) => s.docs[tabId]) // the number of redaction marks follows the document
+  const marks = redactionMarks(tabId).length
   const [formDismissed, setFormDismissed] = useState(false)
   const [protectionDismissed, setProtectionDismissed] = useState(false)
   if (!info || !view) return null
@@ -87,6 +91,36 @@ export function DocumentBanners({ tabId }: { tabId: string }): React.JSX.Element
         onDismiss={() => setFormDismissed(true)}
       >
         This form has fillable fields. Click a field to fill it in.
+      </InfoBar>
+    )
+  }
+
+  // Marks remove nothing until they are applied, in any mode, so this says so wherever you are. It is hidden on the Review marks
+  // page, which says the same and has Apply.
+  if (marks > 0 && !(view.leftPanel === 'redact' && view.openForm === 'redact-review')) {
+    bars.push(
+      <InfoBar
+        key="redactions"
+        intent="warning"
+        title={`${marks} ${marks === 1 ? 'redaction mark is' : 'redaction marks are'} ready`}
+        actions={
+          <>
+            <Button
+              size="small"
+              appearance="subtle"
+              onClick={() => {
+                void setWorkbench(tabId, 'protect').then(() => patchView(tabId, { mode: 'redact', tool: 'select', leftPanel: 'redact', openForm: 'redact-review', readMode: false }))
+              }}
+            >
+              Review
+            </Button>
+            <Button size="small" appearance="primary" onClick={() => openApplyDialog(tabId)}>
+              Apply redactions
+            </Button>
+          </>
+        }
+      >
+        Nothing has been removed yet. Applying removes the marked content for good.
       </InfoBar>
     )
   }

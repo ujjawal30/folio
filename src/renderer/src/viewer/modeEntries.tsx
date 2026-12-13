@@ -13,7 +13,6 @@ import {
   Dismiss20Regular,
   DocumentHeaderFooter20Regular,
   Drop20Regular,
-  Eraser20Regular,
   EyeOff20Regular,
   HandLeft20Regular,
   Highlight20Regular,
@@ -26,7 +25,6 @@ import {
   RectangleLandscape20Regular,
   ScreenCut20Regular,
   SelectObject20Regular,
-  Search20Regular,
   Signature20Regular,
   Square20Regular,
   Subtract20Regular,
@@ -91,8 +89,6 @@ const FORM_ICONS: Record<PanelFormId, React.ReactElement> = {
   stamp: <Tag20Regular />,
   protect: <LockClosed20Regular />,
   sanitize: <Broom20Regular />,
-  'redact-find': <Search20Regular />,
-  'redact-apply': <Eraser20Regular />
 }
 
 /** The icon of an entry of a mode's toolbar. */

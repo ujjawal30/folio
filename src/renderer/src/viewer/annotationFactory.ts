@@ -102,7 +102,7 @@ export function inkTextMarkup(
 }
 
 /** True when white text reads better than black on this fill. */
-const isDark = (hex: string): boolean => {
+export const isDark = (hex: string): boolean => {
   const value = Number.parseInt(hex.replace('#', ''), 16)
   const luminance = 0.299 * ((value >> 16) & 255) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255)
   return luminance < 140

@@ -243,7 +243,8 @@ const MODE_PERMISSION: Record<Exclude<ToolMode, 'view'>, Permission> = {
 /** Switches a tab to an editing mode, unless the document's owner has forbidden what the mode does. */
 export function enterMode(tabId: string, mode: Exclude<ToolMode, 'view'>, tool: ToolId = 'select'): void {
   if (!guard(tabId, MODE_PERMISSION[mode])) return
-  useWorkspace.getState().patchView(tabId, { mode, tool })
+  // Arming a marking tool puts Find and Review away: the Redact panel is on one page at a time.
+  useWorkspace.getState().patchView(tabId, { mode, tool, ...(mode === 'redact' && tool !== 'select' ? { openForm: null } : {}) })
 }
 
 /**

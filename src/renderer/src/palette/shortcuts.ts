@@ -17,8 +17,8 @@ const GROUPS: Record<string, string> = {
   pages: 'Pages',
   protect: 'Protect',
   redact: 'Protect',
-  sign: 'Forms and signing',
-  esign: 'Forms and signing',
+  sign: 'Forms & Sign',
+  esign: 'Forms & Sign',
   measure: 'Annotate',
   export: 'Convert',
   tool: 'Tools'
@@ -26,7 +26,7 @@ const GROUPS: Record<string, string> = {
 
 /** Shortcuts the key handler has that are not commands of their own (tool keys, mode keys, tab keys, mouse and paging keys). */
 const EXTRA: ShortcutRow[] = [
-  { keys: 'Alt+1 to Alt+7', label: 'Switch mode (Read, Annotate, Edit, Forms and signing, Pages, Protect, Convert)', group: 'Modes and tools' },
+  { keys: 'Alt+1 to Alt+7', label: 'Switch mode (Read, Annotate, Edit, Forms & Sign, Pages, Protect, Convert)', group: 'Modes and tools' },
   { keys: 'V', label: 'Select tool', group: 'Modes and tools' },
   { keys: 'H', label: 'Pan tool', group: 'Modes and tools' },
   { keys: 'N', label: 'Note tool', group: 'Modes and tools' },

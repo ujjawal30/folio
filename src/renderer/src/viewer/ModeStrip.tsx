@@ -96,8 +96,8 @@ const useStyles = makeStyles({
  * button of a strip answers for what is open; a Redact form, for one, is not also "Redact text and images".
  */
 const COMMAND_ON: Record<string, (view: ViewState) => boolean> = {
-  'redact.find': (v) => v.mode === 'redact' && v.openForm === 'redact-find',
-  'redact.apply': (v) => v.mode === 'redact' && v.openForm === 'redact-apply',
+  // Find is the third way to mark, beside the two tools: on while the Redact panel is on Find (not just open).
+  'redact.find': (v) => v.leftPanel === 'redact' && v.openForm === 'redact-find',
   'edit.text': (v) => v.mode === 'edit' && v.tool === 'edit-text',
   'edit.addText': (v) => v.mode === 'edit' && v.tool === 'edit-add-text',
   'measure.distance': (v) => v.mode === 'measure' && v.tool === 'measure-distance',

@@ -4,6 +4,7 @@ import { surfaces } from '../theme/surfaces'
 import { DocumentBanners } from './DocumentBanners'
 import { Inspector } from './Inspector'
 import { Navigator } from './Navigator'
+import { RedactApplySheet } from './RedactApplySheet'
 import { StatusBar } from './StatusBar'
 import { WorkbenchBar } from './WorkbenchBar'
 
@@ -30,6 +31,7 @@ export function DocumentFrame({ tabId, canvas }: { tabId: string; canvas: React.
         {!readMode && <Inspector tabId={tabId} />}
       </div>
       {!readMode && <StatusBar tabId={tabId} />}
+      <RedactApplySheet tabId={tabId} />
     </div>
   )
 }

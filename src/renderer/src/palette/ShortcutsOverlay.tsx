@@ -14,7 +14,7 @@ const useStyles = makeStyles({
   label: { minWidth: 0 }
 })
 
-const ORDER = ['Modes and tools', 'File', 'Edit', 'View', 'Pages', 'Window', 'Protect', 'Forms and signing', 'Annotate', 'Convert', 'Tools', 'Help', 'Other']
+const ORDER = ['Modes and tools', 'File', 'Edit', 'View', 'Pages', 'Window', 'Protect', 'Forms & Sign', 'Annotate', 'Convert', 'Tools', 'Help', 'Other']
 
 function Rows(): React.JSX.Element {
   const styles = useStyles()

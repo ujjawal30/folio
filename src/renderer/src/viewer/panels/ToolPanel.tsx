@@ -12,6 +12,9 @@ import { ToolForm } from './ToolForms'
 /** The mode a tool's panel hosts the options of (see MODE_PANEL in the workspace store). */
 const MODE_OF_TOOL: Record<string, ToolMode> = { redact: 'redact', measure: 'measure', edit: 'edit', 'prepare-form': 'form', certificates: 'sign' }
 
+/** What the Redact panel is called on each of its pages (see `showRedactPage`). */
+const REDACT_TITLES: Record<string, string> = { 'redact-text': 'Select text to mark', 'redact-area': 'Mark an area' }
+
 /** What the Measure panel is called while each measuring tool is armed. */
 const MEASURE_TITLES: Record<string, string> = { 'measure-distance': 'Measure distance', 'measure-perimeter': 'Measure perimeter', 'measure-area': 'Measure area' }
 
@@ -27,9 +30,7 @@ const FORM_TITLES: Record<PanelFormId, string> = {
   compress: 'Reduce file size',
   stamp: 'Stamps',
   protect: 'Protect with password',
-  sanitize: 'Remove hidden information',
-  'redact-find': 'Find text and redact',
-  'redact-apply': 'Apply redactions'
+  sanitize: 'Remove hidden information'
 }
 
 /** The forms a tool has, and the one it shows when none was asked for: the one marked `open`, or its only one. */
@@ -63,13 +64,19 @@ export function ToolPanel({
   const asked = ctx.view?.openForm ?? null
   const formAsked = !!asked && forms.includes(asked as PanelFormId)
   // The Edit panel shows a form or what is selected, never both (selecting on the page closes the form; see closeEditForm).
-  const showMode = !!mode && ctx.hasDocument && ctx.view?.mode === mode && !(tool.id === 'edit' && formAsked)
+  // Redact shows its page whenever its panel is open, so a page opened from the banner (Review) shows with no tool armed.
+  const showMode = !!mode && ctx.hasDocument && (ctx.view?.mode === mode || tool.id === 'redact') && !(tool.id === 'edit' && formAsked)
   const showOrganize = tool.id === 'organize'
   // A panel that is about settings or a selection does not fall back to a form; it shows one only when one was asked for.
   const form = formAsked ? (asked as PanelFormId) : showMode || showOrganize ? null : fallback
   const empty = !intro && !showMode && !showOrganize && !form
   // The Measure panel is named for the measuring tool that is armed (Distance, Perimeter, Area), as the toolbar names it.
-  const armedMeasure = tool.id === 'measure' ? MEASURE_TITLES[ctx.view?.tool ?? ''] : undefined
+  const armedMeasure =
+    tool.id === 'measure'
+      ? MEASURE_TITLES[ctx.view?.tool ?? '']
+      : tool.id === 'redact'
+        ? (REDACT_TITLES[ctx.view?.tool ?? ''] ?? (ctx.view?.openForm === 'redact-find' ? 'Find text to mark' : 'Review marks'))
+        : undefined
 
   return (
     <PanelFrame header={<PanelHeader title={form ? FORM_TITLES[form] : (armedMeasure ?? title ?? tool.title)} icon={form ? entryIcon({ kind: 'form', form, label: FORM_TITLES[form] }) : hasToolIcon(tool.id) ? <ToolIcon id={tool.id} /> : undefined} onClose={onClose} />} label={tool.title}>

@@ -11,7 +11,7 @@ import { formatBytes } from '../../shell/DocumentProperties'
 import { CheckOption, ChoiceList, FormSection, NumberField, OpacityField, PageScopeField, PositionGrid, PropertyGrid, PropertyRow, Segmented, StampPicker, type PageScope } from '../../ui/index'
 import { STAMPS, stampColour, useStampChoice } from '../markupTools'
 import { AttachForm, BackgroundForm, ButtonForm, LinkForm } from './ContentForms'
-import { ProtectForm, RedactApplyForm, RedactFindForm, SanitizeForm } from './SecurityForms'
+import { ProtectForm, SanitizeForm } from './SecurityForms'
 import { AppliesTo, plural, TaskForm } from './TaskForm'
 import { TextStyleFields, type TextStyle } from './TextStyleFields'
 
@@ -315,9 +315,5 @@ export function ToolForm({ id, tabId }: { id: PanelFormId; tabId: string }): Rea
       return <ProtectForm tabId={tabId} />
     case 'sanitize':
       return <SanitizeForm tabId={tabId} />
-    case 'redact-find':
-      return <RedactFindForm tabId={tabId} />
-    case 'redact-apply':
-      return <RedactApplyForm tabId={tabId} />
   }
 }

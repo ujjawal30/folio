@@ -15,8 +15,6 @@ const FORM_HAS_COMMAND = {
   compress: 'save.reduced',
   protect: 'protect.password',
   sanitize: 'protect.sanitize',
-  'redact-find': 'redact.find',
-  'redact-apply': 'redact.apply',
   stamp: 'tool.stamp'
 }
 

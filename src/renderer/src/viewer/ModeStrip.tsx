@@ -11,7 +11,7 @@ import { surfaces } from '../theme/surfaces'
 import { motion, radius } from '../theme/tokens'
 import { STAMPS, useStampChoice } from './markupTools'
 import { entryIcon, entryKey, entryLabel } from './modeEntries'
-import { hotkeyOf, isPageToolActive, isViewToolActive, pickPageTool, pickViewTool } from './toolActions'
+import { closePanelPage, hotkeyOf, isPageToolActive, isViewToolActive, pickPageTool, pickViewTool } from './toolActions'
 
 type PageToolEntry = Extract<ModeEntry, { kind: 'page-tool' }>
 
@@ -132,8 +132,17 @@ export function isEntryOn(entry: ModeEntry, view: ViewState, reading: boolean): 
   }
 }
 
+/** Entries that open a page of a tool's panel (a form, or a tool's panel) rather than arm a tool: choosing one that is on puts it away. */
+const PANEL_PAGE_COMMANDS = new Set(['protect.password', 'protect.sanitize', 'pages.organize', 'save.reduced'])
+const isPanelPage = (entry: ModeEntry): boolean => entry.kind === 'form' || (entry.kind === 'command' && (entry.id.startsWith('tool.') || PANEL_PAGE_COMMANDS.has(entry.id)))
+
 /** What choosing an entry does. */
 export function activateEntry(tabId: string, entry: ModeEntry, ctx: CommandContext): void {
+  const current = useWorkspace.getState().views[tabId]
+  if (current && isPanelPage(entry) && isEntryOn(entry, current, false)) {
+    closePanelPage(tabId)
+    return
+  }
   switch (entry.kind) {
     case 'command':
       runCommand(entry.id, ctx)

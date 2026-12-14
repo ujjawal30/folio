@@ -32,9 +32,16 @@ export function pickViewTool(tabId: string, action: ViewToolAction): void {
     return
   }
   const pan = action === 'pan'
+  // Select (V) puts everything away, panel pages included. In Prepare a form, Select is a tool inside the mode, so the mode and its panel stay.
+  const putAway = action === 'select' ? { leftPanel: null, openForm: null } : {}
   useWorkspace
     .getState()
-    .patchView(tabId, view.mode === 'form' ? { tool: 'select', panTool: pan, areaTool: null } : { mode: 'view', tool: 'select', panTool: pan, areaTool: null })
+    .patchView(tabId, view.mode === 'form' ? { tool: 'select', panTool: pan, areaTool: null } : { mode: 'view', tool: 'select', panTool: pan, areaTool: null, ...putAway })
+}
+
+/** Closes the panel the toolbar opened (a form or page of a tool's panel). The mode it belongs to, if any, ends with it. */
+export function closePanelPage(tabId: string): void {
+  useWorkspace.getState().patchView(tabId, { leftPanel: null, openForm: null })
 }
 
 export function pickPageTool(tabId: string, tool: ToolId, mode: Exclude<ToolMode, 'view'>): void {

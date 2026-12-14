@@ -128,8 +128,6 @@ export function EditSelectionLayer({ tabId, page, scale }: { tabId: string; page
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault()
         void deleteSelection(current.tabId, current.page, current.objects, current.blocks)
-      } else if (event.key === 'Escape') {
-        clearObjectSelection()
       } else if (event.key.startsWith('Arrow') && !event.repeat) {
         event.preventDefault()
         const step = event.shiftKey ? 10 : 1

@@ -168,7 +168,7 @@ def({ id: 'edit.copy', label: 'Copy', shortcut: 'Ctrl+C', needsDocument: true, r
 def({ id: 'edit.find', label: 'Find…', shortcut: 'Ctrl+F', needsDocument: true, run: (c) => openSearch(c.tabId) })
 def({ id: 'edit.findNext', label: 'Find next', shortcut: 'F3', needsDocument: true, run: (c) => stepMatch(c.tabId, 1) })
 def({ id: 'edit.findPrevious', label: 'Find previous', shortcut: 'Shift+F3', needsDocument: true, run: (c) => stepMatch(c.tabId, -1) })
-def({ id: 'edit.text', label: 'Edit text', needsDocument: true, run: (c) => enterMode(c.tabId, 'edit', 'edit-text') })
+def({ id: 'edit.text', label: 'Select text and objects', needsDocument: true, run: (c) => enterMode(c.tabId, 'edit', 'edit-text') })
 def({ id: 'edit.addText', label: 'Add text', needsDocument: true, run: (c) => enterMode(c.tabId, 'edit', 'edit-add-text') })
 def({ id: 'edit.image', label: 'Add image…', needsDocument: true, run: (c) => void addPicture(c.tabId) })
 

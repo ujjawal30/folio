@@ -30,11 +30,28 @@ const useStyles = makeStyles({
   }
 })
 
+/** What the Edit panel is called for each of Edit's tools. */
+const EDIT_TITLES: Record<string, string> = { 'edit-text': 'Select text and objects', 'edit-add-text': 'Add text' }
+
+/** What the Fill and sign panel is called for each tool, as the toolbar names them. */
+const SIGN_TITLES: Record<string, string> = {
+  'fs-text': 'Type text',
+  'fs-check': 'Check mark',
+  'fs-cross': 'Cross mark',
+  'fs-dot': 'Dot',
+  'fs-rect': 'Rectangle',
+  'fs-line': 'Line',
+  'fs-date': 'Date',
+  'fs-signature': 'Sign',
+  'fs-initials': 'Initials'
+}
+
 const asPanel = (id: string, title: string, patch?: Partial<ToolDefinition>): ToolDefinition => ({ ...(toolById(id) as ToolDefinition), title, ...patch })
 
 /** The left side of a document: whichever tool panel the toolbar opened. */
 export function LeftPanelHost({ tabId }: { tabId: string }): React.JSX.Element | null {
   const panel = useWorkspace((s) => s.views[tabId]?.leftPanel)
+  const armed = useWorkspace((s) => s.views[tabId]?.tool ?? 'select')
   const patchView = useWorkspace((s) => s.patchView)
   if (!panel) return null
   // Closing a panel forgets the form it had open, so the next time it opens on the tool's usual one. (Closing the panel of a mode
@@ -50,19 +67,19 @@ export function LeftPanelHost({ tabId }: { tabId: string }): React.JSX.Element |
         close()
       })
     }
-    return <ToolPanel key="edit" tool={asPanel('edit', 'Edit')} onClose={closeEdit} />
+    return <ToolPanel key="edit" tool={asPanel('edit', EDIT_TITLES[armed] ?? 'Edit')} onClose={closeEdit} />
   }
   if (panel === 'convert') return <ToolPanel key="convert" tool={asPanel('export', 'Convert', { panel: [] })} onClose={close} intro={<ExportForm tabId={tabId} />} />
   if (panel === 'esign') {
     return (
       <ToolPanel
         key="esign"
-        tool={asPanel('fill-sign', 'Fill and sign', { panel: [] })}
+        tool={asPanel('fill-sign', SIGN_TITLES[armed] ?? 'Fill and sign', { panel: [] })}
         onClose={close}
         intro={
           <>
             <ArmedToolSettings tabId={tabId} />
-            <SignatureList tabId={tabId} hasDocument />
+            {(armed === 'fs-signature' || armed === 'fs-initials') && <SignatureList tabId={tabId} hasDocument />}
           </>
         }
       />

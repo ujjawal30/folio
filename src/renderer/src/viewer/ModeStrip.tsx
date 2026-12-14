@@ -136,11 +136,18 @@ export function isEntryOn(entry: ModeEntry, view: ViewState, reading: boolean): 
 const PANEL_PAGE_COMMANDS = new Set(['protect.password', 'protect.sanitize', 'pages.organize', 'save.reduced'])
 const isPanelPage = (entry: ModeEntry): boolean => entry.kind === 'form' || (entry.kind === 'command' && (entry.id.startsWith('tool.') || PANEL_PAGE_COMMANDS.has(entry.id)))
 
+/** Commands that arm a tool of a mode (Edit, Measure): choosing the one that is on puts it away, as for any page tool. */
+const ARMED_COMMANDS = new Set(['edit.text', 'edit.addText', 'measure.distance', 'measure.perimeter', 'measure.area'])
+
 /** What choosing an entry does. */
 export function activateEntry(tabId: string, entry: ModeEntry, ctx: CommandContext): void {
   const current = useWorkspace.getState().views[tabId]
   if (current && isPanelPage(entry) && isEntryOn(entry, current, false)) {
     closePanelPage(tabId)
+    return
+  }
+  if (current && entry.kind === 'command' && ARMED_COMMANDS.has(entry.id) && isEntryOn(entry, current, false)) {
+    pickViewTool(tabId, 'select')
     return
   }
   switch (entry.kind) {
@@ -274,7 +281,7 @@ export function ModeStrip({ tabId, mode }: { tabId: string; mode: WorkbenchMode 
             onMouseDown={keepFocus}
             onClick={() => {
               setLast((current) => ({ ...current, [item.id]: entryKey(shown) }))
-              if (!active) activateEntry(tabId, shown, ctx)
+              activateEntry(tabId, shown, ctx)
             }}
           >
             {entryIcon(shown)}

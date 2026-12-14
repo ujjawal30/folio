@@ -28,7 +28,7 @@ export default {
     await app.waitFor((s) => !!document.querySelector(s), dock)
     await app.sleep(300)
     const edit = await app.run((s) => ({ title: document.querySelector(`${s} h2`)?.textContent.trim(), text: document.querySelector(s).textContent, caps: [...document.querySelectorAll(`${s} *`)].filter((el) => el.children.length === 0 && /^[A-Z ]{6,}$/.test(el.textContent.trim())).map((el) => el.textContent.trim()) }), dock)
-    check('the Edit panel is titled Edit and, with nothing selected, says to click text or an object', edit.title === 'Edit' && /Click text or an object/.test(edit.text), JSON.stringify(edit).slice(0, 200))
+    check('the Edit panel is titled Select text and objects and, with nothing selected, says to click text or an object', edit.title === 'Select text and objects' && /Click text or an object/.test(edit.text), JSON.stringify(edit).slice(0, 200))
     check('and has no capital-letter section labels', edit.caps.length === 0, edit.caps.join())
     await shot('o5-edit')
 
@@ -63,12 +63,12 @@ export default {
 
     // --- Sign: the panel is the saved signatures, not a second set of toolbar tools --------------------------------------------------------------------
     await reset('forms')
-    await press('tool:fs-text')
+    await press('tool:fs-signature')
     const sign = await app.run((s) => {
       const el = document.querySelector(s)
       return { title: el.querySelector('h2')?.textContent.trim(), sections: [...el.querySelectorAll('section[aria-label]')].map((x) => x.getAttribute('aria-label')), buttons: [...el.querySelectorAll('button')].map((b) => (b.getAttribute('aria-label') || b.textContent).trim()) }
     }, dock)
-    check('the E-Sign panel has one section, Signatures and initials, with Add signature and Add initials', sign.title === 'Fill and sign' && sign.sections.includes('Signatures and initials') && sign.buttons.includes('Add signature') && sign.buttons.includes('Add initials'), JSON.stringify(sign))
+    check('the E-Sign panel has one section, Signatures and initials, with Add signature and Add initials', sign.title === 'Sign' && sign.sections.includes('Signatures and initials') && sign.buttons.includes('Add signature') && sign.buttons.includes('Add initials'), JSON.stringify(sign))
     check('and none of the field marks that are on the Forms & Sign toolbar', !sign.buttons.some((name) => /Checkmark|Crossmark|Dot|Type text/.test(name)), sign.buttons.join())
     await shot('o5-sign')
 

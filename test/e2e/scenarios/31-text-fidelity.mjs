@@ -47,7 +47,8 @@ export default {
         const widest = Math.max(...[...pm.querySelectorAll('span')].map((x) => x.getBoundingClientRect().width), 0)
         return { font: getComputedStyle(pm.querySelector('span') || pm).fontFamily, lines: tops.size, width: pm.getBoundingClientRect().width, widest, notice: !!document.querySelector('[data-font-substitute]') }
       })
-      await app.run(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+      // Esc inside the editor (where a person types it) leaves the box; the page's own Esc handling ignores keys typed in a box.
+      await app.run(() => (document.querySelector('[data-text-editor] .ProseMirror') ?? document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
       await app.sleep(300)
       return result
     }

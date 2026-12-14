@@ -113,16 +113,6 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
     useFonts.getState().load()
   }, [active])
 
-  // Esc puts the Text tool away.
-  useEffect(() => {
-    if (!adding) return
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') useWorkspace.getState().patchView(tabId, { tool: 'edit-text' })
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [adding, tabId])
-
   useEffect(() => {
     if (!active || docId === undefined) return
     let current = true

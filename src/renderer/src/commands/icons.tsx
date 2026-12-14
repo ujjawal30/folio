@@ -32,6 +32,7 @@ import {
   Search20Regular,
   ShieldCheckmark20Regular,
   TextAddT20Regular,
+  CursorClick20Regular,
   TextT20Regular,
 } from '@fluentui/react-icons'
 import { toolById } from '@shared/tools'
@@ -47,7 +48,7 @@ const ICONS: Record<string, React.ComponentType> = {
   'pages.insertBlank': DocumentOnePage20Regular,
   'pages.split': DocumentSplitHint20Regular,
   'pages.organize': Grid20Regular,
-  'edit.text': TextT20Regular,
+  'edit.text': CursorClick20Regular,
   'edit.addText': TextAddT20Regular,
   'edit.image': Image20Regular,
   'edit.find': Search20Regular,

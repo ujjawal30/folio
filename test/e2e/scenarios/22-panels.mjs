@@ -70,7 +70,7 @@ export default {
       ['Measure settings', 'annotate', 'command:measure.distance', 'Measure distance'],
       ['Pages selection', 'pages', 'command:pages.organize', 'Organize pages'],
       ['Convert', 'convert', 'command:tool.export', 'Convert'],
-      ['Fill and sign', 'forms', 'tool:fs-text', 'Fill and sign']
+      ['Fill and sign', 'forms', 'tool:fs-text', 'Type text']
     ]
     const otherProblems = []
     for (const [label, wb, key, title] of others) {

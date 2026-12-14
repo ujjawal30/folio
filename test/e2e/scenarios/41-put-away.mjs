@@ -14,7 +14,8 @@ const PANEL_PAGES = [
   ['edit', 'form:header-footer'], ['edit', 'form:watermark'], ['edit', 'form:background'], ['edit', 'form:bates'], ['edit', 'form:link'], ['edit', 'form:button'], ['edit', 'form:attach'],
   ['protect', 'command:protect.password'], ['protect', 'command:protect.sanitize'],
   ['pages', 'command:pages.organize'],
-  ['convert', 'command:tool.export'], ['convert', 'command:save.reduced'],
+  ['convert', 'command:export.word', false, 'Convert to Word'], ['convert', 'command:export.powerpoint', false, 'Convert to PowerPoint'], ['convert', 'command:export.excel', false, 'Convert to Excel'],
+  ['convert', 'command:export.images', false, 'Convert to images'], ['convert', 'command:export.text', false, 'Convert to text'], ['convert', 'command:save.reduced'],
   ['annotate', 'tool:stamp'],
   ['forms', 'command:tool.prepare-form', true]
 ]
@@ -103,7 +104,7 @@ export default {
       ['forms', ['tool:fs-text', 'tool:fs-signature', 'tool:fs-date', 'command:tool.prepare-form']],
       ['annotate', ['tool:note', 'command:measure.distance', 'tool:stamp', 'tool:highlight']],
       ['protect', ['tool:redact-text', 'command:redact.find', 'command:protect.password', 'command:protect.sanitize']],
-      ['convert', ['command:tool.export', 'command:save.reduced']]
+      ['convert', ['command:export.word', 'command:export.images', 'command:save.reduced']]
     ]
     const many = []
     for (const [mode, entries] of GROUPS) {
@@ -119,6 +120,14 @@ export default {
       }
     }
     check('choosing one tool or page after another leaves only the last one lit', many.length === 0, many.join('\n'))
+
+    // Convert: choosing another format inside the panel moves the lit button and the title with it
+    await reset('convert'); await press('command:export.word')
+    await app.run(() => [...document.querySelectorAll('[data-frame="inspector"] [role="radio"], [data-frame="inspector"] label')].find((el) => /Microsoft Excel/.test(el.textContent))?.click())
+    await app.sleep(400)
+    const picked = await snap()
+    const pickedTitle = await app.run(() => document.querySelector('[data-frame="inspector"] h2')?.textContent.trim())
+    check('choosing a format in the Convert panel lights that format and names the panel for it', picked.lit.length === 1 && picked.lit[0] === 'command:export.excel' && pickedTitle === 'Convert to Excel', JSON.stringify({ lit: picked.lit, pickedTitle }))
 
     // Esc in Edit: what is selected goes first, then the tool (and with it the mode and the panel)
     await reset('edit')

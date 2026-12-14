@@ -106,6 +106,12 @@ const COMMAND_ON: Record<string, (view: ViewState) => boolean> = {
   'protect.password': (v) => v.leftPanel === 'protect' && v.openForm !== 'sanitize',
   'protect.sanitize': (v) => v.leftPanel === 'protect' && v.openForm === 'sanitize',
   'save.reduced': (v) => v.leftPanel === 'compress',
+  // Convert: each format's button is on while the panel is on that format.
+  'export.word': (v) => v.leftPanel === 'convert' && v.openForm === 'docx',
+  'export.powerpoint': (v) => v.leftPanel === 'convert' && v.openForm === 'pptx',
+  'export.excel': (v) => v.leftPanel === 'convert' && v.openForm === 'xlsx',
+  'export.images': (v) => v.leftPanel === 'convert' && v.openForm === 'images',
+  'export.text': (v) => v.leftPanel === 'convert' && v.openForm === 'txt',
   'pages.organize': (v) => v.organize
 }
 
@@ -123,6 +129,7 @@ export function isEntryOn(entry: ModeEntry, view: ViewState, reading: boolean): 
       return view.leftPanel === 'edit' && view.openForm === entry.form
     case 'command': {
       if (entry.id === 'view.readAloud') return reading
+      if (COMMAND_ON[entry.id]) return COMMAND_ON[entry.id](view)
       if (entry.id.startsWith('tool.')) {
         const tool = entry.id.slice(5)
         return view.leftPanel === (TOOL_PANEL[tool] ?? tool)
@@ -133,7 +140,7 @@ export function isEntryOn(entry: ModeEntry, view: ViewState, reading: boolean): 
 }
 
 /** Entries that open a page of a tool's panel (a form, or a tool's panel) rather than arm a tool: choosing one that is on puts it away. */
-const PANEL_PAGE_COMMANDS = new Set(['protect.password', 'protect.sanitize', 'pages.organize', 'save.reduced'])
+const PANEL_PAGE_COMMANDS = new Set(['protect.password', 'protect.sanitize', 'pages.organize', 'save.reduced', 'export.word', 'export.powerpoint', 'export.excel', 'export.images', 'export.text'])
 const isPanelPage = (entry: ModeEntry): boolean => entry.kind === 'form' || (entry.kind === 'command' && (entry.id.startsWith('tool.') || PANEL_PAGE_COMMANDS.has(entry.id)))
 
 /** Commands that arm a tool of a mode (Edit, Measure): choosing the one that is on puts it away, as for any page tool. */

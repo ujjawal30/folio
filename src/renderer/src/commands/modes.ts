@@ -128,7 +128,7 @@ export const MODES: WorkbenchMode[] = [
     id: 'convert',
     label: 'Convert',
     groups: [
-      { id: 'export', label: 'Export', entries: [cmd('tool.export'), cmd('export.word'), cmd('export.powerpoint'), cmd('export.excel'), cmd('export.images'), cmd('export.text')] },
+      { id: 'export', label: 'Export', entries: [cmd('export.word'), cmd('export.powerpoint'), cmd('export.excel'), cmd('export.images'), cmd('export.text')] },
       { id: 'optimise', label: 'Optimize', entries: [cmd('save.reduced'), cmd('tool.scan-ocr')] },
       { id: 'create', label: 'Create', entries: [cmd('tool.convert-to-pdf'), cmd('create.fromFile'), cmd('create.blank'), cmd('create.scan')] }
     ]
@@ -154,6 +154,7 @@ export const TOOL_VIA: Record<string, string> = {
   certificates: 'command:sign.digital',
   'fill-sign': 'tool:fs-text',
   compress: 'command:save.reduced',
+  export: 'command:export.word',
   'create-pdf': 'command:create.fromFile'
 }
 

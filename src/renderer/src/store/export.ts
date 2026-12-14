@@ -1,4 +1,3 @@
-import { create } from 'zustand'
 import { getEngine } from '../engine/pdfiumEngine'
 import type { ExportReport } from '../engine/types'
 import { startJob } from './activity'
@@ -9,13 +8,15 @@ import { useWorkspace } from './workspace'
 
 export type ExportKind = 'images' | 'docx' | 'docx-word' | 'xlsx' | 'pptx' | 'txt'
 
-/** The format chosen from a menu, for the Convert panel to start on. `nonce` makes asking again for the same format visible. */
-export const useExportPreset = create<{ kind: ExportKind | null; nonce: number }>(() => ({ kind: null, nonce: 0 }))
+/** The formats the Convert panel offers. The one in use is the view's `openForm` (null: none chosen, Word shown first). */
+export const EXPORT_KINDS: ExportKind[] = ['docx', 'pptx', 'xlsx', 'images', 'txt']
+
+/** What each format is called after "Convert to". */
+export const EXPORT_NAMES: Record<string, string> = { docx: 'Word', pptx: 'PowerPoint', xlsx: 'Excel', images: 'images', txt: 'text' }
 
 /** Shows the Convert panel on a format. */
 export const openExportDialog = (tabId: string, kind: ExportKind | null = null): void => {
-  useExportPreset.setState((state) => ({ kind, nonce: state.nonce + 1 }))
-  useWorkspace.getState().patchView(tabId, { leftPanel: 'convert', readMode: false })
+  useWorkspace.getState().patchView(tabId, { leftPanel: 'convert', openForm: kind, readMode: false })
 }
 
 export interface ExportSettings {

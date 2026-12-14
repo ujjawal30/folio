@@ -12,6 +12,7 @@ import { OutlinePanel } from '../OutlinePanel'
 import { ThumbnailPanel } from '../ThumbnailPanel'
 import { ToolPanel } from './ToolPanel'
 import { ExportForm } from './ExportForm'
+import { EXPORT_NAMES } from '@renderer/store/export'
 import { SignatureList } from './SignatureList'
 import { ArmedToolSettings } from '../ToolProperties'
 import { PanelHeader } from '../../ui'
@@ -52,6 +53,7 @@ const asPanel = (id: string, title: string, patch?: Partial<ToolDefinition>): To
 export function LeftPanelHost({ tabId }: { tabId: string }): React.JSX.Element | null {
   const panel = useWorkspace((s) => s.views[tabId]?.leftPanel)
   const armed = useWorkspace((s) => s.views[tabId]?.tool ?? 'select')
+  const openForm = useWorkspace((s) => s.views[tabId]?.openForm)
   const patchView = useWorkspace((s) => s.patchView)
   if (!panel) return null
   // Closing a panel forgets the form it had open, so the next time it opens on the tool's usual one. (Closing the panel of a mode
@@ -69,7 +71,7 @@ export function LeftPanelHost({ tabId }: { tabId: string }): React.JSX.Element |
     }
     return <ToolPanel key="edit" tool={asPanel('edit', EDIT_TITLES[armed] ?? 'Edit')} onClose={closeEdit} />
   }
-  if (panel === 'convert') return <ToolPanel key="convert" tool={asPanel('export', 'Convert', { panel: [] })} onClose={close} intro={<ExportForm tabId={tabId} />} />
+  if (panel === 'convert') return <ToolPanel key="convert" tool={asPanel('export', openForm && EXPORT_NAMES[openForm] ? `Convert to ${EXPORT_NAMES[openForm]}` : 'Convert', { panel: [] })} onClose={close} intro={<ExportForm tabId={tabId} />} />
   if (panel === 'esign') {
     return (
       <ToolPanel

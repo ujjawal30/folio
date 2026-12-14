@@ -68,7 +68,7 @@ export default {
       ['Redact settings', 'protect', 'tool:redact-area', 'Mark an area'],
       ['Measure settings', 'annotate', 'command:measure.distance', 'Measure distance'],
       ['Pages selection', 'pages', 'command:pages.organize', 'Organize pages'],
-      ['Convert', 'convert', 'command:tool.export', 'Convert'],
+      ['Convert', 'convert', 'command:export.word', 'Convert to Word'],
       ['Fill and sign', 'forms', 'tool:fs-text', 'Type text']
     ]
     const otherProblems = []

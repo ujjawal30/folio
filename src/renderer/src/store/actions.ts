@@ -195,7 +195,8 @@ export function launchTool(toolId: string): void {
     measure: 'measure'
   }
   if (hasDocument && panelOf[toolId]) {
-    workspace.patchView(tabId, { leftPanel: panelOf[toolId], openForm: null, readMode: false })
+    // Export opens on Word, the format the panel shows first, so one button of the Convert toolbar is on.
+    workspace.patchView(tabId, { leftPanel: panelOf[toolId], openForm: toolId === 'export' ? 'docx' : null, readMode: false })
     if (toolId === 'organize') workspace.patchView(tabId, { organize: true, pageSelection: [workspace.views[tabId]?.currentPage ?? 0] })
     else if (toolId === 'redact') enterMode(tabId, 'redact', 'redact-text')
     else if (toolId === 'measure') enterMode(tabId, 'measure', 'measure-distance')

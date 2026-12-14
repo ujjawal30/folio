@@ -77,7 +77,7 @@ export default {
       ['protect', 'command:protect.sanitize'],
       ['pages', 'command:pages.organize'],
       ['convert', 'command:save.reduced'],
-      ['convert', 'command:tool.export'],
+      ['convert', 'command:export.word'],
       ['forms', 'tool:fs-text'],
       ['forms', 'tool:fs-signature'],
       ['forms', 'tool:fs-initials']

@@ -1,5 +1,5 @@
 // The toolbars' buttons: one button per job, one icon per button, one button lit for what is open.
-//   - no two buttons (or split-menu entries) of a mode show the same icon, and none shows the plain fallback page;
+//   - no two buttons (or split-menu entries) anywhere show the same icon, in a mode or across modes, and none shows the plain fallback page;
 //   - the commands the mode table names all have an icon of their own;
 //   - starting a tool lights exactly one button of its toolbar, the one that started it.
 import { copyFileSync } from 'node:fs'
@@ -29,6 +29,7 @@ export default {
     check('every command on a toolbar has an icon of its own (none falls back to the plain page)', noIcon.length === 0, noIcon.join(', '))
 
     const problems = []
+    const everywhere = new Map()
     for (const mode of MODES) {
       await reset(mode)
       await shot(`strip-${mode}`)
@@ -61,10 +62,12 @@ export default {
       for (const { key, icon } of strip.icons) {
         if (!icon) problems.push(`${mode}: ${key} has no icon`)
         else if (seen.has(icon)) problems.push(`${mode}: ${key} and ${seen.get(icon)} show the same icon`)
+        else if (everywhere.has(icon) && everywhere.get(icon) !== key) problems.push(`${key} (${mode}) and ${everywhere.get(icon)} show the same icon`)
         else seen.set(icon, key)
+        if (icon && !everywhere.has(icon)) everywhere.set(icon, key)
       }
     }
-    check('in every mode no two buttons (or split-menu entries) share an icon', problems.length === 0, problems.join('\n'))
+    check('no two buttons (or split-menu entries) share an icon, in a mode or across modes', problems.length === 0, problems.join('\n'))
 
     // --- One button lit ---------------------------------------------------------------------------------------------------------------------------
     const starts = [
@@ -77,9 +80,10 @@ export default {
       ['protect', 'command:protect.sanitize'],
       ['pages', 'command:pages.organize'],
       ['convert', 'command:save.reduced'],
-      ['convert', 'command:tool.export'],
+      ['convert', 'command:export.word'],
       ['forms', 'tool:fs-text'],
-      ['annotate', 'command:tool.stamp']
+      ['forms', 'tool:fs-signature'],
+      ['forms', 'tool:fs-initials']
     ]
     const lit = []
     for (const [mode, key] of starts) {

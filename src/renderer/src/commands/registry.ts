@@ -12,8 +12,8 @@ import { addPicture } from '../store/imageedit'
 import { openPdfaDialog } from '../store/pdfa'
 import { toggleReadAloud } from '../store/readAloud'
 import { openSettings } from '../store/preferences'
-import { openApplyDialog, openFindDialog, openProtectDialog, openSanitizeDialog } from '../store/security'
-import { showSignatureDetails, openSignDialog, reviewSignatures } from '../store/signing'
+import { openApplyDialog, openProtectDialog, openSanitizeDialog, showRedactPage } from '../store/security'
+import { reviewSignatures, openSignDialog } from '../store/signing'
 import {
   chooseFileToInsert,
   deletePages,
@@ -168,7 +168,7 @@ def({ id: 'edit.copy', label: 'Copy', shortcut: 'Ctrl+C', needsDocument: true, r
 def({ id: 'edit.find', label: 'Find…', shortcut: 'Ctrl+F', needsDocument: true, run: (c) => openSearch(c.tabId) })
 def({ id: 'edit.findNext', label: 'Find next', shortcut: 'F3', needsDocument: true, run: (c) => stepMatch(c.tabId, 1) })
 def({ id: 'edit.findPrevious', label: 'Find previous', shortcut: 'Shift+F3', needsDocument: true, run: (c) => stepMatch(c.tabId, -1) })
-def({ id: 'edit.text', label: 'Edit text', needsDocument: true, run: (c) => enterMode(c.tabId, 'edit', 'edit-text') })
+def({ id: 'edit.text', label: 'Select text and objects', needsDocument: true, run: (c) => enterMode(c.tabId, 'edit', 'edit-text') })
 def({ id: 'edit.addText', label: 'Add text', needsDocument: true, run: (c) => enterMode(c.tabId, 'edit', 'edit-add-text') })
 def({ id: 'edit.image', label: 'Add image…', needsDocument: true, run: (c) => void addPicture(c.tabId) })
 
@@ -260,15 +260,7 @@ def({ id: 'pages.split', label: 'Split document…', needsDocument: true, run: (
 def({ id: 'protect.password', label: 'Protect with password…', needsDocument: true, run: (c) => openProtectDialog(c.tabId) })
 def({ id: 'protect.sanitize', label: 'Remove hidden information…', needsDocument: true, run: (c) => openSanitizeDialog(c.tabId) })
 def({ id: 'redact.mark', label: 'Redact text and images', needsDocument: true, run: (c) => enterMode(c.tabId, 'redact', 'redact-text') })
-def({
-  id: 'redact.find',
-  label: 'Find text and redact…',
-  needsDocument: true,
-  run: (c) => {
-    enterMode(c.tabId, 'redact')
-    openFindDialog(c.tabId)
-  }
-})
+def({ id: 'redact.find', label: 'Find text to redact', needsDocument: true, run: (c) => showRedactPage(c.tabId, 'find') })
 def({ id: 'redact.apply', label: 'Apply redactions…', needsDocument: true, enabled: (c) => c.marks > 0, run: (c) => openApplyDialog(c.tabId) })
 def({ id: 'sign.digital', label: 'Sign with digital ID…', needsDocument: true, run: (c) => openSignDialog(c.tabId) })
 def({ id: 'sign.validate', label: 'Check signatures', needsDocument: true, run: (c) => reviewSignatures(c.tabId) })

@@ -52,7 +52,7 @@ export function Inspector({ tabId }: { tabId: string }): React.JSX.Element | nul
 
   const close = (): void => patchView(tabId, { inspectorOpen: false })
   // Closing the page of an armed tool puts the tool away (back to Select, in the same workbench mode).
-  const closeTool = (): void => patchView(tabId, { inspectorOpen: false, tool: 'select', panTool: false, areaTool: null })
+  const closeTool = (): void => patchView(tabId, { inspectorOpen: false, mode: 'view', tool: 'select', panTool: false, areaTool: null })
   return (
     <div className={styles.dock} style={{ width }} data-frame="inspector">
       <PanelResizer side="left" width={width} min={MIN_WIDTH} max={MAX_WIDTH} onChange={setWidth} label="Resize side panel" />

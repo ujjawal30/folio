@@ -28,7 +28,7 @@ export default {
     await app.waitFor((s) => !!document.querySelector(s), dock)
     await app.sleep(300)
     const edit = await app.run((s) => ({ title: document.querySelector(`${s} h2`)?.textContent.trim(), text: document.querySelector(s).textContent, caps: [...document.querySelectorAll(`${s} *`)].filter((el) => el.children.length === 0 && /^[A-Z ]{6,}$/.test(el.textContent.trim())).map((el) => el.textContent.trim()) }), dock)
-    check('the Edit panel is titled Edit and, with nothing selected, says to click text or an object', edit.title === 'Edit' && /Click text or an object/.test(edit.text), JSON.stringify(edit).slice(0, 200))
+    check('the Edit panel is titled Select text and objects and, with nothing selected, says to click text or an object', edit.title === 'Select text and objects' && /Click text or an object/.test(edit.text), JSON.stringify(edit).slice(0, 200))
     check('and has no capital-letter section labels', edit.caps.length === 0, edit.caps.join())
     await shot('o5-edit')
 
@@ -63,12 +63,12 @@ export default {
 
     // --- Sign: the panel is the saved signatures, not a second set of toolbar tools --------------------------------------------------------------------
     await reset('forms')
-    await press('tool:fs-text')
+    await press('tool:fs-signature')
     const sign = await app.run((s) => {
       const el = document.querySelector(s)
       return { title: el.querySelector('h2')?.textContent.trim(), sections: [...el.querySelectorAll('section[aria-label]')].map((x) => x.getAttribute('aria-label')), buttons: [...el.querySelectorAll('button')].map((b) => (b.getAttribute('aria-label') || b.textContent).trim()) }
     }, dock)
-    check('the E-Sign panel has one section, Signatures and initials, with Add signature and Add initials', sign.title === 'Fill and sign' && sign.sections.includes('Signatures and initials') && sign.buttons.includes('Add signature') && sign.buttons.includes('Add initials'), JSON.stringify(sign))
+    check('the E-Sign panel has one section, Signatures and initials, with Add signature and Add initials', sign.title === 'Sign' && sign.sections.includes('Signatures and initials') && sign.buttons.includes('Add signature') && sign.buttons.includes('Add initials'), JSON.stringify(sign))
     check('and none of the field marks that are on the Forms & Sign toolbar', !sign.buttons.some((name) => /Checkmark|Crossmark|Dot|Type text/.test(name)), sign.buttons.join())
     await shot('o5-sign')
 
@@ -86,12 +86,29 @@ export default {
     await app.run((s) => document.querySelector(`${s} button[aria-label="Close panel"], ${s} button[aria-label^="Close "]`).click(), dock)
     await app.sleep(300)
     const closedSign = await state()
-    check('closing the panel puts the tool away: Select, still in Forms and signing, nothing lit', closedSign.tool === 'select' && closedSign.left === null && closedSign.wb === 'forms' && (await lit()).length === 0, JSON.stringify(closedSign))
+    check('closing the panel puts the tool away: Select, still in Forms & Sign, nothing lit', closedSign.tool === 'select' && closedSign.left === null && closedSign.wb === 'forms' && (await lit()).length === 0, JSON.stringify(closedSign))
     await app.run((id) => window.__studio.actions.enterMode(id, 'fillsign', 'fs-text'), tab)
     await app.sleep(250)
     await app.run((id) => window.__studio.workspace.getState().patchView(id, { mode: 'view', tool: 'select' }), tab)
     await app.sleep(250)
     check('putting the tool away by choosing Select closes the panel too', (await state()).left === null)
+    await app.run((id) => window.__studio.actions.enterMode(id, 'fillsign', 'fs-text'), tab)
+    await app.sleep(250)
+    await app.run(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    await app.sleep(300)
+    check('Esc puts the Fill and sign tool away and closes its panel', (await state()).left === null && (await state()).tool === 'select')
+
+    // --- Sign and Initials with nothing saved: the panel opens (no modal), says what to do, and a click on the page asks -----------------------------------------
+    await app.run(() => window.__studio.signatureStore.useSignatures.setState({ signatures: [], chosen: {} }))
+    for (const key of ['tool:fs-signature', 'tool:fs-initials']) {
+      await reset('forms')
+      await app.run((k) => document.querySelector(`[data-entry="${k}"]`).click(), key)
+      await app.sleep(400)
+      const s = await state()
+      const text = await dockText()
+      const modal = await app.run(() => !!document.querySelector('[role="dialog"]'))
+      check(`${key} with nothing saved opens the Fill and sign panel, lights its button and shows no dialog`, s.left === 'esign' && s.tool === key.slice(5) && !modal && /saved yet\. Add one to place it/.test(text), JSON.stringify({ s, modal, text: text.slice(0, 120) }))
+    }
 
     // --- Check signatures says something when there is nothing to check ------------------------------------------------------------------------------------------------
     await reset('forms')

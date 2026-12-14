@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { makeStyles, Text, tokens } from '@fluentui/react-components'
 import type { Converters } from '@shared/ipc'
-import { exportTab, useExportPreset, type ExportKind, type ExportSummary } from '../../store/export'
+import { EXPORT_KINDS, exportTab, openExportDialog, type ExportKind, type ExportSummary } from '../../store/export'
 import { parsePageRanges } from '../../store/pages'
 import { useWorkspace } from '../../store/workspace'
 import { CheckOption, ChoiceList, FormSection, PageScopeField, PropertyGrid, PropertyRow, Segmented, type PageScope } from '../../ui/index'
@@ -23,8 +23,10 @@ const OPTIONS: { kind: ExportKind; title: string; description: string }[] = [
 export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | null {
   const styles = useStyles()
   const info = useWorkspace((s) => s.documents[tabId])
-  const preset = useExportPreset()
-  const [kind, setKind] = useState<ExportKind>('docx')
+  // The format is the view's open form, so the toolbar's buttons and the panel's title follow it (Export is none chosen yet, showing Word).
+  const asked = useWorkspace((s) => s.views[tabId]?.openForm)
+  const kind: ExportKind = EXPORT_KINDS.find((k) => k === asked) ?? 'docx'
+  const setKind = (next: ExportKind): void => openExportDialog(tabId, next)
   const [pages, setPages] = useState<PageScope>({ scope: 'all', range: '' })
   const { scope, range } = pages
   const [imageFormat, setImageFormat] = useState<'png' | 'jpeg'>('png')
@@ -39,10 +41,6 @@ export function ExportForm({ tabId }: { tabId: string }): React.JSX.Element | nu
   const [summary, setSummary] = useState<ExportSummary | null>(null)
   const [cancelled, setCancelled] = useState(false)
 
-  // Choosing a format from the menu shows the panel with it already selected.
-  useEffect(() => {
-    if (preset.kind) setKind(preset.kind === 'docx-word' ? 'docx' : preset.kind)
-  }, [preset.kind, preset.nonce])
   useEffect(() => {
     void window.api.converters().then(setConverters)
   }, [])

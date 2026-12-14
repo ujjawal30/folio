@@ -1,9 +1,24 @@
 import { getEngine } from '../engine/pdfiumEngine'
 import type { PageRect } from '../engine/types'
-import { rect, redactMark } from '../viewer/annotationFactory'
+import { isDark, rect, redactMark } from '../viewer/annotationFactory'
 import { useRedactSettings } from '../viewer/markupTools'
-import { addAnnotations } from './edits'
+import { addAnnotations, changeAnnotations } from './edits'
+import { redactionMarks } from './security'
 import { useWorkspace } from './workspace'
+
+/** Gives every redaction mark the same fill and/or overlay text, in one undo step per page. Marks made later use the saved settings. */
+export async function restyleMarks(tabId: string, look: { fill?: string; overlayText?: string }): Promise<void> {
+  const byPage = new Map<number, ReturnType<typeof redactionMarks>>()
+  for (const mark of redactionMarks(tabId)) byPage.set(mark.pageIndex, [...(byPage.get(mark.pageIndex) ?? []), mark])
+  for (const [page, marks] of byPage) {
+    const afters = marks.map((mark) => ({
+      ...mark,
+      ...(look.fill !== undefined ? { color: look.fill, overlayColor: isDark(look.fill) ? '#FFFFFF' : '#000000' } : {}),
+      ...(look.overlayText !== undefined ? { overlayText: look.overlayText } : {})
+    }))
+    await changeAnnotations(tabId, page, afters as typeof marks, 'Change redaction look')
+  }
+}
 
 /** The kinds of personal data the Find dialog can look for. */
 export type PatternId = 'ssn' | 'email' | 'phone' | 'card' | 'date'

@@ -41,7 +41,12 @@ The runner fails a file that exits non-zero, that prints a `FAIL` line, or that 
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs typecheck, unit and integration tests in one job and build plus e2e in another, both on `windows-latest`, for every push to `main` and every pull request.
+`.github/workflows/ci.yml` runs two parallel jobs on `windows-latest` for every pull request targeting `master` and every push to `master`:
+
+- `Typecheck, Unit & Integration`: runs `pnpm typecheck`, `unit`, and `integration` tests.
+- `Build & E2E`: runs `pnpm build` and the `e2e` suite.
+
+To block merging pull requests when either job fails, enable GitHub branch protection (or a repository ruleset) on `master` requiring both `Typecheck, Unit & Integration` and `Build & E2E` status checks.
 
 ## Environment notes
 

@@ -54,18 +54,19 @@ export default {
     s = await state('Remove selected')
     check('Remove hidden information says what it applies to and what it will do', /3 pages/.test(s.applies ?? '') && /Removes the selected items/.test(s.note ?? ''), JSON.stringify(s))
 
-    // --- Redact ------------------------------------------------------------------------------------------------------------
-    await open({ leftPanel: 'redact', openForm: 'redact-find', mode: 'redact' })
-    s = await state('Find')
-    check('Find text and redact: off with the reason until there is something to find', s.disabled === true && /Type the word or phrase/.test(s.note ?? ''), JSON.stringify(s))
+    // --- Redact: Find is a section of the panel, with its reason beside the button ---------------------------------------------------------------
+    await app.run((id) => window.__studio.workspace.getState().patchView(id, { leftPanel: 'redact', openForm: 'redact-find', mode: 'redact', tool: 'select', workbench: 'protect' }), tab)
+    await app.waitFor((q) => !!document.querySelector(`${q} input[aria-label="Text to find"]`), dock)
+    await app.sleep(300)
+    const findState = () => app.run((q) => { const root = document.querySelector(q); const find = [...root.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Find'); return { disabled: find?.disabled, text: root.querySelector('section[aria-label="Find"]')?.textContent ?? '' } }, dock)
+    s = await findState()
+    check('Find: off with the reason until there is something to find', s.disabled === true && /Type the word or phrase/.test(s.text), JSON.stringify(s))
     await type(`${dock} input[aria-label="Text to find"]`, 'report')
-    s = await state('Find')
-    check('typing something turns it on and the line says where it looks', s.disabled === false && /every page/.test(s.note ?? ''), JSON.stringify(s))
-    const marksBlock = await app.run((q) => ({ group: !!document.querySelector(`${q} [role="group"][aria-label="Marks"] button`), hint: document.querySelector(`${q} section[aria-label="Marks"]`)?.textContent ?? '' }), dock)
-    check('the Marks block has its action as a labelled button, and no longer sends you to the toolbar for Find', marksBlock.group && !/toolbar/.test(marksBlock.hint), JSON.stringify(marksBlock))
-
-    await open({ leftPanel: 'redact', openForm: 'redact-apply', mode: 'redact' })
-    s = await state('Apply redactions')
-    check('Apply redactions with no marks is off and says to mark something first', s.disabled === true && /No marks yet/.test(s.note ?? ''), JSON.stringify(s))
+    s = await findState()
+    check('typing something turns it on and the section says where it looks', s.disabled === false && /every page/.test(s.text), JSON.stringify(s))
+    await app.run((id) => window.__studio.workspace.getState().patchView(id, { openForm: 'redact-review' }), tab)
+    await app.sleep(300)
+    const apply = await app.run((q) => [...document.querySelectorAll(`${q} button`)].find((b) => b.textContent.trim() === 'Apply redactions')?.disabled, dock)
+    check('Review marks: Apply redactions is off while nothing is marked', apply === true)
   }
 }

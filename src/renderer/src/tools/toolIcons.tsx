@@ -1,6 +1,6 @@
 import {
   ArrowExport20Regular,
-  ArrowSync20Regular,
+  DocumentPdf20Regular,
   Chat20Regular,
   FolderZip20Regular,
   DocumentAdd20Regular,
@@ -40,7 +40,7 @@ const ICONS: Record<string, React.ComponentType> = {
   'scan-ocr': ScanText20Regular,
   compress: FolderZip20Regular,
   standards: DocumentCheckmark20Regular,
-  'convert-to-pdf': ArrowSync20Regular
+  'convert-to-pdf': DocumentPdf20Regular
 }
 
 export const hasToolIcon = (id: string): boolean => id in ICONS

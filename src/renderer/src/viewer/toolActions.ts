@@ -1,6 +1,5 @@
 import { enterTool, setAreaTool } from '../store/actions'
 import { useWorkspace, type ViewState } from '../store/workspace'
-import { hasSignature, useSignatures } from './signatures'
 import { applyTextMarkup } from './selectionMarkup'
 import { isTextMarkupTool, type ToolId, type ToolMode } from './markupTools'
 
@@ -33,16 +32,20 @@ export function pickViewTool(tabId: string, action: ViewToolAction): void {
     return
   }
   const pan = action === 'pan'
+  // Select (V) puts everything away, panel pages included. In Prepare a form, Select is a tool inside the mode, so the mode and its panel stay.
+  const putAway = action === 'select' ? { leftPanel: null, openForm: null } : {}
   useWorkspace
     .getState()
-    .patchView(tabId, view.mode === 'form' ? { tool: 'select', panTool: pan, areaTool: null } : { mode: 'view', tool: 'select', panTool: pan, areaTool: null })
+    .patchView(tabId, view.mode === 'form' ? { tool: 'select', panTool: pan, areaTool: null } : { mode: 'view', tool: 'select', panTool: pan, areaTool: null, ...putAway })
+}
+
+/** Closes the panel the toolbar opened (a form or page of a tool's panel). The mode it belongs to, if any, ends with it. */
+export function closePanelPage(tabId: string): void {
+  useWorkspace.getState().patchView(tabId, { leftPanel: null, openForm: null })
 }
 
 export function pickPageTool(tabId: string, tool: ToolId, mode: Exclude<ToolMode, 'view'>): void {
-  if ((tool === 'fs-signature' || tool === 'fs-initials') && !hasSignature(tool === 'fs-signature' ? 'signature' : 'initials')) {
-    useSignatures.getState().openDialog(true, tool === 'fs-signature' ? 'signature' : 'initials')
-    return
-  }
+  // Sign and Initials arm like any other tool, saved or not: with nothing saved the panel offers to add one, and a click on the page asks.
   const view = useWorkspace.getState().views[tabId]
   // Choosing the tool that is already armed puts it away (there is no Done); with text selected it marks that text instead.
   const selecting = !(window.getSelection()?.isCollapsed ?? true)

@@ -195,9 +195,17 @@ function useShortcuts(): void {
         } else if (event.key === 'Escape' && views[activeTabId]?.search.open) {
           closeSearch(activeTabId)
         } else if (event.key === 'Escape' && views[activeTabId]?.tool !== 'select' && !isTypingTarget(event.target)) {
-          useWorkspace.getState().patchView(activeTabId, { tool: 'select' })
+          // Esc puts the tool away. Redact, Fill & sign, Edit and Measure are each one tool's mode, so the mode ends and its panel goes with it.
+          // In Edit, whatever is selected goes first.
+          const mode = views[activeTabId]?.mode
+          const own = mode === 'redact' || mode === 'fillsign' || mode === 'edit' || mode === 'measure' || mode === 'comment'
+          if (!(mode === 'edit' && clearSelection(activeTabId))) useWorkspace.getState().patchView(activeTabId, own ? { mode: 'view', tool: 'select', leftPanel: null, openForm: null } : { tool: 'select' })
         } else if (event.key === 'Escape' && !isTypingTarget(event.target) && clearSelection(activeTabId)) {
           // Esc puts away whatever is selected: an annotation, a picture or a form field.
+        } else if (event.key === 'Escape' && !isTypingTarget(event.target) && views[activeTabId]?.leftPanel && (views[activeTabId]?.mode === 'view' || views[activeTabId]?.mode === 'form')) {
+          // With nothing armed or selected, Esc puts away the panel page that is open (a form of Edit, Protect, Organize, Convert, Prepare a form).
+          // The modes that have a tool of their own (Edit, Measure, Redact, Fill & sign) end with that tool instead.
+          useWorkspace.getState().patchView(activeTabId, { leftPanel: null, openForm: null })
         } else if ((event.key === 'Delete' || event.key === 'Backspace') && !isTypingTarget(event.target)) {
           if (views[activeTabId]?.mode === 'form' && selectedWidgets(activeTabId)) {
             event.preventDefault()

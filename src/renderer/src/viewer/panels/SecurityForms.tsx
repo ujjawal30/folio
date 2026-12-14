@@ -1,23 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Input, makeStyles, Spinner, Text, tokens } from '@fluentui/react-components'
+import { Button, Input, makeStyles, ProgressBar, Spinner, Text, tokens } from '@fluentui/react-components'
+import { EyeOff20Regular, Search20Regular } from '@fluentui/react-icons'
 import { PdfPermissionFlag } from '@embedpdf/models'
 import type { HiddenInspection, HiddenOptions } from '../../engine/types'
-import { useMarkup } from '../../store/markup'
 import { isRestricted, PERMISSION_CHOICES, permissionSet } from '../../store/permissions'
 import { findTargets, markTargets, PATTERNS, type FindResult, type PatternId } from '../../store/redaction'
 import {
-  applyRedactionsTab,
   inspectHiddenTab,
   protectTab,
-  redactionMarks,
   removeHiddenTab,
   removeProtectionTab,
   unlockTab
 } from '../../store/security'
 import { useWorkspace } from '../../store/workspace'
 import { ALL_ALLOWED, DEFAULT_HIDDEN, HIDDEN_ROWS } from './securityRows'
-import { CheckOption, ChoiceList, FormSection, PropertyGrid, PropertyRow } from '../../ui/index'
-import { AppliesTo, plural as pluralOf, TaskForm } from './TaskForm'
+import { ActionButton, ActionGrid, CheckOption, ChoiceList, FormSection, PropertyGrid, PropertyRow } from '../../ui/index'
+import { AppliesTo, TaskForm } from './TaskForm'
 
 const useStyles = makeStyles({
   // Inputs have a width of their own; in a narrow panel they give way to the column.
@@ -241,9 +239,10 @@ export function SanitizeForm({ tabId }: { tabId: string }): React.JSX.Element {
   )
 }
 
-// --- Find text to redact ------------------------------------------------------
+// --- Find text to mark for redaction -------------------------------------------
 
-export function RedactFindForm({ tabId }: { tabId: string }): React.JSX.Element {
+/** Find and mark, inline in the Redact panel: what to find, one button that goes from Find to Mark all, and the places found. */
+export function RedactFindSection({ tabId }: { tabId: string }): React.JSX.Element {
   const styles = useStyles()
   const [kind, setKind] = useState<'text' | 'patterns'>('text')
   const [text, setText] = useState('')
@@ -292,22 +291,13 @@ export function RedactFindForm({ tabId }: { tabId: string }): React.JSX.Element 
       .getState()
       .notify(added > 0 ? 'info' : 'warning', added > 0 ? `Added ${added} redaction ${added === 1 ? 'mark' : 'marks'}. Review them, then apply the redactions.` : 'No marks were added. Try different text, or draw an area to mark by hand.')
     setResult(null)
-    // The marks are drawn in redact mode.
-    if (added > 0) useWorkspace.getState().patchView(tabId, { mode: 'redact', tool: 'select' })
   }
 
-  const hasHits = !!result && result.targets.length > 0
+  const hits = result ? result.targets.length : 0
+  const disabled = hits > 0 ? false : !ready
   return (
-    <TaskForm
-      applyLabel={hasHits ? `Mark all ${result.targets.length}` : 'Find'}
-      onApply={() => void (hasHits ? mark() : find())}
-      summary={hasHits ? 'Marking doesn’t remove anything yet. Apply the redactions to remove the marked content.' : 'Looks through every page.'}
-      disabledReason={kind === 'text' ? 'Type the word or phrase to find.' : 'Choose at least one kind of information.'}
-      disabled={hasHits ? false : !ready}
-      busy={hasHits ? marking : running}
-      progress={running ? progress : null}
-    >
-      <FormSection title="Find" last={!result}>
+    <>
+      <FormSection title="Find" description="Looks through every page. Marking doesn’t remove anything yet." last={!result}>
         <ChoiceList
           label="What to find"
           value={kind}
@@ -352,6 +342,20 @@ export function RedactFindForm({ tabId }: { tabId: string }): React.JSX.Element 
             }
           ]}
         />
+        <ActionGrid label="Find" columns={1}>
+          <ActionButton
+            label={running ? 'Finding…' : hits > 0 ? `Mark all ${hits}` : 'Find'}
+            icon={hits > 0 ? <EyeOff20Regular /> : <Search20Regular />}
+            disabled={disabled || running || marking}
+            onClick={() => void (hits > 0 ? mark() : find())}
+          />
+        </ActionGrid>
+        {running && <ProgressBar value={progress} />}
+        {disabled && !running && (
+          <Text size={200} className={styles.muted} role="status">
+            {kind === 'text' ? 'Type the word or phrase to find.' : 'Choose at least one kind of information.'}
+          </Text>
+        )}
       </FormSection>
       {result && (
         <FormSection title={result.targets.length === 0 ? 'No matches found' : `Found ${result.targets.length}${result.truncated ? ' or more' : ''} ${result.targets.length === 1 ? 'match' : 'matches'}`} last>
@@ -371,53 +375,6 @@ export function RedactFindForm({ tabId }: { tabId: string }): React.JSX.Element 
           )}
         </FormSection>
       )}
-    </TaskForm>
-  )
-}
-
-// --- Apply redactions ---------------------------------------------------------
-
-export function RedactApplyForm({ tabId }: { tabId: string }): React.JSX.Element {
-  const styles = useStyles()
-  const busy = useBusy(tabId)
-  useMarkup((s) => s.docs[tabId]) // re-read the marks when they change
-  const [hidden, setHidden] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const marks = redactionMarks(tabId)
-  const pages = new Set(marks.map((mark) => mark.pageIndex)).size
-
-  const apply = async (): Promise<void> => {
-    setError(null)
-    const result = await applyRedactionsTab(tabId, hidden ? DEFAULT_HIDDEN : undefined)
-    if (result.ok) useWorkspace.getState().patchView(tabId, { mode: 'view', tool: 'select' })
-    else setError(result.message)
-  }
-
-  return (
-    <TaskForm
-      applyLabel="Apply redactions"
-      onApply={() => void apply()}
-      disabled={marks.length === 0}
-      disabledReason="No marks yet. Mark text or an area first."
-      summary={`Permanently removes what is under ${pluralOf(marks.length, 'mark')} on ${pluralOf(pages, 'page')}.`}
-      busy={busy}
-      notices={[error ? { intent: 'danger', text: error } : null]}
-    >
-      <FormSection
-        title="Marks to apply"
-        description={
-          marks.length === 0
-            ? 'No marks yet. Mark text or areas with the redaction tools, or find text to mark.'
-            : `${marks.length} ${marks.length === 1 ? 'mark' : 'marks'} on ${pages} ${pages === 1 ? 'page' : 'pages'} will be applied. The text, parts of images and shapes under them are permanently removed, along with any comments, links and form fields they cover.`
-        }
-      >
-        <Text size={200} className={styles.muted}>
-          You can undo this until you save and close the file. After that, the removed content cannot be recovered.
-        </Text>
-      </FormSection>
-      <FormSection last>
-        <CheckOption label="Also remove hidden information" description="Document information, metadata, attachments, comments and scripts." checked={hidden} onChange={setHidden} />
-      </FormSection>
-    </TaskForm>
+    </>
   )
 }

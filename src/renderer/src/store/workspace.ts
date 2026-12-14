@@ -433,17 +433,19 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       if (panel === undefined) {
         if (patch.mode !== undefined && patch.mode !== view.mode && MODE_PANEL[patch.mode]) panel = MODE_PANEL[patch.mode]
         else if (patch.organize === true && !view.organize) panel = ORGANIZE_PANEL
-        // Starting a mode that has no panel (Annotate's tools, Fill & Sign) while another mode's panel is still open: that panel
-        // is about the old mode and would sit there with nothing to show, so it closes.
-        else if (patch.mode !== undefined && patch.mode !== 'view' && patch.mode !== view.mode && !MODE_PANEL[patch.mode] && view.leftPanel && Object.values(MODE_PANEL).includes(view.leftPanel)) {
+        // Starting a mode that has no panel (Annotate's tools) while a panel is still open: a tool and a panel page are never on
+        // together, so the panel (and the Organize grid) closes.
+        else if (patch.mode !== undefined && patch.mode !== 'view' && patch.mode !== view.mode && !MODE_PANEL[patch.mode] && view.leftPanel) {
           next.leftPanel = null
           next.openForm = null
+          if (patch.organize === undefined) next.organize = false
         }
         if (panel !== undefined) next.leftPanel = panel
       }
       if (panel !== undefined) {
         const owner = MODE_PANEL[view.mode]
-        if (patch.mode === undefined && owner && panel !== owner) {
+        // Opening a panel page ends the tool that was armed (a mode's own panel is the tool's, so it does not).
+        if (patch.mode === undefined && (owner ? panel !== owner : !!panel && view.mode === 'comment' && view.tool !== 'select')) {
           next.mode = 'view'
           next.tool = 'select'
         }

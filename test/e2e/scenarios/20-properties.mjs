@@ -73,7 +73,7 @@ export default {
     await app.run((s) => document.querySelector(`${s} button[aria-label="Close panel"], ${s} button[aria-label^="Close "]`).click(), dock)
     await app.sleep(300)
     v = await view()
-    check('closing the tool\'s page puts the tool away: Select, same mode, and no dock left behind', v.tool === 'select' && v.mode === 'comment' && !(await exists(dock)), JSON.stringify(v))
+    check('closing the tool\'s page puts the tool away: Select, nothing armed, and no dock left behind', v.tool === 'select' && v.mode === 'view' && !(await exists(dock)), JSON.stringify(v))
     // Select after Pen leaves no dock either (no "document details" page where the tool's page was).
     await app.run((id) => window.__studio.actions.enterTool(id, 'comment', 'pen'), tab)
     await app.waitFor((s) => !!document.querySelector(`${s} [data-inspector="tool"]`), dock)

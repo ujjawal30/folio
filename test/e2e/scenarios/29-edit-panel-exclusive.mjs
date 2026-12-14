@@ -40,6 +40,8 @@ export default {
     await press('form:header-footer')
     let now = await state()
     check('Header and footer shows its form and no text formatting', now.titles.some((t) => /Header and footer/.test(t)) && !now.format && !now.hint, JSON.stringify(now))
+    // A form ends the Edit tool (one thing is on at a time), so the tool is chosen again to click text; that puts the form away.
+    await press('command:edit.text')
     await clickFirstBlock()
     now = await state()
     check('clicking a text block then shows Format text only', now.format && now.font && !now.titles.some((t) => /Header and footer|Watermark/.test(t)), JSON.stringify(now))
@@ -53,6 +55,7 @@ export default {
 
     // With a form open and no selection, the "click text" hint must not sit beside it.
     check('the "click text" hint is not shown beside a form', !now.hint, JSON.stringify(now))
+    await press('command:edit.text')
     await clickFirstBlock()
     now = await state()
     check('clicking text again returns to Format text', now.format && !now.titles.some((t) => /Watermark/.test(t)), JSON.stringify(now))

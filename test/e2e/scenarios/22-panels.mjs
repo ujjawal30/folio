@@ -45,7 +45,6 @@ export default {
       ['Header and footer', 'edit', 'form:header-footer', 'Header and footer', 'Add header and footer'],
       ['Watermark', 'edit', 'form:watermark', 'Watermark', 'Add watermark'],
       ['Bates numbering', 'edit', 'form:bates', 'Bates numbering', 'Add Bates numbers'],
-      ['Stamps', 'annotate', 'command:tool.stamp', 'Stamps', null]
     ]
     const problems = []
     for (const [label, wb, key, title, control] of cases) {

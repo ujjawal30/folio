@@ -15,7 +15,7 @@ const PANEL_PAGES = [
   ['protect', 'command:protect.password'], ['protect', 'command:protect.sanitize'],
   ['pages', 'command:pages.organize'],
   ['convert', 'command:tool.export'], ['convert', 'command:save.reduced'],
-  ['annotate', 'command:tool.stamp'],
+  ['annotate', 'tool:stamp'],
   ['forms', 'command:tool.prepare-form', true]
 ]
 
@@ -45,10 +45,17 @@ export default {
       await app.sleep(500)
     }
     // The Fill tools after Type text sit in a menu (a split button); they are armed through the store, and the button that shows then is the main one.
-    const IN_MENU = new Set(['tool:fs-check', 'tool:fs-cross', 'tool:fs-dot', 'tool:fs-rect', 'tool:fs-line', 'tool:fs-date'])
+    const IN_MENU = { 'tool:stamp': 'comment' }
+    for (const t of ['fs-check', 'fs-cross', 'fs-dot', 'fs-rect', 'fs-line', 'fs-date']) IN_MENU[`tool:${t}`] = 'fillsign'
+    const MODE_OF = (k) => (k.startsWith('tool:fs-') ? 'fillsign' : k.startsWith('tool:redact') ? 'redact' : 'comment')
+    // Tools are armed through the store here (a split button shows only one of its tools, and which one depends on what was used last).
+    const armTool = async (k) => {
+      await app.run((a) => window.__studio.actions.enterMode(a.tab, a.mode, a.tool), { tab, mode: MODE_OF(k), tool: k.slice(5) })
+      await app.sleep(500)
+    }
     const arm = async (k) => {
-      if (!IN_MENU.has(k)) return press(k)
-      await app.run((a) => window.__studio.actions.enterMode(a.tab, 'fillsign', a.tool), { tab, tool: k.slice(5) })
+      if (!IN_MENU[k]) return press(k)
+      await app.run((a) => window.__studio.actions.enterMode(a.tab, a.mode, a.tool), { tab, mode: IN_MENU[k], tool: k.slice(5) })
       await app.sleep(500)
     }
     const key = (k) => app.run((x) => document.dispatchEvent(new KeyboardEvent('keydown', { key: x, bubbles: true })), k)
@@ -90,6 +97,29 @@ export default {
     check('V puts the page away (in Prepare a form Select is a tool inside the mode, so the panel stays)', bad.v.length === 0, bad.v.join('\n'))
     check('Esc puts the page away, Prepare a form included', bad.esc.length === 0, bad.esc.join('\n'))
     check('closing the panel puts the page away', bad.close.length === 0, bad.close.join('\n'))
+    // Fix 3: a tool and a panel page are never on together. From each one to each other one of the same toolbar, only the last is lit.
+    const GROUPS = [
+      ['edit', ['command:edit.text', 'command:edit.addText', 'form:header-footer', 'form:watermark']],
+      ['forms', ['tool:fs-text', 'tool:fs-signature', 'tool:fs-date', 'command:tool.prepare-form']],
+      ['annotate', ['tool:note', 'command:measure.distance', 'tool:stamp', 'tool:highlight']],
+      ['protect', ['tool:redact-text', 'command:redact.find', 'command:protect.password', 'command:protect.sanitize']],
+      ['convert', ['command:tool.export', 'command:save.reduced']]
+    ]
+    const many = []
+    for (const [mode, entries] of GROUPS) {
+      for (const a of entries) {
+        for (const b of entries) {
+          if (a === b) continue
+          await reset(mode)
+          await (a.startsWith('tool:') ? armTool(a) : arm(a))
+          await (b.startsWith('tool:') ? armTool(b) : arm(b))
+          const s = await snap()
+          if (!(s.lit.length === 1 && s.lit[0] === b)) many.push(`${a} then ${b}: lit ${JSON.stringify(s.lit)} (mode ${s.mode}, tool ${s.tool}, panel ${s.left})`)
+        }
+      }
+    }
+    check('choosing one tool or page after another leaves only the last one lit', many.length === 0, many.join('\n'))
+
     // Esc in Edit: what is selected goes first, then the tool (and with it the mode and the panel)
     await reset('edit')
     await app.run((id) => {

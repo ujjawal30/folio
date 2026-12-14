@@ -60,7 +60,7 @@ export const MODES: WorkbenchMode[] = [
       {
         id: 'draw',
         label: 'Draw',
-        entries: [pageTool('pen', 'Pen'), pageTool('line', 'Line'), pageTool('arrow', 'Arrow'), pageTool('rectangle', 'Rectangle'), pageTool('ellipse', 'Ellipse'), pageTool('stamp', 'Stamps'), cmd('tool.stamp')]
+        entries: [pageTool('pen', 'Pen'), pageTool('line', 'Line'), pageTool('arrow', 'Arrow'), pageTool('rectangle', 'Rectangle'), pageTool('ellipse', 'Ellipse'), pageTool('stamp', 'Stamps')]
       },
       { id: 'measure', label: 'Measure', entries: [cmd('measure.distance'), cmd('measure.perimeter'), cmd('measure.area')] },
       { id: 'review', label: 'Review', entries: [cmd('tool.compare')] }

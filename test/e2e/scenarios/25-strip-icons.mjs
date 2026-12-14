@@ -80,8 +80,7 @@ export default {
       ['convert', 'command:tool.export'],
       ['forms', 'tool:fs-text'],
       ['forms', 'tool:fs-signature'],
-      ['forms', 'tool:fs-initials'],
-      ['annotate', 'command:tool.stamp']
+      ['forms', 'tool:fs-initials']
     ]
     const lit = []
     for (const [mode, key] of starts) {

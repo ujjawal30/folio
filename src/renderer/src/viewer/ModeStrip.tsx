@@ -166,7 +166,7 @@ export function activateEntry(tabId: string, entry: ModeEntry, ctx: CommandConte
       void commitText().then((done) => {
         if (!done) return
         clearObjectSelection()
-        useWorkspace.getState().patchView(tabId, { leftPanel: 'edit', openForm: entry.form, readMode: false })
+        useWorkspace.getState().patchView(tabId, { mode: 'view', tool: 'select', leftPanel: 'edit', openForm: entry.form, readMode: false })
       })
       break
   }

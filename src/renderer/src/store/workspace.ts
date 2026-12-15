@@ -138,6 +138,8 @@ export interface ViewState {
   back: ViewSpot[]
   /** Keep the chosen palette tool after placing something, instead of going back to Select. */
   pinTool: boolean
+  /** The Inspector was opened by placing something (not by the Details button): it shows that item and goes when the item is let go. */
+  inspectSelection: boolean
   /** The Pan tool: dragging the page scrolls it. */
   panTool: boolean
   /** Read mode: only the document, with the bars and panels hidden. */
@@ -256,6 +258,7 @@ const newView = (): ViewState => {
   back: [],
   rightPanel: null,
   pinTool: false,
+  inspectSelection: false,
   panTool: false,
   readMode: false,
   workbench: 'read',

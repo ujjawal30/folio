@@ -42,6 +42,7 @@ export async function setWorkbench(tabId: string, id: WorkbenchModeId): Promise<
   if (view.mode === 'edit' && !(await commitText())) return
   useWorkspace.getState().patchView(tabId, {
     workbench: id,
+    ...(view.inspectSelection ? { inspectorOpen: false, inspectSelection: false } : {}),
     mode: 'view',
     tool: 'select',
     panTool: false,

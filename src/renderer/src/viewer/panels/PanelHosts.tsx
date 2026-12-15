@@ -76,12 +76,12 @@ export function LeftPanelHost({ tabId }: { tabId: string }): React.JSX.Element |
     return (
       <ToolPanel
         key="esign"
-        tool={asPanel('fill-sign', SIGN_TITLES[armed] ?? 'Fill and sign', { panel: [] })}
+        tool={asPanel('fill-sign', SIGN_TITLES[armed] ?? (armed === 'select' ? (openForm === 'fs-initials' ? 'Initials' : 'Sign') : 'Fill and sign'), { panel: [] })}
         onClose={close}
         intro={
           <>
             <ArmedToolSettings tabId={tabId} />
-            {(armed === 'fs-signature' || armed === 'fs-initials') && <SignatureList tabId={tabId} hasDocument />}
+            {(armed === 'fs-signature' || armed === 'fs-initials' || armed === 'select') && <SignatureList tabId={tabId} hasDocument />}
           </>
         }
       />

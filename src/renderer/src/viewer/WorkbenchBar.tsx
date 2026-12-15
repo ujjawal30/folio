@@ -211,11 +211,10 @@ export function WorkbenchBar({ tabId }: { tabId: string }): React.JSX.Element | 
             icon={<PanelRight20Regular />}
             aria-label="Side panel"
             aria-pressed={dockOpen}
-            onClick={() => patchView(tabId, dockOpen ? { leftPanel: null, inspectorOpen: false, ...(toolDock ? { tool: 'select' as const } : {}) } : { inspectorOpen: true })}
+            onClick={() => patchView(tabId, dockOpen ? { leftPanel: null, inspectorOpen: false, inspectSelection: false, ...(toolDock ? { tool: 'select' as const } : {}) } : { inspectorOpen: true, inspectSelection: false })}
           />
         </Tooltip>
       </div>
     </div>
   )
 }
-

@@ -1,12 +1,13 @@
 import { getEngine } from '../engine/pdfiumEngine'
 import type { PageRect, TextBlock } from '../engine/types'
+import { contentVersion } from '../store/pageContent'
 import { corners } from './affine'
 
 // Blocks are read once per page and kept until the document is replaced (a new document id).
 const cache = new Map<string, Promise<TextBlock[]>>()
 
 export function loadBlocks(docId: number, page: number): Promise<TextBlock[]> {
-  const key = `${docId}:${page}`
+  const key = `${docId}:${page}:${contentVersion(docId, page)}`
   const hit = cache.get(key)
   if (hit) return hit
   const promise = getEngine().getTextBlocks(docId, page)

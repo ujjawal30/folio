@@ -1,3 +1,5 @@
+import { forgetDirty } from './paint'
+
 /**
  * A small LRU of rendered page bitmaps so scrolling back to a page is instant.
  * The budget is in pixels (4 bytes each) rather than entries.
@@ -38,6 +40,7 @@ export function cacheBitmap(key: string, bitmap: ImageBitmap): void {
 }
 
 export function evictDocument(docId: number): void {
+  forgetDirty(docId)
   const prefix = `${docId}:`
   for (const [key, bitmap] of [...cache]) {
     if (key.startsWith(prefix)) drop(key, bitmap)

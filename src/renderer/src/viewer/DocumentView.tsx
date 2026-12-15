@@ -385,6 +385,9 @@ export function DocumentView({ tabId }: { tabId: string }): React.JSX.Element | 
         width={info.pages[index].width * scale}
         height={info.pages[index].height * scale}
         revision={revisions?.[index] ?? 0}
+        pageSize={info.pages[index]}
+        partial={!info.rotated[index]}
+        main
         turn={turn}
         style={{
           top: layout.offsets[index],

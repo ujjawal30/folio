@@ -1,9 +1,13 @@
 import { getEngine } from '../engine/pdfiumEngine'
-import type { PageRect, PageShape } from '../engine/types'
+import type { LiveFill, PageRect, PageShape } from '../engine/types'
 import type { ToolId, ToolStyle } from '../viewer/markupTools'
 import { dataUrlToBytes } from '../viewer/signatures'
 import { engineFont, fontMetrics, layoutText, resolveFont } from '../viewer/textFonts'
+import { padBox, type DirtyBox } from '../viewer/paint'
+import { pushHistory } from './edits'
 import { useImageEdit } from './imageedit'
+import { repaintPage } from './markup'
+import { pageContentChanged } from './pageContent'
 import { runChange } from './pages'
 import { guard } from './permissions'
 import { useWorkspace } from './workspace'
@@ -30,6 +34,38 @@ async function put(tabId: string, label: string, page: number, make: (source: { 
   return true
 }
 
+/**
+ * Puts Fill & Sign content straight onto the open document: no file is saved, rebuilt and opened again, so it costs what the
+ * content costs, not what the file's size costs, and only the part of the page it touches is drawn again. Undo takes it off the page
+ * the same way (the history step knows how many page objects went on).
+ */
+async function putLive(tabId: string, label: string, page: number, fill: LiveFill, box: DirtyBox, prepare?: () => void): Promise<boolean> {
+  if (!guard(tabId, 'forms')) return false
+  const info = useWorkspace.getState().documents[tabId]
+  if (!info) return false
+  if (info.rotated[page]) {
+    useWorkspace.getState().notify('warning', `Page ${page + 1} is rotated, so ${label.toLowerCase()} can’t be added to it yet.`)
+    return false
+  }
+  if (useWorkspace.getState().views[tabId]?.busy) {
+    useWorkspace.getState().notify('error', `Couldn’t ${label.toLowerCase()}. Try again. (Folio is still working on this document. Try again in a moment.)`)
+    return false
+  }
+  try {
+    const { added } = await getEngine().fillLive(info.engineId, fill)
+    if (added === 0) throw new Error('Nothing was added to the page.')
+    pushHistory(tabId, { kind: 'live', page, label, fill, added, box })
+    // What reads the page (its text, pictures, objects) reads it again; the picture is drawn again where it changed.
+    prepare?.()
+    pageContentChanged(info.engineId, page)
+    repaintPage(tabId, page, box)
+    return true
+  } catch (error) {
+    useWorkspace.getState().notify('error', `Couldn’t ${label.toLowerCase()}. Try again. (${plain(error instanceof Error ? error.message : String(error))})`)
+    return false
+  }
+}
+
 /** Types text (or a date) onto the page, wrapped to the box it was typed in. */
 export function addFillText(tabId: string, page: number, area: { x: number; y: number; width: number }, text: string, style: ToolStyle, label = 'Add text'): Promise<boolean> {
   const font = resolveFont({ family: 'std:Helvetica', bold: false, italic: false }, new Map())
@@ -39,9 +75,17 @@ export function addFillText(tabId: string, page: number, area: { x: number; y: n
   // The first baseline, with the line's box starting at the top of the area.
   const baseline = area.y + (pitch - (metrics.ascent + metrics.descent) * size) / 2 + metrics.ascent * size
   const lines = layoutText(text, { font, size, left: area.x, width: area.width, align: 'left', pitch, baseline })
-  return put(tabId, label, page, (source) =>
-    getEngine()
-      .editText(source, [
+  const left = Math.min(area.x, ...lines.map((line) => line.x))
+  const right = Math.max(area.x + area.width, ...lines.map((line) => line.x + line.width))
+  const top = Math.min(...lines.map((line) => line.baseline)) - size * 1.2
+  const bottom = Math.max(...lines.map((line) => line.baseline)) + size * 0.5
+  return putLive(
+    tabId,
+    label,
+    page,
+    {
+      kind: 'text',
+      edits: [
         {
           page,
           remove: [],
@@ -55,8 +99,9 @@ export function addFillText(tabId: string, page: number, area: { x: number; y: n
           color: colorOf(style.color),
           underline: false
         }
-      ])
-      .then((result) => result.data)
+      ]
+    },
+    padBox({ x: left, y: top, width: right - left, height: bottom - top }, 6)
   )
 }
 
@@ -116,9 +161,15 @@ const MARK_LABEL: Partial<Record<ToolId, string>> = {
 /** Draws a check mark, cross, dot, rectangle or line where the page was clicked. */
 export async function addFillMark(tabId: string, page: number, tool: ToolId, at: { x: number; y: number }, style: ToolStyle): Promise<boolean> {
   const shapes = markShapes(tool, at, style)
-  const ok = await put(tabId, MARK_LABEL[tool] ?? 'Add mark', page, (source) => getEngine().addShapes(source, page, shapes))
-  if (ok) selectNew(tabId, page, shapes)
-  return ok
+  return putLive(tabId, MARK_LABEL[tool] ?? 'Add mark', page, { kind: 'shapes', page, shapes }, shapesBox(shapes), () => selectNew(tabId, page, shapes))
+}
+
+/** The box round some shapes, with room for their strokes and anti-aliasing. */
+function shapesBox(shapes: PageShape[]): DirtyBox {
+  const xs = shapes.flatMap((shape) => shape.points.map((p) => p.x))
+  const ys = shapes.flatMap((shape) => shape.points.map((p) => p.y))
+  const pad = Math.max(...shapes.map((shape) => shape.width)) / 2 + 6
+  return { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad, width: Math.max(...xs) - Math.min(...xs) + 2 * pad, height: Math.max(...ys) - Math.min(...ys) + 2 * pad }
 }
 
 /** The box round some shapes (with room for their strokes), which is how the new piece is found again to be selected. */
@@ -132,9 +183,14 @@ function selectNew(tabId: string, page: number, shapes: PageShape[]): void {
 
 /** Puts a signature or initials (a PNG with a clear background) on the page as a picture filling `rect`. */
 export async function addSignaturePicture(tabId: string, page: number, rect: PageRect, dataUrl: string, label = 'Add signature'): Promise<boolean> {
-  const ok = await put(tabId, label, page, (source) => getEngine().addImage(source, { page, rect, data: dataUrlToBytes(dataUrl), format: 'png', tagged: true }))
-  if (ok) useImageEdit.setState({ pending: { tabId, page, rect } })
-  return ok
+  return putLive(
+    tabId,
+    label,
+    page,
+    { kind: 'picture', image: { page, rect, data: dataUrlToBytes(dataUrl), format: 'png', tagged: true } },
+    padBox(rect, 6),
+    () => useImageEdit.setState({ pending: { tabId, page, rect } })
+  )
 }
 
 /** Takes the picture in `rect` off the page (a signature being cleared or replaced). */

@@ -3,6 +3,10 @@ import { getEngine } from '../engine/pdfiumEngine'
 import type { PageRect } from '../engine/types'
 import { enterMode } from './actions'
 import { runChange } from './pages'
+import { pushHistory } from './edits'
+import { repaintPage } from './markup'
+import { pageContentChanged } from './pageContent'
+import { padBox, type DirtyBox } from '../viewer/paint'
 import { useObjectEdit } from './objectedit'
 import { guard } from './permissions'
 import { useWorkspace } from './workspace'
@@ -35,9 +39,51 @@ export const useImageEdit = create<ImageEditStore>((set) => ({
 export const sameRect = (a: PageRect, b: PageRect, tolerance = 1.5): boolean =>
   Math.abs(a.x - b.x) <= tolerance && Math.abs(a.y - b.y) <= tolerance && Math.abs(a.width - b.width) <= tolerance && Math.abs(a.height - b.height) <= tolerance
 
+/** The part of the page a picture covers however it is turned, with a margin. */
+function pictureBox(rect: PageRect): DirtyBox {
+  const reach = Math.hypot(rect.width, rect.height) / 2
+  const cx = rect.x + rect.width / 2
+  const cy = rect.y + rect.height / 2
+  return padBox({ x: cx - reach, y: cy - reach, width: 2 * reach, height: 2 * reach }, 6)
+}
+
+/** Moves, resizes or turns a picture on the open document itself, as one undo step. Resolves to false when it could not. */
+async function movePictureLive(image: SelectedImage & { rect: PageRect & { angle?: number } }, to: PageRect & { angle?: number }): Promise<boolean> {
+  const info = useWorkspace.getState().documents[image.tabId]
+  if (!info) return false
+  const from = { x: image.rect.x, y: image.rect.y, width: image.rect.width, height: image.rect.height }
+  const forward = { page: image.page, from, to }
+  const back = { page: image.page, from: { x: to.x, y: to.y, width: to.width, height: to.height }, to: { ...from, angle: image.rect.angle ?? 0 } }
+  try {
+    const result = await getEngine().editImagesLive(info.engineId, [forward])
+    for (const note of result.notes) useWorkspace.getState().notify('warning', note)
+    pushHistory(image.tabId, { kind: 'picture', page: image.page, label: 'Edit image', forward, back, box: unionPictureBox(image.rect, to) })
+    pageContentChanged(info.engineId, image.page)
+    repaintPage(image.tabId, image.page, unionPictureBox(image.rect, to))
+    useImageEdit.setState({ selected: { ...image, rect: to } })
+    return true
+  } catch (error) {
+    // The editor drew the picture where it was dropped; read the page again so it shows where the picture really is.
+    pageContentChanged(info.engineId, image.page)
+    useWorkspace.getState().notify('error', `Couldn’t change the image. Try again. (${(error instanceof Error ? error.message : String(error)).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')})`)
+    return false
+  }
+}
+
+function unionPictureBox(a: PageRect, b: PageRect): DirtyBox {
+  const first = pictureBox(a)
+  const second = pictureBox(b)
+  const x = Math.min(first.x, second.x)
+  const y = Math.min(first.y, second.y)
+  return { x, y, width: Math.max(first.x + first.width, second.x + second.width) - x, height: Math.max(first.y + first.height, second.y + second.height) - y }
+}
+
 /** Moves or resizes (`to`) or deletes (null) a picture, as one undo step. */
 export async function editPicture(image: SelectedImage, to: (PageRect & { angle?: number }) | null): Promise<boolean> {
   if (!guard(image.tabId, 'modify')) return false
+  const info = useWorkspace.getState().documents[image.tabId]
+  // A move, resize or turn is made on the open document itself (taking a picture off needs its pixels back for undo, so that rebuilds the file).
+  if (to && info && !info.rotated[image.page]) return movePictureLive(image as SelectedImage & { rect: PageRect & { angle?: number } }, to)
   useImageEdit.setState({ busy: true })
   let notes: string[] = []
   try {

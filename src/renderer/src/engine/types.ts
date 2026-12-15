@@ -592,6 +592,20 @@ export interface ExportReport {
   images: number
 }
 
+/** A box of a rendered page in pixels from its top-left corner, at the width the page is shown. */
+export interface PixelRegion {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Fill & Sign content put straight onto a page of the open document, with no file rebuilt. */
+export type LiveFill =
+  | { kind: 'shapes'; page: number; shapes: PageShape[] }
+  | { kind: 'text'; edits: TextEdit[] }
+  | { kind: 'picture'; image: NewImage }
+
 export interface RenderJob {
   promise: Promise<ImageBitmap>
   /** Drops the job if it has not started; rejects `promise` with an AbortError. */
@@ -615,6 +629,17 @@ export interface IPdfEngine {
    * run first (0 = visible page, 1 = thumbnail).
    */
   renderPage(docId: number, pageIndex: number, widthPx: number, priority?: number): RenderJob
+  /**
+   * Renders only `region` of a page that is `widthPx` pixels wide, so a small edit repaints a small area. The page must not be turned
+   * (a /Rotate entry); the picture is exactly the pixels a whole-page render would give there.
+   */
+  renderRegion(docId: number, pageIndex: number, widthPx: number, region: PixelRegion, priority?: number): RenderJob
+  /** Puts Fill & Sign content onto a page of the open document itself. Resolves to the page and how many page objects were added. */
+  fillLive(docId: number, fill: LiveFill): Promise<{ page: number; added: number }>
+  /** Moves, resizes or turns pictures of the open document itself (no file is rebuilt). Rejects when nothing could be changed. */
+  editImagesLive(docId: number, edits: ImageEdit[]): Promise<{ edited: number; notes: string[] }>
+  /** Takes away the last `count` page objects of a page (what `fillLive` added), for undo. */
+  dropLastObjects(docId: number, page: number, count: number): Promise<void>
   /** Text of one page, grouped into lines, for selection and copying. */
   getPageText(docId: number, pageIndex: number): Promise<TextLine[]>
   /** The text of one page as blocks (paragraphs, headings, labels) with their font, size, colour and alignment, for the text editor. */

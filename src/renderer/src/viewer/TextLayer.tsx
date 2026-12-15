@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { makeStyles } from '@fluentui/react-components'
 import { getEngine } from '../engine/pdfiumEngine'
+import { contentVersion, usePageContentVersion } from '../store/pageContent'
 import type { TextLine } from '../engine/types'
 
 const useStyles = makeStyles({
@@ -28,7 +29,7 @@ const MAX_CACHED_PAGES = 200
 const cache = new Map<string, Promise<TextLine[]>>()
 
 export function loadLines(docId: number, pageIndex: number): Promise<TextLine[]> {
-  const key = `${docId}:${pageIndex}`
+  const key = `${docId}:${pageIndex}:${contentVersion(docId, pageIndex)}`
   const hit = cache.get(key)
   if (hit) {
     cache.delete(key)
@@ -74,6 +75,8 @@ interface TextLayerProps {
 export function TextLayer({ docId, pageIndex, scale, allowCopy = true }: TextLayerProps): React.JSX.Element {
   const styles = useStyles()
   const [lines, setLines] = useState<TextLine[]>([])
+  // Text put onto the page in place (Fill & Sign) is read again.
+  const version = usePageContentVersion(docId, pageIndex)
 
   useEffect(() => {
     let current = true
@@ -84,7 +87,7 @@ export function TextLayer({ docId, pageIndex, scale, allowCopy = true }: TextLay
     return () => {
       current = false
     }
-  }, [docId, pageIndex])
+  }, [docId, pageIndex, version])
 
   const spans = useMemo(
     () =>

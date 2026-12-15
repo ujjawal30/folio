@@ -24,6 +24,7 @@ import * as content from './store/content'
 import * as convert from './store/convert'
 import * as exportStore from './store/export'
 import * as edits from './store/edits'
+import * as fillsign from './store/fillsign'
 import * as ocr from './store/ocr'
 import * as scan from './store/scan'
 import * as redaction from './store/redaction'
@@ -53,7 +54,7 @@ import * as paletteShortcuts from './palette/shortcuts'
 
 // Test harness hook: lets automated runs drive the engine and store (FOLIO_TEST=1 only).
 if (window.api.testMode) {
-  Object.assign(window, { __studio: { engine: getEngine(), workspace: useWorkspace, markup: useMarkup, actions, edits, pages, security, redaction, compress, ocr, scan, convert, exportStore, compare, pdfa, signing, textedit, textFonts, imageedit, objectedit, content, formauthor, measure, outline, commands, signatureStore, frame, menus, modes, commandIcons, sharedTools, annotationFactory, markupFns, tabsStore, sessionStore, paletteStore, paletteItems, paletteShortcuts, activityStore, errorsStore, preferencesStore, shortcutOverrides, quickActionsStore, updatesStore, uiSpecimen } })
+  Object.assign(window, { __studio: { engine: getEngine(), workspace: useWorkspace, markup: useMarkup, actions, edits, fillsign, pages, security, redaction, compress, ocr, scan, convert, exportStore, compare, pdfa, signing, textedit, textFonts, imageedit, objectedit, content, formauthor, measure, outline, commands, signatureStore, frame, menus, modes, commandIcons, sharedTools, annotationFactory, markupFns, tabsStore, sessionStore, paletteStore, paletteItems, paletteShortcuts, activityStore, errorsStore, preferencesStore, shortcutOverrides, quickActionsStore, updatesStore, uiSpecimen } })
 }
 
 initDensity()

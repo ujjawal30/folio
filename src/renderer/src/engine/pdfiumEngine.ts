@@ -20,6 +20,8 @@ import {
   type NewFormField,
   type FormFieldRef,
   type PageShape,
+  type PixelRegion,
+  type LiveFill,
   type PageImage,
   type AttachmentInfo,
   type AttachmentChange,
@@ -126,6 +128,26 @@ class PdfiumEngine implements IPdfEngine {
       promise: job.promise.then((result) => result.bitmap),
       cancel: () => job.cancel('Render')
     }
+  }
+
+  renderRegion(docId: number, pageIndex: number, widthPx: number, region: PixelRegion, priority = -1): RenderJob {
+    const job = this.request<{ bitmap: ImageBitmap }>((id) => ({ id, type: 'render', docId, pageIndex, width: widthPx, priority, region }))
+    return {
+      promise: job.promise.then((result) => result.bitmap),
+      cancel: () => job.cancel('Render')
+    }
+  }
+
+  fillLive(docId: number, fill: LiveFill): Promise<{ page: number; added: number }> {
+    return this.request<{ page: number; added: number }>((id) => ({ id, type: 'fillLive', docId, fill })).promise
+  }
+
+  editImagesLive(docId: number, edits: ImageEdit[]): Promise<{ edited: number; notes: string[] }> {
+    return this.request<{ edited: number; notes: string[] }>((id) => ({ id, type: 'editImagesLive', docId, edits })).promise
+  }
+
+  async dropLastObjects(docId: number, page: number, count: number): Promise<void> {
+    await this.request<null>((id) => ({ id, type: 'dropObjects', docId, page, count })).promise
   }
 
   async getPageText(docId: number, pageIndex: number): Promise<TextLine[]> {

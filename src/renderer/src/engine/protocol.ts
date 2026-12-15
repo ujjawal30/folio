@@ -31,11 +31,15 @@ import type {
   RedactOptions,
   SearchResult,
   SecurityInfo,
+  PixelRegion, LiveFill,
   TextLine, TextBlock, StampTextOptions, ImageEdit, ObjectEdit, PageObject, NewImage, PageRect, PageLink, NewLink, NewButton, NewFormField, FormFieldRef, PageShape, PageImage, AttachmentInfo, AttachmentChange, BackgroundOptions } from './types'
 
 export type WorkerRequest =
   | { id: number; type: 'open'; data: ArrayBuffer; password: string }
-  | { id: number; type: 'render'; docId: number; pageIndex: number; width: number; priority: number }
+  | { id: number; type: 'render'; docId: number; pageIndex: number; width: number; priority: number; region?: PixelRegion }
+  | { id: number; type: 'fillLive'; docId: number; fill: LiveFill }
+  | { id: number; type: 'editImagesLive'; docId: number; edits: ImageEdit[] }
+  | { id: number; type: 'dropObjects'; docId: number; page: number; count: number }
   | { id: number; type: 'text'; docId: number; pageIndex: number }
   | { id: number; type: 'blocks'; docId: number; pageIndex: number }
   | { id: number; type: 'artifactPages'; docId: number; artifactId: string }
@@ -119,6 +123,8 @@ export type WorkerResult =
   | { widgets: PdfWidgetAnnoObject[] }
   | { outline: OutlineItem[] }
   | { annotationId: string }
+  | { page: number; added: number }
+  | { edited: number; notes: string[] }
   | { ok: boolean }
   | { data: ArrayBuffer }
   | { data: ArrayBuffer; report: CleanReport }

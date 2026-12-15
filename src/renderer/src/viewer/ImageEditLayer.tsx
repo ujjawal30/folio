@@ -6,6 +6,7 @@ import type { PageImage, PageRect } from '../engine/types'
 import { addSignaturePicture, removeSignaturePicture } from '../store/fillsign'
 import { editPicture, sameRect, useImageEdit } from '../store/imageedit'
 import { useMarkup } from '../store/markup'
+import { contentVersion, usePageContentVersion } from '../store/pageContent'
 import { useWorkspace } from '../store/workspace'
 import type { Frame } from './affine'
 import { draggedFrame, GRIPS, type Grip } from './frameDrag'
@@ -33,7 +34,7 @@ const useStyles = makeStyles({
 // Pictures are read once per page and kept until the document is replaced (a new document id).
 const cache = new Map<string, Promise<PageImage[]>>()
 function loadImages(docId: number, page: number): Promise<PageImage[]> {
-  const key = `${docId}:${page}`
+  const key = `${docId}:${page}:${contentVersion(docId, page)}`
   const hit = cache.get(key)
   if (hit) return hit
   const promise = getEngine().getPageImages(docId, page)
@@ -61,6 +62,8 @@ export function ImageEditLayer({ tabId, page, scale }: { tabId: string; page: nu
   const selected = useImageEdit((s) => (s.selected && s.selected.tabId === tabId && s.selected.page === page ? s.selected : null))
   const busy = useImageEdit((s) => s.busy)
   const [images, setImages] = useState<PageImage[]>([])
+  // Pictures put onto the page in place (a signature) are read again.
+  const version = usePageContentVersion(docId, page)
   // A signature inside a signature field belongs to the field: it is not picked up, moved, resized or turned (the field's own menu replaces or clears it).
   const fields = useMarkup((s) => s.docs[tabId]?.pages[page]?.widgets)
   const [drag, setDrag] = useState<{ grip: Grip; startX: number; startY: number; start: Frame; now: Frame; turn?: { cx: number; cy: number; from: number; gain: number } } | null>(null)
@@ -97,7 +100,7 @@ export function ImageEditLayer({ tabId, page, scale }: { tabId: string; page: nu
     return () => {
       current = false
     }
-  }, [active, docId, page, tabId])
+  }, [active, docId, page, tabId, version])
 
   // Leaving Edit mode puts the selection away.
   useEffect(() => {
@@ -170,7 +173,13 @@ export function ImageEditLayer({ tabId, page, scale }: { tabId: string; page: nu
     const finished = drag
     setDrag(null)
     const turned = Math.abs((finished.now.angle ?? 0) - (finished.start.angle ?? 0)) > 0.05
-    if (moved.current && (turned || !sameRect(finished.start, finished.now, 0.5))) void editPicture({ tabId, page, rect: finished.start }, finished.now)
+    if (moved.current && (turned || !sameRect(finished.start, finished.now, 0.5))) {
+      // The box stays where it was dropped while the engine follows; without this it would spring back to where it was, and the
+      // selection would let go of it, until the page had been read again.
+      setImages((current) => current.map((entry) => (sameRect(entry, finished.start, 0.5) ? { ...entry, ...finished.now } : entry)))
+      useImageEdit.setState({ selected: { tabId, page, rect: finished.now } })
+      void editPicture({ tabId, page, rect: finished.start }, finished.now)
+    }
   }
   // A signature put down by Fill & Sign: swap it for another saved one (kept in the same place) or take it off.
   const replaceWith = async (image: PageImage, signature: SavedSignature): Promise<void> => {

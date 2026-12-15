@@ -218,3 +218,4 @@ export function WorkbenchBar({ tabId }: { tabId: string }): React.JSX.Element | 
     </div>
   )
 }
+

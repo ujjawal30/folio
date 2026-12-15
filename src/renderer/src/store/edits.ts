@@ -4,7 +4,9 @@ import { getEngine } from '../engine/pdfiumEngine'
 import type { PdfAnnotationObject, PdfWidgetAnnoObject } from '../engine/types'
 import { closeTab } from './actions'
 import { replaceDocument } from './documents'
-import { loadPageMarkup, refreshPage, useMarkup, type HistoryOp } from './markup'
+import { refreshPage, useMarkup, type HistoryOp } from './markup'
+import { pageContentChanged } from './pageContent'
+import { boxOf, padBox, unionBoxes, type DirtyBox } from '../viewer/paint'
 import { guard, isAllowed } from './permissions'
 import { failWithSheet } from './errors'
 import { needsPassword, recordLock } from './recentLock'
@@ -42,6 +44,44 @@ function mayChange(tabId: string, annotation?: PdfAnnotationObject): boolean {
 /** The pages a step touched, so each can be read again after it is undone or redone. */
 function pagesOf(op: HistoryOp): number[] {
   return op.kind === 'group' ? [...new Set(op.ops.flatMap(pagesOf))] : [op.page]
+}
+
+/** Room round an annotation's rectangle that its strokes, line ends and anti-aliasing can reach. */
+function reach(annotation: PdfAnnotationObject): number {
+  const width = (annotation as unknown as { strokeWidth?: number }).strokeWidth
+  return Math.max(8, (typeof width === 'number' ? width * 2 : 0) + 4)
+}
+
+/** The part of the page these annotations cover. */
+function boxFor(annotations: PdfAnnotationObject[]): DirtyBox | null {
+  return unionBoxes(annotations.map((annotation) => padBox(boxOf(annotation.rect), reach(annotation))))
+}
+
+/** Where on `page` a step changed it (null: anywhere, or not known). */
+function boxOnPage(op: HistoryOp, page: number): DirtyBox | null {
+  switch (op.kind) {
+    case 'create':
+    case 'remove':
+      return op.page === page ? boxFor([op.annotation]) : null
+    case 'update':
+      return op.page === page ? boxFor([op.before, op.after]) : null
+    case 'live':
+    case 'picture':
+      return op.page === page ? op.box : null
+    case 'group': {
+      const inner = op.ops.filter((o) => pagesOf(o).includes(page)).map((o) => boxOnPage(o, page))
+      return inner.length > 0 ? unionBoxes(inner) : null
+    }
+    default:
+      return null
+  }
+}
+
+/** An annotation's new state shown at once, before the engine has it, so what is on screen (boxes, the Inspector) follows the change. */
+function showAnnotation(tabId: string, page: number, annotation: PdfAnnotationObject): void {
+  const markup = useMarkup.getState().docs[tabId]?.pages[page]
+  if (!markup) return
+  useMarkup.getState().setPage(tabId, page, { ...markup, annotations: markup.annotations.map((a) => (a.id === annotation.id ? annotation : a)) }, false)
 }
 
 function report(error: unknown, what: string): void {
@@ -103,7 +143,7 @@ export async function addAnnotation(
   try {
     await engineCreate(tabId, page, annotation, context)
     if (context) rememberStamp(annotation.id, context.data)
-    await refreshPage(tabId, page)
+    await refreshPage(tabId, page, boxFor([annotation]), true)
     pushHistory(tabId, { kind: 'create', page, annotation, context })
     useMarkup.getState().patch(tabId, { selectedId: annotation.id })
     return annotation.id
@@ -129,7 +169,7 @@ export async function addAnnotations(
   } catch (error) {
     report(error, 'Couldn’t add all of the markup. Try again.')
   }
-  for (const page of new Set(done.map((op) => op.page))) await refreshPage(tabId, page)
+  for (const page of new Set(done.map((op) => op.page))) await refreshPage(tabId, page, boxFor(done.filter((op) => op.page === page).flatMap((op) => (op.kind === 'create' ? [op.annotation] : []))), true)
   if (done.length > 0) pushHistory(tabId, { kind: 'group', page: done[0].page, label, ops: done })
   return done.length
 }
@@ -147,7 +187,7 @@ export async function deleteAnnotations(tabId: string, items: { page: number; an
     report(error, 'Couldn’t delete all of the markup. Try again.')
   }
   if (done.length === 0) return 0
-  for (const page of new Set(done.map((op) => op.page))) await refreshPage(tabId, page)
+  for (const page of new Set(done.map((op) => op.page))) await refreshPage(tabId, page, boxFor(done.filter((op) => op.page === page).flatMap((op) => (op.kind === 'remove' ? [op.annotation] : []))), true)
   const doc = useMarkup.getState().docs[tabId]
   if (done.some((op) => op.kind === 'remove' && (doc?.selectedId === op.annotation.id || doc?.editingId === op.annotation.id))) {
     useMarkup.getState().patch(tabId, { selectedId: null, editingId: null })
@@ -156,19 +196,72 @@ export async function deleteAnnotations(tabId: string, items: { page: number; an
   return done.length
 }
 
-/** Replaces an annotation with a changed copy, for undo as one step. */
-export async function changeAnnotation(tabId: string, page: number, after: PdfAnnotationObject): Promise<void> {
-  if (!mayChange(tabId, after)) return
-  const before = useMarkup.getState().docs[tabId]?.pages[page]?.annotations.find((a) => a.id === after.id)
-  if (!before) return
-  const updated = { ...after, modified: new Date() } as PdfAnnotationObject
-  try {
-    await engineUpdate(tabId, page, updated)
-    await refreshPage(tabId, page)
-    pushHistory(tabId, { kind: 'update', page, before, after: updated })
-  } catch (error) {
-    report(error, 'Couldn’t change the markup. Try again.')
+/** Changes to one annotation that are being applied (or waiting for the one being applied), so a burst of them is not a queue. */
+interface ChangeSlot {
+  /** The newest state asked for while the engine was busy; only this one is applied next, the ones in between are skipped. */
+  next: PdfAnnotationObject | null
+  done: Promise<void>
+}
+const changing = new Map<string, ChangeSlot>()
+
+/** A change made soon after the last one to the same annotation (dragging a slider) joins its undo step. */
+const MERGE_WITHIN_MS = 700
+let lastUpdate: { op: HistoryOp; at: number } | null = null
+
+function recordUpdate(tabId: string, op: Extract<HistoryOp, { kind: 'update' }>): void {
+  const doc = useMarkup.getState().docs[tabId]
+  const last = doc?.undo[doc.undo.length - 1]
+  if (doc && last && lastUpdate && last === lastUpdate.op && last.kind === 'update' && last.after.id === op.after.id && Date.now() - lastUpdate.at < MERGE_WITHIN_MS) {
+    const merged: HistoryOp = { ...last, after: op.after }
+    useMarkup.getState().patch(tabId, { undo: [...doc.undo.slice(0, -1), merged], redo: [], dirty: true })
+    lastUpdate = { op: merged, at: Date.now() }
+    return
   }
+  pushHistory(tabId, op)
+  const pushed = useMarkup.getState().docs[tabId]?.undo.at(-1)
+  lastUpdate = pushed ? { op: pushed, at: Date.now() } : null
+}
+
+/**
+ * Replaces an annotation with a changed copy, for undo as one step. The change shows at once; the engine follows. Changes that
+ * arrive while it is busy with this annotation (a slider being dragged) are folded into the newest one, and a burst of them is
+ * one undo step.
+ */
+export function changeAnnotation(tabId: string, page: number, after: PdfAnnotationObject): Promise<void> {
+  if (!mayChange(tabId, after)) return Promise.resolve()
+  const updated = { ...after, modified: new Date() } as PdfAnnotationObject
+  const key = `${tabId}:${after.id}`
+  const running = changing.get(key)
+  if (running) {
+    running.next = updated
+    showAnnotation(tabId, page, updated)
+    return running.done
+  }
+  const before = useMarkup.getState().docs[tabId]?.pages[page]?.annotations.find((a) => a.id === after.id)
+  if (!before) return Promise.resolve()
+  showAnnotation(tabId, page, updated)
+  const slot: ChangeSlot = { next: updated, done: Promise.resolve() }
+  changing.set(key, slot)
+  slot.done = (async () => {
+    let applied: PdfAnnotationObject | null = null
+    try {
+      while (slot.next) {
+        const target = slot.next
+        slot.next = null
+        await engineUpdate(tabId, page, target)
+        applied = target
+        await refreshPage(tabId, page, boxFor([before, target]), true)
+      }
+      if (applied) recordUpdate(tabId, { kind: 'update', page, before, after: applied })
+    } catch (error) {
+      report(error, 'Couldn’t change the markup. Try again.')
+      // Put on screen what the engine really has.
+      await refreshPage(tabId, page, boxFor([before, updated]), true).catch(() => undefined)
+    } finally {
+      changing.delete(key)
+    }
+  })()
+  return slot.done
 }
 
 /** Replaces several annotations of a page with changed copies, as one undoable step. */
@@ -187,7 +280,7 @@ export async function changeAnnotations(tabId: string, page: number, afters: Pdf
   } catch (error) {
     report(error, 'Couldn’t change the markup. Try again.')
   }
-  await refreshPage(tabId, page)
+  await refreshPage(tabId, page, boxFor(done.flatMap((op) => (op.kind === 'update' ? [op.before, op.after] : []))), true)
   if (done.length === 1) pushHistory(tabId, done[0])
   else if (done.length > 1) pushHistory(tabId, { kind: 'group', page, label, ops: done })
 }
@@ -214,7 +307,7 @@ export async function deleteAnnotation(tabId: string, page: number, annotation: 
     report(error, 'Couldn’t delete the markup. Try again.')
   }
   if (done.length === 0) return
-  await refreshPage(tabId, page)
+  await refreshPage(tabId, page, boxFor(targets), true)
   const doc = useMarkup.getState().docs[tabId]
   if (targets.some((t) => doc?.selectedId === t.id || doc?.editingId === t.id)) {
     useMarkup.getState().patch(tabId, { selectedId: null, editingId: null })
@@ -269,6 +362,25 @@ async function run(tabId: string, op: HistoryOp, direction: 'forward' | 'backwar
     case 'form':
       await applyForm(tabId, op.page, op.widgetId, direction === 'forward' ? op.after : op.before)
       return op
+    case 'picture': {
+      const info = docOf(tabId)
+      if (!info) return null
+      await getEngine().editImagesLive(info.engineId, [direction === 'forward' ? op.forward : op.back])
+      pageContentChanged(info.engineId, op.page)
+      return op
+    }
+    case 'live': {
+      const info = docOf(tabId)
+      if (!info) return null
+      if (direction === 'forward') {
+        const result = await getEngine().fillLive(info.engineId, op.fill)
+        pageContentChanged(info.engineId, op.page)
+        return { ...op, added: result.added }
+      }
+      await getEngine().dropLastObjects(info.engineId, op.page, op.added)
+      pageContentChanged(info.engineId, op.page)
+      return op
+    }
     case 'structure': {
       const info = docOf(tabId)
       if (!info) return null
@@ -296,7 +408,7 @@ async function step(tabId: string, from: 'undo' | 'redo'): Promise<void> {
       useWorkspace.getState().notify('warning', 'That change couldn’t be undone.')
     }
     // A page change reloads the document itself; other steps only touch some pages.
-    if (op.kind !== 'structure') for (const page of pagesOf(op)) await loadPageMarkup(tabId, page, true, true)
+    if (op.kind !== 'structure') for (const page of pagesOf(op)) await refreshPage(tabId, page, boxOnPage(op, page))
     const rest = stack.slice(0, -1)
     const other = (from === 'undo' ? doc.redo : doc.undo).concat(next ? [next] : [])
     useMarkup.getState().patch(tabId, {

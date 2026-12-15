@@ -15,6 +15,7 @@ import {
   useObjectEdit
 } from '../store/objectedit'
 import { useTextEdit } from '../store/textedit'
+import { contentVersion, usePageContentVersion } from '../store/pageContent'
 import { useWorkspace } from '../store/workspace'
 import { boundsAfter, frameTransform, translate, type Frame } from './affine'
 import { GRIPS, type Grip } from './frameDrag'
@@ -40,7 +41,7 @@ const useStyles = makeStyles({
 // Objects are read once per page and kept until the document is replaced (a new document id).
 const cache = new Map<string, Promise<PageObject[]>>()
 function loadObjects(docId: number, page: number): Promise<PageObject[]> {
-  const key = `${docId}:${page}`
+  const key = `${docId}:${page}:${contentVersion(docId, page)}`
   const hit = cache.get(key)
   if (hit) return hit
   const promise = getEngine().getPageObjects(docId, page)
@@ -89,6 +90,7 @@ export function EditSelectionLayer({ tabId, page, scale }: { tabId: string; page
   const objects = useMemo(() => (loaded && loaded.docId === docId ? loaded.objects : []), [loaded, docId])
   const blocks = useMemo(() => (loaded && loaded.docId === docId ? loaded.blocks : []), [loaded, docId])
 
+  const version = usePageContentVersion(docId, page)
   useEffect(() => {
     if (!editing || docId === undefined) return
     let current = true
@@ -96,7 +98,7 @@ export function EditSelectionLayer({ tabId, page, scale }: { tabId: string; page
     return () => {
       current = false
     }
-  }, [editing, docId, page])
+  }, [editing, docId, page, version])
 
   // Something that has just been changed or added is selected again once the page has been read.
   useEffect(() => {

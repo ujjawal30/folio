@@ -144,6 +144,7 @@ export const MODES: WorkbenchMode[] = [
  */
 export const TOOL_VIA: Record<string, string> = {
   comment: 'tool:note',
+  stamp: 'tool:stamp',
   measure: 'command:measure.distance',
   edit: 'command:edit.text',
   organize: 'command:pages.organize',

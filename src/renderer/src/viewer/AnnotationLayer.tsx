@@ -38,7 +38,8 @@ import {
   type ToolId
 } from './markupTools'
 import { SelectionBar } from './SelectionBar'
-import { addFillMark, addFillText, addSignaturePicture } from '../store/fillsign'
+import { addFillMark, addFillText, addSignaturePicture, markShapes } from '../store/fillsign'
+import { GhostPicture, GhostShapes, GhostText, useGhosts } from './ghosts'
 import { activeSignature, useSignatures, type SignatureKind } from './signatures'
 
 const useStyles = makeStyles({
@@ -247,8 +248,13 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
   const styles = useStyles()
   const view = useWorkspace((s) => s.views[tabId])
   const patchView = useWorkspace((s) => s.patchView)
-  const markup = useMarkup((s) => s.docs[tabId])
-  const toolStyles = useToolStyles((s) => s.styles)
+  // Only this page's annotations and the selection, so a change on another page, or to the history, leaves this page alone.
+  const pageAnnotations = useMarkup((s) => s.docs[tabId]?.pages[page]?.annotations)
+  const selectedId = useMarkup((s) => s.docs[tabId]?.selectedId ?? null)
+  const editingId = useMarkup((s) => s.docs[tabId]?.editingId ?? null)
+  // Only the style of the tool in hand: choosing a colour for another tool, or on another page's layer, does not redraw this one.
+  const armedTool: ToolId = (view?.mode ?? 'view') === 'view' ? 'select' : (view?.tool ?? 'select')
+  const style = useToolStyles((s) => s.styles[armedTool])
   const stampName = useStampChoice((s) => s.stamp)
   const redactSettings = useRedactSettings((s) => s.settings)
   const openSignatureDialog = useSignatures((s) => s.openDialog)
@@ -262,11 +268,11 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
   const [newText, setNewText] = useState<NewText | null>(null)
   // The outline-only shape the pointer is over (they are picked up by their lines, not by the space inside them).
   const [hoverId, setHoverId] = useState<string | null>(null)
+  // What was just committed stays on screen, drawn as it was, until the page that contains it has been drawn.
+  const { ghosts, hold } = useGhosts(tabId, page)
 
-  const annotations = useMemo(() => markup?.pages[page]?.annotations ?? [], [markup, page])
+  const annotations = useMemo(() => pageAnnotations ?? [], [pageAnnotations])
   const redactions = useMemo(() => annotations.filter((a) => a.type === PdfAnnotationSubtype.REDACT), [annotations])
-  const selectedId = markup?.selectedId ?? null
-  const editingId = markup?.editingId ?? null
 
   const mode = view?.mode ?? 'view'
   const tool: ToolId = mode === 'view' ? 'select' : (view?.tool ?? 'select')
@@ -323,7 +329,6 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
 
   if (!view) return null
 
-  const style = toolStyles[tool]
   const toPoint = (event: { clientX: number; clientY: number }): Position => {
     const point = layerPoint(layerRef.current!, event.clientX, event.clientY, view?.viewRotation ?? 0)
     return { x: point.x / scale, y: point.y / scale }
@@ -343,7 +348,10 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
       const width = 160
       const height = (width * image.height) / image.width
       const annotation = stampAnnotation(page, rect(at.x - width / 2, at.y - height / 2, width, height), PdfAnnotationName.Draft)
-      await addAnnotation(tabId, page, annotation, { data: image.data })
+      const url = URL.createObjectURL(new Blob([image.data], { type: 'image/png' }))
+      const work = addAnnotation(tabId, page, annotation, { data: image.data })
+      hold(<GhostPicture src={url} left={annotation.rect.origin.x * scale} top={annotation.rect.origin.y * scale} width={width * scale} height={height * scale} />, work, () => URL.revokeObjectURL(url))
+      await work
       finishTool()
     } catch (error) {
       const detail = (error instanceof Error ? error.message : String(error)).replace(/^Error:\s*/, '')
@@ -361,13 +369,15 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
     const width = kind === 'initials' ? 60 : 150
     const height = (width * signature.height) / signature.width
     const annotation = stampAnnotation(page, rect(at.x - width / 2, at.y - height / 2, width, height))
-    await addSignaturePicture(
+    const work = addSignaturePicture(
       tabId,
       page,
       { x: annotation.rect.origin.x, y: annotation.rect.origin.y, width: annotation.rect.size.width, height: annotation.rect.size.height },
       signature.dataUrl,
       kind === 'initials' ? 'Add initials' : 'Add signature'
     )
+    hold(<GhostPicture src={signature.dataUrl} left={annotation.rect.origin.x * scale} top={annotation.rect.origin.y * scale} width={width * scale} height={height * scale} />, work)
+    await work
     finishTool()
   }
 
@@ -384,8 +394,12 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
       case 'fs-dot':
       case 'fs-rect':
       case 'fs-line':
-        // Page content, not comments: drawn into the page itself.
-        void addFillMark(tabId, page, tool, point, style).then(finishTool)
+        {
+          // Page content, not comments: drawn into the page itself.
+          const work = addFillMark(tabId, page, tool, point, style)
+          hold(<GhostShapes shapes={markShapes(tool, point, style)} scale={scale} />, work)
+          void work.then(finishTool)
+        }
         break
       case 'fs-text':
       case 'fs-date':
@@ -458,14 +472,14 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
     }
   }
 
-  const addMeasurement = (kind: MeasureKind, points: Position[]): void => {
+  const addMeasurement = (kind: MeasureKind, points: Position[]): Promise<unknown> => {
     const scale = useMeasure.getState().scale
     if (!isValidScale(scale)) {
       useWorkspace.getState().notify('error', 'Enter a scale greater than zero, then try measuring again.')
-      return
+      return Promise.resolve()
     }
     const { shape, label } = measurementAnnotations(kind, page, points, scale, style)
-    void addAnnotations(
+    return addAnnotations(
       tabId,
       [
         { page, annotation: shape },
@@ -494,8 +508,10 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
     if (current?.kind === 'poly') return
     setDraftBoth(null)
     if (!current) return
+    // The shape as it was being drawn stays until the page has it.
+    const keep = (work: Promise<unknown>): void => hold(<svg className={styles.draft}>{drawDraft(current)}</svg>, work)
     if (current.kind === 'ink') {
-      if (current.points.length >= 2) void addAnnotation(tabId, page, ink(page, current.points, style))
+      if (current.points.length >= 2) keep(addAnnotation(tabId, page, ink(page, current.points, style)))
     } else if (current.kind === 'line') {
       const length = Math.hypot(current.to.x - current.from.x, current.to.y - current.from.y)
       if (length > 4) {
@@ -504,9 +520,11 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
           finishTool()
         } else if (current.tool === 'measure-distance') {
           // The tool stays armed, so several distances can be measured one after another.
-          addMeasurement('distance', [current.from, current.to])
+          keep(addMeasurement('distance', [current.from, current.to]))
         } else {
-          void addAnnotation(tabId, page, lineAnnotation(current.tool as 'line', page, current.from, current.to, style)).then(finishTool)
+          const work = addAnnotation(tabId, page, lineAnnotation(current.tool as 'line', page, current.from, current.to, style))
+          keep(work)
+          void work.then(finishTool)
         }
       }
     } else {
@@ -523,12 +541,14 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
         void createField(tabId, page, current.tool, box)
       } else if (current.tool === 'redact-area') {
         // The tool stays armed, so several areas can be marked one after another.
-        if (!clicked) void addAnnotation(tabId, page, redactMark(page, [area], redactSettings))
+        if (!clicked) keep(addAnnotation(tabId, page, redactMark(page, [area], redactSettings)))
       } else if (current.tool === 'textbox') {
         const box = clicked ? rect(current.from.x, current.from.y, DEFAULT_TEXT_WIDTH, style.fontSize * 1.4) : area
         setNewText({ tool: 'textbox', area: box, initial: '' })
       } else if (!clicked) {
-        void addAnnotation(tabId, page, shape(current.tool as 'rectangle', page, area, style)).then(finishTool)
+        const work = addAnnotation(tabId, page, shape(current.tool as 'rectangle', page, area, style))
+        keep(work)
+        void work.then(finishTool)
       }
     }
   }
@@ -630,7 +650,7 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
 
   // --- Draft preview --------------------------------------------------------
 
-  const draftShape = (() => {
+  const drawDraft = (draft: Draft | null): React.ReactNode => {
     if (!draft) return null
     const color = style.color
     const strokeWidth = style.width * scale
@@ -698,7 +718,8 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
       return <ellipse cx={box.x + box.width / 2} cy={box.y + box.height / 2} rx={box.width / 2} ry={box.height / 2} fill="none" stroke={color} strokeWidth={strokeWidth} />
     }
     return <rect {...box} fill="none" stroke={draft.tool === 'textbox' ? tokens.colorBrandStroke1 : color} strokeWidth={draft.tool === 'textbox' ? 1 : strokeWidth} strokeDasharray={draft.tool === 'textbox' ? '4 3' : undefined} />
-  })()
+  }
+  const draftShape = drawDraft(draft)
 
   const popoverAt = (annotation: PdfAnnotationObject): React.CSSProperties => ({
     left: annotation.rect.origin.x * scale,
@@ -735,6 +756,7 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
       )}
 
       {draftShape && <svg className={styles.draft}>{draftShape}</svg>}
+      {ghosts}
 
       {hitBoxes &&
         annotations
@@ -820,7 +842,23 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
           initial={editing.contents ?? ''}
           onCommit={(text, size) => {
             if (text.trim().length === 0) void deleteAnnotation(tabId, page, editing)
-            else void changeAnnotation(tabId, page, { ...withContents(editing, text), rect: rect(editing.rect.origin.x, editing.rect.origin.y, size.width, size.height) } as PdfAnnotationObject)
+            else {
+              const work = changeAnnotation(tabId, page, { ...withContents(editing, text), rect: rect(editing.rect.origin.x, editing.rect.origin.y, size.width, size.height) } as PdfAnnotationObject)
+              // The old text is still in the page until it is drawn again, so the new text is drawn over it on a patch of paper.
+              hold(
+                <GhostText
+                  left={editing.rect.origin.x * scale}
+                  top={editing.rect.origin.y * scale}
+                  minWidth={size.width * scale}
+                  minHeight={size.height * scale}
+                  fontSize={(editing as unknown as { fontSize: number }).fontSize * scale}
+                  color={(editing as unknown as { fontColor: string }).fontColor}
+                  text={text}
+                  opaque
+                />,
+                work
+              )
+            }
             editAnnotation(tabId, null)
           }}
           onCancel={() => selectAnnotation(tabId, editing.id)}
@@ -862,11 +900,13 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
             if (text.trim().length > 0) {
               const area = rect(pending.area.origin.x, pending.area.origin.y, size.width, size.height)
               // Fill & Sign text is page text (Edit can change it later); a text comment stays a comment.
-              if (pending.tool === 'fs-text' || pending.tool === 'fs-date') {
-                void addFillText(tabId, page, { x: area.origin.x, y: area.origin.y, width: Math.max(size.width, 20) }, text, style, pending.tool === 'fs-date' ? 'Add date' : 'Add text').then(finishTool)
-              } else {
-                void addAnnotation(tabId, page, freeText(page, area, text, style)).then(finishTool)
-              }
+              const work =
+                pending.tool === 'fs-text' || pending.tool === 'fs-date'
+                  ? addFillText(tabId, page, { x: area.origin.x, y: area.origin.y, width: Math.max(size.width, 20) }, text, style, pending.tool === 'fs-date' ? 'Add date' : 'Add text')
+                  : addAnnotation(tabId, page, freeText(page, area, text, style))
+              // The text stays where it was typed until the page has it.
+              hold(<GhostText left={area.origin.x * scale} top={area.origin.y * scale} minWidth={size.width * scale} minHeight={size.height * scale} fontSize={style.fontSize * scale} color={style.color} text={text} />, work)
+              void work.then(finishTool)
             } else {
               finishTool()
             }

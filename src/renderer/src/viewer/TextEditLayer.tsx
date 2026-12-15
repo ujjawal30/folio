@@ -5,6 +5,7 @@ import { selectionBox, selectItems, toggleBlock, useObjectEdit } from '../store/
 import { baseStyle, commitText, editArea, styledNow, styledParagraphs, useTextEdit } from '../store/textedit'
 import type { RichDoc } from '../store/richtext'
 import type { EditorView } from 'prosemirror-view'
+import { usePageContentVersion } from '../store/pageContent'
 import { useWorkspace } from '../store/workspace'
 import { askForLink } from './CreateLinkDialog'
 import { layerPoint } from './geometry'
@@ -113,6 +114,7 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
     useFonts.getState().load()
   }, [active])
 
+  const version = usePageContentVersion(docId, page)
   useEffect(() => {
     if (!active || docId === undefined) return
     let current = true
@@ -123,7 +125,7 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
     return () => {
       current = false
     }
-  }, [active, docId, page])
+  }, [active, docId, page, version])
 
   // Leaving the mode writes what was typed.
   useEffect(() => {

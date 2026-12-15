@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { PdfAnnotationSubtype } from '@embedpdf/models'
 import { getEngine } from '../engine/pdfiumEngine'
-import type { PdfAnnotationObject, PdfWidgetAnnoObject } from '../engine/types'
+import type { ImageEdit, LiveFill, PdfAnnotationObject, PdfWidgetAnnoObject } from '../engine/types'
 import { useWorkspace } from './workspace'
+import { recordDirty, type DirtyBox } from '../viewer/paint'
 
 /** Annotation kinds shown to the user. Links, popups and form widgets are managed elsewhere. */
 const HIDDEN_TYPES = new Set<PdfAnnotationSubtype>([
@@ -26,6 +27,13 @@ export type HistoryOp =
    * reloads it; undoing swaps in the file as it was just before, which makes redo the same step.
    */
   | { kind: 'structure'; page: number; label: string; before: ArrayBuffer; password?: string }
+  /**
+   * Fill & Sign content put straight onto the open document. Undoing takes the last `added` page objects off the page; redoing puts
+   * `fill` on again. `box` is where on the page it sits, so only that part is drawn again.
+   */
+  | { kind: 'live'; page: number; label: string; fill: LiveFill; added: number; box: DirtyBox }
+  /** A picture moved, resized or turned in place: `forward` does it, `back` undoes it. `box` is the part of the page it touched. */
+  | { kind: 'picture'; page: number; label: string; forward: ImageEdit; back: ImageEdit; box: DirtyBox }
   /** Several steps that are undone and redone together, such as marking every match of a search. */
   | { kind: 'group'; page: number; label: string; ops: HistoryOp[] }
 
@@ -92,8 +100,12 @@ export const EMPTY_PAGE: PageMarkup = { annotations: [], widgets: [] }
 
 const inFlight = new Map<string, Promise<void>>()
 
-/** Reads one page's annotations and form fields from the engine (once, unless `force`). */
-export function loadPageMarkup(tabId: string, page: number, force = false, bumpRevision = false): Promise<void> {
+/**
+ * Reads one page's annotations and form fields from the engine (once, unless `force`). `changed` says where the page differs from
+ * what is on screen, so a revision bump draws only that part again (null: the whole page). `annotationsOnly` keeps the form
+ * fields already read, for edits that cannot have changed them.
+ */
+export function loadPageMarkup(tabId: string, page: number, force = false, bumpRevision = false, changed: DirtyBox | null = null, annotationsOnly = false): Promise<void> {
   const known = useMarkup.getState().docs[tabId]?.pages[page]
   if (known && !force) return Promise.resolve()
   const key = `${tabId}:${page}:${force}`
@@ -105,11 +117,12 @@ export function loadPageMarkup(tabId: string, page: number, force = false, bumpR
   const engine = getEngine()
   const work = Promise.all([
     engine.getAnnotations(info.engineId, page),
-    engine.getWidgets(info.engineId, page)
+    annotationsOnly && known ? Promise.resolve(known.widgets) : engine.getWidgets(info.engineId, page)
   ])
     .then(([annotations, widgets]) => {
       // The tab may have been closed while the engine was working.
       if (!useWorkspace.getState().documents[tabId]) return
+      if (bumpRevision) recordDirty(info.engineId, page, (useMarkup.getState().docs[tabId]?.revisions[page] ?? 0) + 1, changed)
       useMarkup.getState().setPage(
         tabId,
         page,
@@ -125,9 +138,35 @@ export function loadPageMarkup(tabId: string, page: number, force = false, bumpR
   return work
 }
 
-/** Reloads a page after an edit and makes it render again. */
-export function refreshPage(tabId: string, page: number): Promise<void> {
-  return loadPageMarkup(tabId, page, true, true)
+// Refreshes of one page run one after another: each reads the engine after the edit that asked for it, and one that joined
+// a read already under way would see the page as it was before that edit.
+const refreshing = new Map<string, Promise<void>>()
+
+/**
+ * Reloads a page after an edit and makes it render again. `changed` is the box the edit touched, in points from the page's
+ * top-left (leave it out when unsure: the whole page is then drawn again); `annotationsOnly` skips reading the form fields.
+ */
+export function refreshPage(tabId: string, page: number, changed: DirtyBox | null = null, annotationsOnly = false): Promise<void> {
+  const key = `${tabId}:${page}`
+  const next = (refreshing.get(key) ?? Promise.resolve()).then(() => loadPageMarkup(tabId, page, true, true, changed, annotationsOnly))
+  refreshing.set(key, next)
+  void next.finally(() => {
+    if (refreshing.get(key) === next) refreshing.delete(key)
+  })
+  return next
+}
+
+/** Makes a page render again without reading anything (its content changed in place and its annotations did not). */
+export function repaintPage(tabId: string, page: number, changed: DirtyBox | null): void {
+  const info = useWorkspace.getState().documents[tabId]
+  const doc = useMarkup.getState().docs[tabId]
+  const markup = doc?.pages[page]
+  if (!info || !markup) {
+    void refreshPage(tabId, page, changed)
+    return
+  }
+  recordDirty(info.engineId, page, (doc.revisions[page] ?? 0) + 1, changed)
+  useMarkup.getState().setPage(tabId, page, markup, true)
 }
 
 const loadingAll = new Map<string, Promise<void>>()

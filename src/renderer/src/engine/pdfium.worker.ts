@@ -57,6 +57,8 @@ import {
   type AttachmentChange,
   type TextEdit,
   type PageShape,
+  type NewImage,
+  type LiveFill,
   type PageImage,
   type ExportReport,
   type TextLayerPage,
@@ -249,9 +251,26 @@ async function renderPage(request: RenderRequest): Promise<ImageBitmap> {
     height = Math.max(1, Math.round(width * aspect))
   }
 
+  const documentPage = document.doc.pages[request.pageIndex]
+
+  // Only a box of the page: the same pixels a whole-page render gives there, for the cost of the box. A turned page, or one
+  // too big to render whole at this width, is left to the caller, which renders it whole.
+  if (request.region) {
+    if (!documentPage || documentPage.rotation !== 0 || width !== Math.round(request.width)) throw new PdfError('render', 'This page can’t be repainted in part.')
+    const { native } = await loadModule()
+    // The whole page is drawn with one scale across and another down (its height is rounded to whole pixels), so the box is
+    // asked for with those same two, or its pixels would sit a fraction of a pixel off those round it.
+    const scale = width / documentPage.size.width
+    const down = height / documentPage.size.height
+    const box = request.region
+    const area = { origin: { x: box.x / scale, y: box.y / down }, size: { width: box.width / scale, height: box.height / down } }
+    const part = await native.renderPageRect(document.doc, documentPage, area, { scaleFactor: scale, dpr: 1, withAnnotations: true, withForms: true }).toPromise()
+    if (part.width !== box.width || part.height !== box.height) throw new PdfError('render', 'This page can’t be repainted in part.')
+    return createImageBitmap(new ImageData(part.data, part.width, part.height))
+  }
+
   // PDFium's plain page render skips form fields. EmbedPDF's renderer draws them too, so use it
   // whenever the page is unrotated (it works in unrotated page coordinates).
-  const documentPage = document.doc.pages[request.pageIndex]
   if (documentPage && documentPage.rotation === 0) {
     const { native } = await loadModule()
     const image = await native
@@ -684,11 +703,28 @@ async function getPageImages(docId: number, pageIndex: number): Promise<PageImag
  * saw); moving or resizing maps that box onto the new one, which for a picture is a scale and a shift.
  */
 async function editImages(source: PdfSource, edits: ImageEdit[]): Promise<{ data: ArrayBuffer; edited: number; notes: string[] }> {
-  const pdfium = await getPdfium()
   const temp = await openTemp(source)
+  try {
+    const result = await editImagesIn(temp, edits)
+    return { data: await temp.native.saveAsCopy(temp.doc).toPromise(), ...result }
+  } finally {
+    await temp.close()
+  }
+}
+
+/** Moves, resizes, turns or deletes pictures of the open document itself: nothing is saved or reopened. */
+async function editImagesLive(docId: number, edits: ImageEdit[]): Promise<{ edited: number; notes: string[] }> {
+  const { native } = await loadModule()
+  const loaded = getDocument(docId)
+  return editImagesIn({ native, doc: loaded.doc, id: loaded.doc.id }, edits)
+}
+
+/** The picture edit itself, made on a document in memory (the caller decides whether to save it). */
+async function editImagesIn(temp: EditTarget, edits: ImageEdit[]): Promise<{ edited: number; notes: string[] }> {
+  const pdfium = await getPdfium()
   const notes: string[] = []
   let edited = 0
-  try {
+  {
     const { native, doc } = temp
     const context = (native as unknown as NativeInternals).cache.getContext(temp.id)
     if (!context) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
@@ -778,9 +814,7 @@ async function editImages(source: PdfSource, edits: ImageEdit[]): Promise<{ data
     free(scratch)
     free(matrix)
     if (edited === 0) throw new PdfError('nothing-to-do', notes[0] ?? 'No changes were made. Check your selection and try again.')
-    return { data: await native.saveAsCopy(doc).toPromise(), edited, notes }
-  } finally {
-    await temp.close()
+    return { edited, notes }
   }
 }
 
@@ -2511,11 +2545,28 @@ const FPDF_FONT_TRUETYPE = 2
  * load the font and put one text object per line. A font from Windows is embedded whole; a standard one is not.
  */
 async function editText(source: PdfSource, edits: TextEdit[]): Promise<{ data: ArrayBuffer; edited: number; notes: string[] }> {
-  const pdfium = await getPdfium()
   const temp = await openTemp(source)
+  try {
+    const result = await editTextIn(temp, edits)
+    return { data: await temp.native.saveAsCopy(temp.doc).toPromise(), ...result }
+  } finally {
+    await temp.close()
+  }
+}
+
+/** A document the edit functions work on: a temporary copy of some bytes, or the open document itself. */
+interface EditTarget {
+  native: PdfiumNative
+  doc: PdfDocumentObject
+  id: string
+}
+
+/** The text edit itself, made on a document in memory (the caller decides whether to save it). */
+async function editTextIn(temp: EditTarget, edits: TextEdit[]): Promise<{ edited: number; notes: string[] }> {
+  const pdfium = await getPdfium()
   const notes: string[] = []
   let edited = 0
-  try {
+  {
     const { native, doc } = temp
     const context = (native as unknown as NativeInternals).cache.getContext(temp.id)
     if (!context) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
@@ -2664,17 +2715,24 @@ async function editText(source: PdfSource, edits: TextEdit[]): Promise<{ data: A
     }
     free(buffer)
     if (edited === 0) throw new PdfError('nothing-to-do', notes[0] ?? 'No changes were made. Check your selection and try again.')
-    return { data: await native.saveAsCopy(doc).toPromise(), edited, notes }
-  } finally {
-    await temp.close()
+    return { edited, notes }
   }
 }
 
 /** Draws lines and outlines on an unturned page as paths (page content, not annotations). */
 async function addShapes(source: PdfSource, pageIndex: number, shapes: PageShape[]): Promise<ArrayBuffer> {
-  const pdfium = await getPdfium()
   const temp = await openTemp(source)
   try {
+    await addShapesIn(temp, pageIndex, shapes)
+    return await temp.native.saveAsCopy(temp.doc).toPromise()
+  } finally {
+    await temp.close()
+  }
+}
+
+async function addShapesIn(temp: EditTarget, pageIndex: number, shapes: PageShape[]): Promise<void> {
+  const pdfium = await getPdfium()
+  {
     const { native, doc } = temp
     const context = (native as unknown as NativeInternals).cache.getContext(temp.id)
     if (!context) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
@@ -2717,9 +2775,129 @@ async function addShapes(source: PdfSource, pageIndex: number, shapes: PageShape
       pageContext.release()
       free(buffer)
     }
-    return await native.saveAsCopy(doc).toPromise()
+  }
+}
+
+/** A picture's pixels, decoded: what `addPictureIn` draws. */
+interface DecodedPicture {
+  width: number
+  height: number
+  rgba: Uint8ClampedArray
+}
+
+async function decodePicture(image: NewImage): Promise<DecodedPicture> {
+  const source = await createImageBitmap(new Blob([image.data], { type: image.format === 'jpg' ? 'image/jpeg' : 'image/png' }))
+  try {
+    const canvas = new OffscreenCanvas(source.width, source.height)
+    const context = canvas.getContext('2d')
+    if (!context) throw new PdfError('invalid', 'Folio couldn’t read that picture. Try another file.')
+    context.drawImage(source, 0, 0)
+    const pixels = context.getImageData(0, 0, source.width, source.height)
+    return { width: source.width, height: source.height, rgba: pixels.data }
   } finally {
-    await temp.close()
+    source.close()
+  }
+}
+
+/** Puts a picture (a signature, say) on an unturned page as an image object that fills the box, marked as Fill & Sign's own. */
+async function addPictureIn(temp: EditTarget, image: NewImage, picture: DecodedPicture): Promise<void> {
+  const pdfium = await getPdfium()
+  const context = (temp.native as unknown as NativeInternals).cache.getContext(temp.id)
+  if (!context) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
+  const page = temp.doc.pages[image.page]
+  if (!page) throw new PdfError('invalid', 'That page isn’t in the document. Go back and try again.')
+  if (page.rotation !== 0) throw new PdfError('invalid', 'Images can’t be added to rotated pages yet. Set the page’s rotation to 0° and try again.')
+
+  const { malloc, free } = pdfium.pdfium.wasmExports
+  const getValue = pdfium.pdfium.getValue
+  const buffer = malloc(16)
+  const pageContext = context.acquirePage(image.page)
+  try {
+    const pagePtr = pageContext.pagePtr
+    const sizeX = Math.round(page.size.width * DEVICE_UNITS)
+    const sizeY = Math.round(page.size.height * DEVICE_UNITS)
+    const toPage = (x: number, y: number): [number, number] => {
+      pdfium.FPDF_DeviceToPage(pagePtr, 0, 0, sizeX, sizeY, 0, Math.round(x * DEVICE_UNITS), Math.round(y * DEVICE_UNITS), buffer, buffer + 8)
+      return [getValue(buffer, 'double'), getValue(buffer + 8, 'double')]
+    }
+
+    // PDFium's bitmaps are blue-green-red-alpha, the canvas's red-green-blue-alpha.
+    const bitmap = pdfium.FPDFBitmap_Create(picture.width, picture.height, 1)
+    if (!bitmap) throw new PdfError('render', 'Not enough memory to add this picture. Close other tabs or apps and try again.')
+    const object = pdfium.FPDFPageObj_NewImageObj(context.docPtr)
+    try {
+      const pixels = pdfium.FPDFBitmap_GetBuffer(bitmap)
+      const stride = pdfium.FPDFBitmap_GetStride(bitmap)
+      const source = new Uint32Array(picture.rgba.buffer, picture.rgba.byteOffset, picture.width * picture.height)
+      for (let y = 0; y < picture.height; y++) {
+        const row = new Uint32Array(heap(pdfium).buffer, pixels + y * stride, picture.width)
+        const base = y * picture.width
+        for (let x = 0; x < picture.width; x++) {
+          const v = source[base + x]
+          row[x] = (v & 0xff00ff00) | ((v & 0xff) << 16) | ((v >>> 16) & 0xff)
+        }
+      }
+      if (!pdfium.FPDFImageObj_SetBitmap(0, 0, object, bitmap)) throw new PdfError('invalid', 'Folio couldn’t add that picture. Try another file.')
+    } finally {
+      pdfium.FPDFBitmap_Destroy(bitmap)
+    }
+    // The picture is a unit square until it is scaled and moved to the box (page space runs upward from the lower left).
+    const [left, bottom] = toPage(image.rect.x, image.rect.y + image.rect.height)
+    const [right, top] = toPage(image.rect.x + image.rect.width, image.rect.y)
+    pdfium.FPDFPageObj_Transform(object, right - left, 0, 0, top - bottom, left, bottom)
+    if (image.tagged) pdfium.FPDFPageObj_AddMark(object, 'PsFill')
+    pdfium.FPDFPage_InsertObject(pagePtr, object)
+    pdfium.FPDFPage_GenerateContent(pagePtr)
+  } finally {
+    pageContext.release()
+    free(buffer)
+  }
+}
+
+/**
+ * Puts Fill & Sign content straight onto a page of the open document: no file is saved, opened or rebuilt, so it costs what
+ * the content costs, not what the file's size costs. Resolves to how many page objects were added, which is how undo takes
+ * them off again (they are the last ones on the page).
+ */
+async function fillLive(docId: number, fill: LiveFill): Promise<{ page: number; added: number }> {
+  const pdfium = await getPdfium()
+  const { native } = await loadModule()
+  const loaded = getDocument(docId)
+  const target: EditTarget = { native, doc: loaded.doc, id: loaded.doc.id }
+  const context = (native as unknown as NativeInternals).cache.getContext(loaded.doc.id)
+  if (!context) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
+  const page = fill.kind === 'text' ? (fill.edits[0]?.page ?? 0) : fill.kind === 'shapes' ? fill.page : fill.image.page
+  // Decoding takes a while; do it before the page is held.
+  const picture = fill.kind === 'picture' ? await decodePicture(fill.image) : null
+  const pageContext = context.acquirePage(page)
+  try {
+    const before = pdfium.FPDFPage_CountObjects(pageContext.pagePtr)
+    if (fill.kind === 'text') await editTextIn(target, fill.edits)
+    else if (fill.kind === 'shapes') await addShapesIn(target, fill.page, fill.shapes)
+    else await addPictureIn(target, fill.image, picture!)
+    return { page, added: pdfium.FPDFPage_CountObjects(pageContext.pagePtr) - before }
+  } finally {
+    pageContext.release()
+  }
+}
+
+/** Takes the last `count` page objects off a page (what `fillLive` put there). */
+async function dropObjects(docId: number, page: number, count: number): Promise<void> {
+  const pdfium = await getPdfium()
+  const { native } = await loadModule()
+  const loaded = getDocument(docId)
+  const context = (native as unknown as NativeInternals).cache.getContext(loaded.doc.id)
+  if (!context) throw new PdfError('invalid', 'Folio couldn’t open this document. Close it, then open it again.')
+  const pageContext = context.acquirePage(page)
+  try {
+    const pagePtr = pageContext.pagePtr
+    for (let index = pdfium.FPDFPage_CountObjects(pagePtr) - 1, left = count; index >= 0 && left > 0; index--, left--) {
+      const object = pdfium.FPDFPage_GetObject(pagePtr, index)
+      if (pdfium.FPDFPage_RemoveObject(pagePtr, object)) pdfium.FPDFPageObj_Destroy(object)
+    }
+    pdfium.FPDFPage_GenerateContent(pagePtr)
+  } finally {
+    pageContext.release()
   }
 }
 
@@ -2985,6 +3163,15 @@ ctx.onmessage = (event: MessageEvent<WorkerRequest>) => {
     case 'render':
       renderQueue.push(message)
       void pumpRenders()
+      break
+    case 'editImagesLive':
+      respondWith(message.id, editImagesLive(message.docId, message.edits))
+      break
+    case 'fillLive':
+      respondWith(message.id, fillLive(message.docId, message.fill))
+      break
+    case 'dropObjects':
+      respondWith(message.id, dropObjects(message.docId, message.page, message.count).then(() => null))
       break
     case 'text':
       respondWith(

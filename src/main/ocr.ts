@@ -3,12 +3,14 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { OcrPage, OcrResult } from '@shared/ipc'
+import { POWERSHELL, powershellArgs, powershellFailure } from './powershell'
 
 // Text recognition uses the OCR engine that ships with Windows (Windows.Media.Ocr). Electron
 // cannot call WinRT directly, so a short PowerShell script does it: the pages are written as
 // PNG files into a private temporary folder, the script prints one line of JSON per page, and
 // the folder is deleted afterwards. The script is part of the app (not read from anywhere else)
-// and is run with the machine's own execution policy, which allows local scripts by default.
+// and is run with the execution policy lifted for that process (see powershell.ts), because
+// Windows PCs ship with it set to Restricted, which refuses every script file.
 
 const SCRIPT = String.raw`param([string]$Dir, [string]$Language, [switch]$List)
 $ErrorActionPreference = 'Stop'
@@ -61,7 +63,6 @@ try {
 }
 `
 
-const POWERSHELL = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 const LANGUAGE_TAG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/
 
 let running: ChildProcess | null = null
@@ -72,7 +73,7 @@ async function runScript(args: string[], dir: string, onLine: (value: Record<str
   // A byte order mark makes Windows PowerShell read the file as UTF-8.
   await writeFile(script, '\uFEFF' + SCRIPT, 'utf8')
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-File', script, ...args], {
+    const child = spawn(POWERSHELL, powershellArgs(script, args), {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe']
     })
@@ -106,7 +107,7 @@ async function runScript(args: string[], dir: string, onLine: (value: Record<str
       if (running === child) running = null
       if (signal) reject(new Error('cancelled'))
       else if (failure) reject(new Error(failure))
-      else if (code !== 0) reject(new Error(stderr.trim().split('\n')[0] || `Text recognition stopped unexpectedly (error ${code}). Try again.`))
+      else if (code !== 0) reject(new Error(powershellFailure(stderr, `Text recognition stopped unexpectedly (error ${code}). Try again.`)))
       else resolve()
     })
   })
@@ -125,7 +126,8 @@ export async function ocrLanguages(): Promise<string[]> {
       if (Array.isArray(value.languages)) found.push(...(value.languages as string[]))
     })
     return found
-  } catch {
+  } catch (error) {
+    console.warn('Could not list text recognition languages:', error instanceof Error ? error.message : error)
     return []
   } finally {
     await rm(dir, { recursive: true, force: true })

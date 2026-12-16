@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { SourceFile } from '@shared/ipc'
+import { LETTER, type PageDimensions } from '@shared/pageSizes'
 import { getEngine } from '../engine/pdfiumEngine'
 import { startJob } from './activity'
 import { openBytes } from './documents'
@@ -50,7 +51,8 @@ export const removeFile = (path: string): void =>
 const baseName = (name: string): string => name.replace(/\.[^.]+$/, '')
 
 export interface CreateSettings {
-  pageSize: 'letter' | 'a4'
+  /** Paper size in points. */
+  pageSize: PageDimensions
   /** Join everything into one PDF. */
   combine: boolean
 }
@@ -112,11 +114,11 @@ export async function createPdfs(settings: CreateSettings): Promise<void> {
   }
 }
 
-/** Opens a new one-page blank PDF (US Letter) in a tab of its own, with unsaved changes. */
-export async function createBlankPdf(): Promise<void> {
+/** Opens a new one-page blank PDF (US Letter unless a size is given) in a tab of its own, with unsaved changes. */
+export async function createBlankPdf(size: PageDimensions = LETTER): Promise<void> {
   const { PDFDocument } = await import('pdf-lib')
   const doc = await PDFDocument.create()
-  doc.addPage([612, 792])
+  doc.addPage([size.width, size.height])
   const bytes = await doc.save()
   await openBytes('Untitled.pdf', bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)
 }
@@ -127,7 +129,8 @@ export async function textToPdf(text: string, size: { width: number; height: num
   const doc = await PDFDocument.create()
   const font = await doc.embedFont(StandardFonts.Helvetica)
   const fontSize = 11
-  const margin = 54
+  // Small pages get small margins.
+  const margin = Math.min(54, Math.min(size.width, size.height) * 0.1)
   const lineHeight = fontSize * 1.4
   const maxWidth = size.width - 2 * margin
   // Standard fonts only draw Latin-1; anything else becomes a question mark.
@@ -157,7 +160,7 @@ export async function textToPdf(text: string, size: { width: number; height: num
 }
 
 /** Makes a PDF from the picture or text on the clipboard and opens it. Resolves to true if one was made. */
-export async function createFromClipboard(pageSize: 'letter' | 'a4'): Promise<boolean> {
+export async function createFromClipboard(pageSize: PageDimensions): Promise<boolean> {
   const { notify } = useWorkspace.getState()
   try {
     const content = await window.api.readClipboard()
@@ -169,7 +172,7 @@ export async function createFromClipboard(pageSize: 'letter' | 'a4'): Promise<bo
       return true
     }
     if (content.text) {
-      await openBytes('Clipboard.pdf', await textToPdf(content.text, pageSize === 'a4' ? { width: 595, height: 842 } : { width: 612, height: 792 }))
+      await openBytes('Clipboard.pdf', await textToPdf(content.text, pageSize))
       return true
     }
     notify('warning', 'Nothing to paste. Copy an image or some text, then try again.')

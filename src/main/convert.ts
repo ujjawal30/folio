@@ -185,6 +185,7 @@ async function printHtml(fileUrl: string, options: ConvertOptions): Promise<Uint
       partition: `convert-${Date.now()}`
     }
   })
+  const margin = Math.min(0.75, (Math.min(options.pageSize.width, options.pageSize.height) / 72) * 0.1)
   try {
     window.webContents.session.webRequest.onBeforeRequest((details, callback) => {
       // Only local content: remote images, styles and fonts are not fetched.
@@ -194,9 +195,10 @@ async function printHtml(fileUrl: string, options: ConvertOptions): Promise<Uint
     await window.loadURL(fileUrl)
     return new Uint8Array(
       await window.webContents.printToPDF({
-        pageSize: options.pageSize === 'a4' ? 'A4' : 'Letter',
+        // Electron 45 reads a size object in inches (its docs say microns, which makes printing fail). Margins are inches too.
+        pageSize: { width: options.pageSize.width / 72, height: options.pageSize.height / 72 },
         printBackground: true,
-        margins: { top: 0.75, bottom: 0.75, left: 0.75, right: 0.75 }
+        margins: { top: margin, bottom: margin, left: margin, right: margin }
       })
     )
   } finally {

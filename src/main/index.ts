@@ -39,6 +39,7 @@ import {
 import { createCertificate, inspectCertificate, signPdf, verifySignatures } from './signing'
 import { TrustStore, certificatesInFile } from './trust/store'
 import type { TrustContext } from './trust/validate'
+import { sanitizePageDimensions } from '@shared/pageSizes'
 import { cancelConvert, convertToPdf, detectConverters, pdfToWord, sourceKind, SUPPORTED_EXTENSIONS } from './convert'
 import { cancelOcr, ocrLanguages, runOcr } from './ocr'
 import * as recents from './recents'
@@ -342,7 +343,7 @@ function registerIpc(): void {
     if (typeof path !== 'string' || !sourcePaths.has(path)) return { error: 'Folio can’t find that file any more. Choose it again.' }
     const kind = sourceKind(path)
     if (!kind) return { error: 'Folio can’t convert this type of file. Try a PDF, image, Word, Excel, PowerPoint, text or HTML file.' }
-    return convertToPdf(path, kind, { pageSize: options?.pageSize === 'a4' ? 'a4' : 'letter' })
+    return convertToPdf(path, kind, { pageSize: sanitizePageDimensions(options?.pageSize) })
   })
   ipcMain.handle(IPC.converters, () => detectConverters())
   ipcMain.on(IPC.convertCancel, () => cancelConvert())

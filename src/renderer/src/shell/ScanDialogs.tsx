@@ -22,6 +22,8 @@ import {
   tokens
 } from '@fluentui/react-components'
 import { Dismiss16Regular, DocumentAdd20Regular, ScanCamera20Regular } from '@fluentui/react-icons'
+import { customProblem, defaultPageSize, resolvePageSize, type PageSizeChoice } from '@shared/pageSizes'
+import { PageSizeField } from '../ui/PageSizeField'
 import { recognizeTab, ocrLanguages, type OcrSummary } from '../store/ocr'
 import { parsePageRanges } from '../store/pages'
 import {
@@ -238,7 +240,7 @@ export function ScanDialog(): React.JSX.Element | null {
   const activeTabId = useWorkspace((s) => s.activeTabId)
   const activeInfo = useWorkspace((s) => s.documents[s.activeTabId])
   const [target, setTarget] = useState<{ tabId: string; back: boolean } | null>(null)
-  const [pageSize, setPageSize] = useState<'letter' | 'a4' | 'image'>('letter')
+  const [pageSize, setPageSize] = useState<PageSizeChoice>(defaultPageSize())
   const [thenRecognize, setThenRecognize] = useState(true)
   const [scanning, setScanning] = useState(false)
   const [making, setMaking] = useState(false)
@@ -260,8 +262,10 @@ export function ScanDialog(): React.JSX.Element | null {
   }
 
   const make = async (): Promise<void> => {
+    const size = resolvePageSize(pageSize)
+    if (!size) return
     setMaking(true)
-    const tabId = await createPdfFromStaged({ pageSize })
+    const tabId = await createPdfFromStaged({ pageSize: size })
     setMaking(false)
     if (!tabId) return
     if (thenRecognize) setTarget({ tabId, back: false })
@@ -319,13 +323,7 @@ export function ScanDialog(): React.JSX.Element | null {
                         ))}
                       </div>
                       <div className={styles.row}>
-                        <Field label="Page size">
-                          <Select value={pageSize} onChange={(_event, data) => setPageSize(data.value as 'letter' | 'a4' | 'image')}>
-                            <option value="letter">US Letter</option>
-                            <option value="a4">A4</option>
-                            <option value="image">Same as the image</option>
-                          </Select>
-                        </Field>
+                        <PageSizeField value={pageSize} onChange={setPageSize} imageOption="Same as the image" hideOrientation />
                       </div>
                       <Checkbox
                         checked={thenRecognize}
@@ -335,7 +333,7 @@ export function ScanDialog(): React.JSX.Element | null {
                       <div className={styles.row}>
                         <Button
                           appearance="primary"
-                          disabled={making || scanning}
+                          disabled={making || scanning || !!customProblem(pageSize)}
                           icon={making ? <Spinner size="tiny" /> : undefined}
                           onClick={() => void make()}
                         >

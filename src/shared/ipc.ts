@@ -1,3 +1,5 @@
+import type { PageDimensions } from './pageSizes'
+
 export const IPC = {
   openDialog: 'file:open-dialog',
   readFile: 'file:read',
@@ -223,8 +225,8 @@ export interface SourceFile {
 }
 
 export interface ConvertOptions {
-  /** Paper for text and web pages. */
-  pageSize: 'letter' | 'a4'
+  /** Paper for text and web pages, in points. */
+  pageSize: PageDimensions
 }
 
 export type ConvertResult = { data: Uint8Array } | { error: string }

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { makeStyles } from '@fluentui/react-components'
 import { allAnnotations, useMarkup } from '../store/markup'
 import { useWorkspace } from '../store/workspace'
@@ -45,12 +46,19 @@ export function Inspector({ tabId }: { tabId: string }): React.JSX.Element | nul
     const doc = s.docs[tabId]
     return doc?.selectedId ? allAnnotations(doc).find((annotation) => annotation.id === doc.selectedId) : undefined
   })
+  const inspectSelection = useWorkspace((s) => s.views[tabId]?.inspectSelection ?? false)
   const [width, setWidth] = usePanelWidth('folio.inspector-width', 320, MIN_WIDTH, MAX_WIDTH)
+  // An Inspector that opened by itself on what was just placed has no other job: it goes when the item is let go, or when a tool or panel takes over.
+  const handedOver = inspectSelection && (!selected || !!leftPanel || !!armed)
+  useEffect(() => {
+    if (handedOver) patchView(tabId, { inspectorOpen: false, inspectSelection: false })
+  }, [handedOver, patchView, tabId])
+  if (handedOver) return null
   // The dock follows the armed tool: while a tool with properties is armed the dock is open on it, and it goes when the tool does.
   // Nothing is remembered, so no stale page is left behind when the tool changes.
   if (!leftPanel && !inspectorOpen && !armed) return null
 
-  const close = (): void => patchView(tabId, { inspectorOpen: false })
+  const close = (): void => patchView(tabId, { inspectorOpen: false, inspectSelection: false })
   // Closing the page of an armed tool puts the tool away (back to Select, in the same workbench mode).
   const closeTool = (): void => patchView(tabId, { inspectorOpen: false, mode: 'view', tool: 'select', panTool: false, areaTool: null })
   return (

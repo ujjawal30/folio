@@ -96,7 +96,7 @@ export function SelectionBar({ tabId, page, annotation, scale, tool }: Selection
         />
       </Tooltip>
       <Tooltip content="Properties" relationship="label">
-        <Button size="small" appearance="subtle" icon={<PanelRight20Regular />} aria-label="Properties" onClick={() => useWorkspace.getState().patchView(tabId, { inspectorOpen: true })} />
+        <Button size="small" appearance="subtle" icon={<PanelRight20Regular />} aria-label="Properties" onClick={() => useWorkspace.getState().patchView(tabId, { inspectorOpen: true, inspectSelection: true })} />
       </Tooltip>
       <Tooltip content="Delete (Del)" relationship="label">
         <Button

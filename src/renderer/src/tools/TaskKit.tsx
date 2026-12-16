@@ -9,6 +9,7 @@ import { surfaces } from '../theme/surfaces'
 import { motion, radius } from '../theme/tokens'
 import { Eyebrow, IconTile } from '../ui/index'
 import { ToolIcon } from './toolIcons'
+import { isExternalFileDrag } from '../shell/fileDrag'
 
 /**
  * The pieces every task page is built from: a header that says what the task is, a large target for the file
@@ -32,7 +33,7 @@ export async function readPaths(paths: string[]): Promise<OpenedFile[]> {
  * dropped file as a document) does not also act on it.
  */
 export function dropProps(onPaths: (paths: string[]) => void, onActive?: (active: boolean) => void): Pick<React.HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDragEnter' | 'onDragLeave' | 'onDrop'> {
-  const hasFiles = (event: React.DragEvent): boolean => event.dataTransfer?.types.includes('Files') ?? false
+  const hasFiles = (event: React.DragEvent): boolean => isExternalFileDrag(event.dataTransfer)
   return {
     onDragEnter: (event) => {
       if (hasFiles(event)) onActive?.(true)

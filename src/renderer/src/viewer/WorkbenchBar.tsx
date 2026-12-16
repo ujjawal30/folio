@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Button, makeStyles, mergeClasses, tokens, Tooltip } from '@fluentui/react-components'
+import { Button, createCustomFocusIndicatorStyle, makeStyles, mergeClasses, tokens, Tooltip } from '@fluentui/react-components'
 import {
   ArrowExport20Regular,
   ArrowRedo20Regular,
@@ -85,8 +85,26 @@ const useStyles = makeStyles({
   pressed: { backgroundColor: surfaces.selected, color: tokens.colorBrandForeground1 },
   divider: { flexShrink: 0, width: '1px', height: '24px', margin: `0 ${tokens.spacingHorizontalS}`, backgroundColor: surfaces.stroke },
   end: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXXS, flexShrink: 0 },
-  search: { width: '250px', justifyContent: 'flex-start', color: tokens.colorNeutralForeground3 },
-  searchText: { flex: 1, textAlign: 'left', fontWeight: tokens.fontWeightRegular }
+  search: {
+    width: '280px',
+    height: '32px',
+    boxSizing: 'border-box',
+    padding: `0 ${tokens.spacingHorizontalSNudge} 0 ${tokens.spacingHorizontalS}`,
+    borderRadius: radius.control,
+    justifyContent: 'flex-start',
+    color: tokens.colorNeutralForeground3,
+    ...createCustomFocusIndicatorStyle({ borderRadius: radius.control })
+  },
+  searchText: {
+    flex: 1,
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    marginRight: tokens.spacingHorizontalS,
+    textAlign: 'left',
+    fontWeight: tokens.fontWeightRegular
+  }
 })
 
 /**
@@ -211,7 +229,7 @@ export function WorkbenchBar({ tabId }: { tabId: string }): React.JSX.Element | 
             icon={<PanelRight20Regular />}
             aria-label="Side panel"
             aria-pressed={dockOpen}
-            onClick={() => patchView(tabId, dockOpen ? { leftPanel: null, inspectorOpen: false, ...(toolDock ? { tool: 'select' as const } : {}) } : { inspectorOpen: true })}
+            onClick={() => patchView(tabId, dockOpen ? { leftPanel: null, inspectorOpen: false, inspectSelection: false, ...(toolDock ? { tool: 'select' as const } : {}) } : { inspectorOpen: true, inspectSelection: false })}
           />
         </Tooltip>
       </div>

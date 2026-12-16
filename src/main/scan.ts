@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ScanResult } from '@shared/ipc'
+import { POWERSHELL, powershellArgs, powershellFailure } from './powershell'
 
 // Scanning goes through Windows Image Acquisition (WIA): the system's own scan dialog lets the
 // user pick the scanner, resolution and colour mode, and hands back one image. As with text
@@ -26,7 +27,6 @@ try {
 }
 `
 
-const POWERSHELL = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 
 // WIA error codes that mean there is no usable scanner.
 const NO_DEVICE = new Set(['80210015', '80210005', '80210001'])
@@ -38,15 +38,18 @@ export async function scanOnePage(): Promise<ScanResult> {
     const script = join(dir, 'scan.ps1')
     const out = join(dir, 'page.png')
     await writeFile(script, '\uFEFF' + SCRIPT, 'utf8')
+    let stderr = ''
     const output = await new Promise<string>((resolve, reject) => {
       // The scan dialog is a COM user interface, which needs a single-threaded apartment (-STA).
-      const child = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-STA', '-File', script, '-Out', out], {
+      const child = spawn(POWERSHELL, powershellArgs(script, ['-Out', out], true), {
         windowsHide: false,
         stdio: ['ignore', 'pipe', 'pipe']
       })
       let stdout = ''
       child.stdout.setEncoding('utf8')
+      child.stderr.setEncoding('utf8')
       child.stdout.on('data', (chunk: string) => (stdout += chunk))
+      child.stderr.on('data', (chunk: string) => (stderr += chunk))
       child.on('error', (error) => reject(new Error(`Folio couldn’t start Windows PowerShell (${error.message}). Check that it’s available and not blocked by your organization.`)))
       child.on('close', () => resolve(stdout))
     })
@@ -69,7 +72,7 @@ export async function scanOnePage(): Promise<ScanResult> {
     if (result.code && NO_DEVICE.has(result.code.toUpperCase())) {
       return { error: 'No scanner was found. Connect a scanner, turn it on and try again.' }
     }
-    return { error: result.error || 'The scanner didn’t return a scan. Check that it’s on and connected, then try again.' }
+    return { error: result.error || powershellFailure(stderr, 'The scanner didn’t return a scan. Check that it’s on and connected, then try again.') }
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   } finally {

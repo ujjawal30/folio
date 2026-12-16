@@ -10,6 +10,7 @@ import { deleteSelectedWidgets, selectedWidgets, selectWidget, useFormAuthor } f
 import { useImageEdit } from './store/imageedit'
 import { clearObjectSelection, useObjectEdit } from './store/objectedit'
 import { UnsavedDialog } from './shell/UnsavedDialog'
+import { isExternalFileDrag } from './shell/fileDrag'
 import { UpdateDialog } from './shell/UpdatePrompt'
 import { useUpdateWatching } from './store/updates'
 import {
@@ -202,7 +203,7 @@ function useShortcuts(): void {
           if (!(mode === 'edit' && clearSelection(activeTabId))) useWorkspace.getState().patchView(activeTabId, own ? { mode: 'view', tool: 'select', leftPanel: null, openForm: null } : { tool: 'select' })
         } else if (event.key === 'Escape' && !isTypingTarget(event.target) && clearSelection(activeTabId)) {
           // Esc puts away whatever is selected: an annotation, a picture or a form field.
-        } else if (event.key === 'Escape' && !isTypingTarget(event.target) && views[activeTabId]?.leftPanel && (views[activeTabId]?.mode === 'view' || views[activeTabId]?.mode === 'form')) {
+        } else if (event.key === 'Escape' && !isTypingTarget(event.target) && views[activeTabId]?.leftPanel && (views[activeTabId]?.mode === 'view' || views[activeTabId]?.mode === 'form' || views[activeTabId]?.mode === 'fillsign')) {
           // With nothing armed or selected, Esc puts away the panel page that is open (a form of Edit, Protect, Organize, Convert, Prepare a form).
           // The modes that have a tool of their own (Edit, Measure, Redact, Fill & sign) end with that tool instead.
           useWorkspace.getState().patchView(activeTabId, { leftPanel: null, openForm: null })
@@ -284,7 +285,7 @@ function useDropZone(): boolean {
 
   useEffect(() => {
     let depth = 0
-    const hasFiles = (event: DragEvent): boolean => event.dataTransfer?.types.includes('Files') ?? false
+    const hasFiles = (event: DragEvent): boolean => isExternalFileDrag(event.dataTransfer)
     const onEnter = (event: DragEvent): void => {
       if (!hasFiles(event)) return
       depth++

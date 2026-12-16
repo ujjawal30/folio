@@ -1,4 +1,5 @@
 import type { SignatureHint } from '@shared/ipc'
+import type { PageDimensions } from '@shared/pageSizes'
 import type {
   AnnotationCreateContext,
   FormFieldValue,
@@ -231,7 +232,8 @@ export interface ImagePage {
 }
 
 export interface ImagesToPdfOptions {
-  pageSize: 'letter' | 'a4' | 'image'
+  /** A page size in points, or `image` to give each page its picture's size. */
+  pageSize: PageDimensions | 'image'
 }
 
 /** How a link shows on the page: an underline along its bottom edge or a box around it, in a colour (0xRRGGBB). No style is an invisible link. */

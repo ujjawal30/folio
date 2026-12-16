@@ -30,6 +30,25 @@ export default {
     check('the bar has the seven modes, Read first and chosen', tabs.map((t) => t.label).join() === 'Read,Annotate,Edit,Forms & Sign,Pages,Protect,Convert' && tabs[0].selected === 'true', JSON.stringify(tabs))
     check('the floating quick palette and the old panel tabs are gone', !(await exists('[aria-label="Quick tools"]')) && !(await exists('[aria-label="Document commands"]')))
     check('the palette button and the document actions are at the right end', !(await exists('input[aria-label="Find text or tools"]')) && (await exists('button[aria-label="Search or run a command"]')) && (await exists('button[aria-label="Undo"]')) && (await exists('button[aria-label="Save"]')) && (await exists('button[aria-label="Print"]')))
+    await app.setViewport(1650, 900, 1)
+    const paletteButton = await app.run(() => {
+      const bar = document.querySelector('[data-frame="workbench"]')
+      const button = bar.querySelector('button[aria-label="Search or run a command"]')
+      const undo = bar.querySelector('button[aria-label="Undo"]')
+      const label = [...button.querySelectorAll('span')].find((el) => el.textContent === 'Search or run a command')
+      const range = document.createRange()
+      if (label?.firstChild) range.selectNodeContents(label.firstChild)
+      const barRect = bar.getBoundingClientRect()
+      const btnRect = button.getBoundingClientRect()
+      const undoRect = undo.getBoundingClientRect()
+      return {
+        fitsBar: btnRect.top >= barRect.top && btnRect.bottom <= barRect.bottom,
+        sameHeight: Math.round(btnRect.height) === Math.round(undoRect.height),
+        singleLine: !!label && range.getClientRects().length === 1 && label.scrollWidth <= label.clientWidth
+      }
+    })
+    await app.clearViewport()
+    check('the palette button aligns with the toolbar and keeps its label on one line', paletteButton.fitsBar && paletteButton.sameHeight && paletteButton.singleLine, JSON.stringify(paletteButton))
 
     // --- Parity: every entry of every mode is reachable ------------------------------------------------------------------------------
     // The keys a mode's table promises, worked out in the page from the live table.

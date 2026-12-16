@@ -2,18 +2,17 @@ import { useEffect, useState } from 'react'
 import {
   Button,
   Checkbox,
-  Field,
   makeStyles,
   MessageBar,
   MessageBarBody,
   ProgressBar,
-  Select,
   Spinner,
   Text,
   tokens
 } from '@fluentui/react-components'
 import { Dismiss16Regular, DocumentAdd20Regular, ScanCamera20Regular, Settings20Regular } from '@fluentui/react-icons'
 import type { Converters } from '@shared/ipc'
+import { customProblem, defaultPageSize, resolveFixedPageSize, resolvePageSize, type PageSizeChoice } from '@shared/pageSizes'
 import { addImageFiles, createPdfFromStaged, removeStaged, scanPage, useScanDialog } from '../../store/scan'
 import {
   beginCreateSession,
@@ -28,6 +27,7 @@ import {
 import { takeIntent } from '../../store/wizards'
 import { useWorkspace } from '../../store/workspace'
 import { surfaces } from '../../theme/surfaces'
+import { PageSizeField } from '../../ui/PageSizeField'
 import { Centered, FileTile, Muted, OptionColumns, WizardHeading, WizardPage } from './WizardKit'
 
 const useStyles = makeStyles({
@@ -74,8 +74,9 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
   const { files, running, done, current, errors } = useCreateDialog()
   const staged = useScanDialog((s) => s.staged)
   const [page, setPage] = useState<Page>('single')
-  const [pageSize, setPageSize] = useState<'letter' | 'a4'>('letter')
-  const [scanSize, setScanSize] = useState<'letter' | 'a4' | 'image'>('letter')
+  const [pageSize, setPageSize] = useState<PageSizeChoice>(defaultPageSize())
+  const [scanSize, setScanSize] = useState<PageSizeChoice>(defaultPageSize())
+  const [blankSize, setBlankSize] = useState<PageSizeChoice>(defaultPageSize())
   const [combine, setCombine] = useState(false)
   const [advanced, setAdvanced] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -117,13 +118,15 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
   }
 
   const create = async (): Promise<void> => {
-    await createPdfs({ pageSize, combine: page === 'multiple' && combine })
+    await createPdfs({ pageSize: resolveFixedPageSize(pageSize), combine: page === 'multiple' && combine })
     if ((useCreateDialog.getState().made ?? 0) > 0 && useCreateDialog.getState().errors.length === 0) finish()
   }
 
   const createScanned = async (): Promise<void> => {
+    const size = resolvePageSize(scanSize)
+    if (!size) return
     setBusy(true)
-    const opened = await createPdfFromStaged({ pageSize: scanSize })
+    const opened = await createPdfFromStaged({ pageSize: size })
     setBusy(false)
     if (opened) finish()
   }
@@ -136,7 +139,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
     if (problem) setScanError(problem)
   }
 
-  const canCreate = page === 'single' || page === 'multiple' ? files.length > 0 && !running && missing.length === 0 : false
+  const canCreate = page === 'single' || page === 'multiple' ? files.length > 0 && !running && missing.length === 0 && !customProblem(pageSize) : false
 
   return (
     <WizardPage tabId={tabId} title={title === 'Convert to PDF' ? 'Convert to PDF' : 'Create a PDF'}>
@@ -178,12 +181,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
             </Button>
             {advanced && (
               <div className={styles.advanced}>
-                <Field label="Paper size" hint="Used for text files, web pages and images.">
-                  <Select value={pageSize} disabled={running} onChange={(_event, data) => setPageSize(data.value as 'letter' | 'a4')}>
-                    <option value="letter">US Letter</option>
-                    <option value="a4">A4</option>
-                  </Select>
-                </Field>
+                <PageSizeField label="Paper size" hint="Used for text files, web pages and images. Word, Excel and PowerPoint files keep their own page size." value={pageSize} onChange={setPageSize} disabled={running} />
               </div>
             )}
             {missing.length > 0 && (
@@ -241,16 +239,10 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
                     </div>
                   ))}
                 </div>
-                <Field label="Paper size">
-                  <Select value={scanSize} onChange={(_event, data) => setScanSize(data.value as 'letter' | 'a4' | 'image')}>
-                    <option value="letter">US Letter</option>
-                    <option value="a4">A4</option>
-                    <option value="image">Match each image</option>
-                  </Select>
-                </Field>
+                <PageSizeField label="Paper size" value={scanSize} onChange={setScanSize} imageOption="Match each image" hideOrientation hint="Pages turn to fit each picture." />
               </>
             )}
-            <Button appearance="primary" size="large" disabled={staged.length === 0 || busy} onClick={() => void createScanned()}>
+            <Button appearance="primary" size="large" disabled={staged.length === 0 || busy || !!customProblem(scanSize)} onClick={() => void createScanned()}>
               Create
             </Button>
           </>
@@ -259,15 +251,16 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
         {page === 'clipboard' && (
           <>
             <Muted>Creates a PDF from the image or text on your clipboard.</Muted>
+            <PageSizeField label="Paper size" value={pageSize} onChange={setPageSize} disabled={busy} />
             <Centered>
               <Button
                 appearance="primary"
                 size="large"
-                disabled={busy}
+                disabled={busy || !!customProblem(pageSize)}
                 icon={busy ? <Spinner size="tiny" /> : undefined}
                 onClick={async () => {
                   setBusy(true)
-                  const ok = await createFromClipboard(pageSize)
+                  const ok = await createFromClipboard(resolveFixedPageSize(pageSize))
                   setBusy(false)
                   if (ok) finish()
                 }}
@@ -281,12 +274,13 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
         {page === 'blank' && (
           <>
             <FileTile label="Blank page" />
-            <Muted>A new blank page, US Letter size.</Muted>
+            <PageSizeField label="Page size" value={blankSize} onChange={setBlankSize} />
             <Button
               appearance="primary"
               size="large"
+              disabled={!!customProblem(blankSize)}
               onClick={async () => {
-                await createBlankPdf()
+                await createBlankPdf(resolveFixedPageSize(blankSize))
                 finish()
               }}
             >

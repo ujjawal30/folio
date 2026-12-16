@@ -32,9 +32,6 @@ import {
 } from 'pdf-lib'
 import { PdfError, type BackgroundOptions, type ImagePage, type ImagesToPdfOptions, type NewButton, type NewFormField, type FormFieldRef, type NewImage, type NewLink, type PageRect, type OutlineEdit, type PageText, type StampTextOptions, type TextLayerPage } from './types'
 
-/** Page sizes in points (1/72 inch). */
-const PAGE_SIZES = { letter: { width: 612, height: 792 }, a4: { width: 595.28, height: 841.89 } } as const
-
 /** Builds a PDF with one page per JPEG image. */
 export async function imagesToPdf(images: ImagePage[], options: ImagesToPdfOptions): Promise<ArrayBuffer> {
   const doc = await PDFDocument.create()
@@ -46,11 +43,12 @@ export async function imagesToPdf(images: ImagePage[], options: ImagesToPdfOptio
       width = (image.width * 72) / image.dpi
       height = (image.height * 72) / image.dpi
     } else {
-      const base = PAGE_SIZES[options.pageSize]
+      const short = Math.min(options.pageSize.width, options.pageSize.height)
+      const long = Math.max(options.pageSize.width, options.pageSize.height)
       // Turn the page to match the picture, so a wide photo is not shrunk onto a tall page.
       const landscape = image.width > image.height
-      width = landscape ? base.height : base.width
-      height = landscape ? base.width : base.height
+      width = landscape ? long : short
+      height = landscape ? short : long
     }
     const page = doc.addPage([width, height])
     const scale = Math.min(width / image.width, height / image.height)

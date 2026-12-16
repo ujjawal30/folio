@@ -40,8 +40,10 @@ export async function setWorkbench(tabId: string, id: WorkbenchModeId): Promise<
   const view = state.views[tabId]
   if (!view || view.workbench === id) return
   if (view.mode === 'edit' && !(await commitText())) return
+  // An Inspector opened on a selected item (Properties) goes with the mode change; the Details button's document page is the person's to close.
   useWorkspace.getState().patchView(tabId, {
     workbench: id,
+    ...(view.inspectSelection ? { inspectorOpen: false, inspectSelection: false } : {}),
     mode: 'view',
     tool: 'select',
     panTool: false,

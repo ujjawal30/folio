@@ -333,9 +333,19 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
     const point = layerPoint(layerRef.current!, event.clientX, event.clientY, view?.viewRotation ?? 0)
     return { x: point.x / scale, y: point.y / scale }
   }
-  // A pinned palette tool stays selected after placing something.
+  // A pinned palette tool stays selected after placing something. Otherwise the tool is put away, and what is left on the right depends on
+  // what was placed: a signature or initials leave the Sign panel as it was (to pick or add another), a Fill mark has nothing to customize so the
+  // panel goes, and a comment or drawing is selected, so the Inspector opens on it (and goes when it is let go).
   const finishTool = (): void => {
-    if (!useWorkspace.getState().views[tabId]?.pinTool) patchView(tabId, { tool: 'select' })
+    const current = useWorkspace.getState().views[tabId]
+    if (!current || current.pinTool) return
+    if (current.mode === 'fillsign') {
+      if (current.tool === 'fs-signature' || current.tool === 'fs-initials') patchView(tabId, { tool: 'select', openForm: current.tool })
+      else patchView(tabId, { mode: 'view', tool: 'select' })
+    } else if (current.mode === 'comment') {
+      const placed = !!useMarkup.getState().docs[tabId]?.selectedId
+      patchView(tabId, { mode: 'view', tool: 'select', ...(placed ? { inspectorOpen: true, inspectSelection: true } : {}) })
+    } else patchView(tabId, { tool: 'select' })
   }
   const setDraftBoth = (next: Draft | null): void => {
     draftRef.current = next

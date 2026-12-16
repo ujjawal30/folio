@@ -98,11 +98,14 @@ export default {
       const s = window.__studio
       s.edits.selectAnnotation(id, s.markupFns.allAnnotations(s.markup.getState().docs[id])[0].id)
     }, tabId)
+    // Undo let the shape go, and the Inspector that was open on it went with it: Properties brings it back.
+    await app.waitFor(() => !!document.querySelector('[data-annotation-ui] button[aria-label="Properties"]'))
+    await click('[data-annotation-ui] button[aria-label="Properties"]')
     await app.waitFor((s) => !!document.querySelector(`${s} [data-inspector="annotation"]`), dock)
     await app.run((s) => [...document.querySelectorAll(`${s} button`)].find((b) => b.textContent.trim() === 'Delete').click(), dock)
     await app.waitFor(async () => { const s = window.__studio; const id = s.workspace.getState().activeTabId; return s.markupFns.allAnnotations(s.markup.getState().docs[id]).length === 0 })
-    await app.waitFor((s) => !!document.querySelector(`${s} [data-inspector="document"]`), dock)
-    check('Delete removes it and the Inspector falls back to the document', true)
+    await app.waitFor((s) => !document.querySelector(s), dock)
+    check('Delete removes it and the Inspector that was open on it closes (it does not fall back to the document)', true)
 
     // --- Tool panels share the dock --------------------------------------------------------------------------------------------------
     await app.run((id) => window.__studio.workspace.getState().patchView(id, { inspectorOpen: false }), tabId)

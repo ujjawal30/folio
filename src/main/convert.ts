@@ -6,6 +6,7 @@ import { basename, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { BrowserWindow } from 'electron'
 import type { ConvertOptions, ConvertResult, Converters, SourceKind } from '@shared/ipc'
+import { POWERSHELL, powershellArgs, powershellFailure } from './powershell'
 
 // Turning other kinds of file into PDF.
 //  - Text and HTML are printed by a hidden Chromium window with scripts and network switched off.
@@ -33,7 +34,6 @@ export function sourceKind(path: string): SourceKind | null {
 
 export const SUPPORTED_EXTENSIONS = [...IMAGES, ...TEXT, ...HTML, ...WORD, ...EXCEL, ...POWERPOINT].map((e) => e.slice(1))
 
-const POWERSHELL = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 const TIMEOUT_MS = 3 * 60 * 1000
 
 const SCRIPT = String.raw`param([string]$Kind, [string]$In, [string]$Out)
@@ -42,6 +42,8 @@ $ErrorActionPreference = 'Stop'
 function Emit($object) { [Console]::Out.WriteLine(($object | ConvertTo-Json -Compress)); [Console]::Out.Flush() }
 $app = $null
 $doc = $null
+$docs = $null
+function Release($object) { if ($object) { try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($object) } catch { } } }
 try {
   if ($Kind -eq 'word' -or $Kind -eq 'pdf2docx') {
     $app = New-Object -ComObject Word.Application
@@ -52,7 +54,8 @@ try {
     # Never run macros in a file we did not write.
     $app.AutomationSecurity = 3
     # Open read-only, not added to the recent list.
-    $doc = $app.Documents.Open($In, $false, $true, $false)
+    $docs = $app.Documents
+    $doc = $docs.Open($In, $false, $true, $false)
     if ($Kind -eq 'word') { $doc.ExportAsFixedFormat($Out, 17) } else { $doc.SaveAs2($Out, 16) }
     $doc.Close($false)
   } elseif ($Kind -eq 'excel') {
@@ -61,14 +64,16 @@ try {
     $app.DisplayAlerts = $false
     $app.AutomationSecurity = 3
     # Do not update links to other files; open read-only.
-    $doc = $app.Workbooks.Open($In, 0, $true)
+    $docs = $app.Workbooks
+    $doc = $docs.Open($In, 0, $true)
     $doc.ExportAsFixedFormat(0, $Out)
     $doc.Close($false)
   } elseif ($Kind -eq 'powerpoint') {
     $app = New-Object -ComObject PowerPoint.Application
     $app.AutomationSecurity = 3
     # Read-only, untitled, without a window.
-    $doc = $app.Presentations.Open($In, -1, 0, 0)
+    $docs = $app.Presentations
+    $doc = $docs.Open($In, -1, 0, 0)
     $doc.SaveAs($Out, 32)
     $doc.Close()
   } else {
@@ -79,7 +84,12 @@ try {
   Emit @{ error = $_.Exception.Message }
   exit 1
 } finally {
-  if ($app) { try { $app.Quit() } catch { } ; try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($app) } catch { } }
+  # Let go of every COM wrapper before quitting; one left behind keeps the process waiting to exit.
+  Release $doc
+  Release $docs
+  if ($app) { try { $app.Quit() } catch { } ; Release $app }
+  [GC]::Collect()
+  [GC]::WaitForPendingFinalizers()
 }
 `
 
@@ -117,14 +127,17 @@ async function runOffice(kind: 'word' | 'excel' | 'powerpoint' | 'pdf2docx', inp
   await writeFile(script, '\uFEFF' + SCRIPT, 'utf8')
   await new Promise<void>((resolve, reject) => {
     // COM automation of Office wants a single-threaded apartment (-STA).
-    const child = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-STA', '-File', script, '-Kind', kind, '-In', input, '-Out', output], {
+    const child = spawn(POWERSHELL, powershellArgs(script, ['-Kind', kind, '-In', input, '-Out', output], true), {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe']
     })
     running = child
     let stdout = ''
+    let stderr = ''
     const timer = setTimeout(() => child.kill(), TIMEOUT_MS)
     child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stderr.on('data', (chunk: string) => (stderr += chunk))
     child.stdout.on('data', (chunk: string) => (stdout += chunk))
     child.on('error', (error) => {
       clearTimeout(timer)
@@ -141,8 +154,8 @@ async function runOffice(kind: 'word' | 'excel' | 'powerpoint' | 'pdf2docx', inp
         // Handled below.
       }
       if (result.ok && code === 0) resolve()
-      else if (signal) reject(new Error('The conversion was canceled or took too long. Try again, or try a smaller file.'))
-      else reject(new Error(result.error?.trim() || `Folio couldn’t convert the file (error ${code}). Try again, or open it in its own app and save it as a PDF.`))
+      else if (signal) reject(Object.assign(new Error('The conversion was canceled or took too long. Try again, or try a smaller file.'), { stopped: true }))
+      else reject(new Error(result.error?.trim() || powershellFailure(stderr, `Folio couldn’t convert the file (error ${code}). Try again, or open it in its own app and save it as a PDF.`)))
     })
   })
 }
@@ -185,6 +198,7 @@ async function printHtml(fileUrl: string, options: ConvertOptions): Promise<Uint
       partition: `convert-${Date.now()}`
     }
   })
+  const margin = Math.min(0.75, (Math.min(options.pageSize.width, options.pageSize.height) / 72) * 0.1)
   try {
     window.webContents.session.webRequest.onBeforeRequest((details, callback) => {
       // Only local content: remote images, styles and fonts are not fetched.
@@ -194,9 +208,10 @@ async function printHtml(fileUrl: string, options: ConvertOptions): Promise<Uint
     await window.loadURL(fileUrl)
     return new Uint8Array(
       await window.webContents.printToPDF({
-        pageSize: options.pageSize === 'a4' ? 'A4' : 'Letter',
+        // Electron 45 reads a size object in inches (its docs say microns, which makes printing fail). Margins are inches too.
+        pageSize: { width: options.pageSize.width / 72, height: options.pageSize.height / 72 },
         printBackground: true,
-        margins: { top: 0.75, bottom: 0.75, left: 0.75, right: 0.75 }
+        margins: { top: margin, bottom: margin, left: margin, right: margin }
       })
     )
   } finally {
@@ -225,11 +240,17 @@ export async function convertToPdf(path: string, kind: SourceKind, options: Conv
 
     const converters = await detectConverters()
     const output = join(dir, 'out.pdf')
-    if (converters[kind]) {
-      await runOffice(kind, path, output, dir)
-      return { data: new Uint8Array(await readFile(output)) }
-    }
     const libre = findLibreOffice()
+    if (converters[kind]) {
+      try {
+        await runOffice(kind, path, output, dir)
+        return { data: new Uint8Array(await readFile(output)) }
+      } catch (error) {
+        // Office is registered but would not run (blocked script, broken or unactivated install):
+        // use LibreOffice if it is here, unless the person cancelled.
+        if (!libre || (error as { stopped?: boolean }).stopped) throw error
+      }
+    }
     if (libre) return { data: new Uint8Array(await readFile(await runLibreOffice(libre, path, dir))) }
     const program = kind === 'word' ? 'Microsoft Word' : kind === 'excel' ? 'Microsoft Excel' : 'Microsoft PowerPoint'
     return { error: `Converting this file needs ${program} or LibreOffice, and neither is installed. Install one of them, then try again.` }

@@ -146,3 +146,9 @@ input[type='number']::-webkit-inner-spin-button {
   width: 100%;
   height: 100%;
 }
+
+/* Images are never drag sources, Chromium would add the files to the drag data and the window would show the drop zone. */
+img,
+svg {
+  -webkit-user-drag: none;
+}

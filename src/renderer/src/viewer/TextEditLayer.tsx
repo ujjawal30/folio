@@ -12,6 +12,7 @@ import { layerPoint } from './geometry'
 import { startGesture } from './groupGesture'
 import { loadBlocks, sameBlock } from './pageBlocks'
 import { Handle, HANDLE_SIZE } from './Handle'
+import { paperAround } from './paperColor'
 import { pointMenu, useBlockPageScroll } from './pointMenu'
 import { createEditor, destroyEditor, replaceEditorDoc, selectEverything } from './richEditor'
 import { ensureLoaded, fontMetrics, layoutRuns, resolveFont, useFonts } from './textFonts'
@@ -45,7 +46,7 @@ const useStyles = makeStyles({
   // The Text tool's surface: a click or a drag on the page starts new text.
   addSurface: { position: 'absolute', inset: 0, pointerEvents: 'auto', cursor: 'text', touchAction: 'none' },
   addBand: { position: 'absolute', pointerEvents: 'none', border: `1px dashed ${tokens.colorBrandStroke1}`, backgroundColor: 'rgba(0, 120, 212, 0.08)' },
-  cover: { position: 'absolute', zIndex: 24, pointerEvents: 'none', backgroundColor: 'white' },
+  cover: { position: 'absolute', zIndex: 24, pointerEvents: 'none' },
   editor: {
     position: 'absolute',
     zIndex: 25,
@@ -56,7 +57,7 @@ const useStyles = makeStyles({
     border: 'none',
     outline: `1.5px solid ${tokens.colorBrandStroke1}`,
     outlineOffset: '2px',
-    backgroundColor: 'white',
+    backgroundColor: 'transparent',
     resize: 'none',
     overflow: 'hidden',
     whiteSpace: 'pre-wrap',
@@ -106,6 +107,18 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
   // A move or a width change of the selected block.
   const gesture = useRef<{ kind: Gesture; x: number; y: number; left: number; width: number; baseline: number; size: number; angle: number; height: number; offset: number; centre: number; turn?: { cx: number; cy: number; from: number; gain: number } } | null>(null)
   const layer = useRef<HTMLDivElement>(null)
+  // The colour of the page around the block being retyped, which the cover over the old text takes so it does not show as a white box.
+  const [paper, setPaper] = useState<string | null>(null)
+  const coveredBlock = session && !session.isNew ? session.block : null
+  useLayoutEffect(() => {
+    const canvas = layer.current?.parentElement?.querySelector('canvas')
+    if (!coveredBlock || !canvas || !layer.current) {
+      setPaper(null)
+      return
+    }
+    setPaper(paperAround(canvas, { x: coveredBlock.x * scale, y: coveredBlock.y * scale, width: coveredBlock.width * scale, height: coveredBlock.height * scale }, layer.current.offsetWidth))
+    // Looked at when the block is picked, while the page still shows its old text and what is around it.
+  }, [coveredBlock]) // eslint-disable-line react-hooks/exhaustive-deps
   // The Text tool's drag on the page (points from the page's top-left), which sets the width of the new text.
   const [addDrag, setAddDrag] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null)
 
@@ -504,7 +517,7 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
           {!session.isNew && (
           <div
             className={styles.cover}
-            style={{ left: session.block.x * scale - 3, top: session.block.y * scale - 3, width: session.block.width * scale + 6, height: session.block.height * scale + 6, ...turnedAbout(session.block, scale, 3) }}
+            style={{ left: session.block.x * scale - 3, top: session.block.y * scale - 3, width: session.block.width * scale + 6, height: session.block.height * scale + 6, backgroundColor: paper ?? 'white', ...turnedAbout(session.block, scale, 3) }}
           />
           )}
           <div

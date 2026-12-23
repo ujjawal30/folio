@@ -282,6 +282,8 @@ export interface FormFieldRef {
 /** A line or outline to draw on a page: points in displayed points from the top-left, drawn as a stroke and, if `fill`, filled in the same colour. */
 export interface PageShape {
   points: { x: number; y: number }[]
+  /** Extra disconnected strokes belonging to the same path object (e.g. both arms of a cross mark). */
+  subpaths?: { x: number; y: number }[][]
   closed: boolean
   /** 0xRRGGBB. */
   color: number

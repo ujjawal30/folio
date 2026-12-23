@@ -76,13 +76,16 @@ export function GhostShapes({ shapes, scale }: { shapes: PageShape[]; scale: num
   return (
     <svg aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible' }}>
       {shapes.map((shape, index) => {
-        const points = shape.points.map((p) => `${p.x * scale},${p.y * scale}`).join(' ')
+        const strokes = [shape.points, ...(shape.subpaths ?? [])]
         const common = { stroke: css(shape.color), strokeWidth: shape.width * scale, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
-        return shape.closed ? (
-          <polygon key={index} points={points} fill={shape.fill ? css(shape.color) : 'none'} {...common} />
-        ) : (
-          <polyline key={index} points={points} fill="none" {...common} />
-        )
+        return strokes.map((stroke, strokeIndex) => {
+          const points = stroke.map((p) => `${p.x * scale},${p.y * scale}`).join(' ')
+          return shape.closed ? (
+            <polygon key={`${index}:${strokeIndex}`} points={points} fill={shape.fill ? css(shape.color) : 'none'} {...common} />
+          ) : (
+            <polyline key={`${index}:${strokeIndex}`} points={points} fill="none" {...common} />
+          )
+        })
       })}
     </svg>
   )

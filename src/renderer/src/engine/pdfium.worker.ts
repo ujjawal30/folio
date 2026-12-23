@@ -2760,6 +2760,16 @@ async function addShapesIn(temp: EditTarget, pageIndex: number, shapes: PageShap
           pdfium.FPDFPath_LineTo(path, x, y)
         }
         if (shape.closed) pdfium.FPDFPath_Close(path)
+        for (const extra of shape.subpaths ?? []) {
+          if (extra.length < 2) continue
+          const [sx, sy] = toPage(extra[0].x, extra[0].y)
+          pdfium.FPDFPath_MoveTo(path, sx, sy)
+          for (const point of extra.slice(1)) {
+            const [x, y] = toPage(point.x, point.y)
+            pdfium.FPDFPath_LineTo(path, x, y)
+          }
+          if (shape.closed) pdfium.FPDFPath_Close(path)
+        }
         const [r, g, b] = [(shape.color >> 16) & 255, (shape.color >> 8) & 255, shape.color & 255]
         pdfium.FPDFPageObj_SetStrokeColor(path, r, g, b, 255)
         pdfium.FPDFPageObj_SetStrokeWidth(path, shape.width)

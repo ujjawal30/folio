@@ -152,3 +152,296 @@ img,
 svg {
   -webkit-user-drag: none;
 }
+
+/* Unified selection chrome for objects, images, text blocks, annotations, form fields and links. */
+.folio-sel-rest {
+  box-shadow:
+    inset 0 0 0 1px rgba(20, 24, 31, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  transition:
+    box-shadow var(--folio-motion-fast) ease-out,
+    background-color var(--folio-motion-fast) ease-out;
+}
+.folio-sel-rest:hover {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.65),
+    inset 0 0 0 1px color-mix(in srgb, var(--colorBrandStroke1) 76%, transparent);
+  background-color: color-mix(in srgb, var(--colorBrandStroke1) 5%, transparent);
+}
+.folio-sel-hover {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.7),
+    inset 0 0 0 1px color-mix(in srgb, var(--colorBrandStroke1) 78%, transparent);
+  background-color: color-mix(in srgb, var(--colorBrandStroke1) 5%, transparent);
+  border-radius: 6px;
+}
+.folio-sel-frame {
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 0.85px var(--colorBrandStroke1),
+    inset 0 0 0 0.85px var(--colorBrandStroke1),
+    0 0 0 2.15px rgba(255, 255, 255, 0.84);
+}
+.folio-sel-rest.folio-sel-frame--compact,
+.folio-sel-hover.folio-sel-frame--compact,
+.folio-sel-frame.folio-sel-frame--compact {
+  border-radius: 4px;
+}
+.folio-sel-member {
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--colorBrandStroke1) 48%, transparent);
+}
+.folio-sel-marquee {
+  border-radius: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--colorBrandStroke1) 88%, transparent);
+  background-color: color-mix(in srgb, var(--colorBrandStroke1) 10%, transparent);
+}
+
+/* Handles keep a generous 26px hit target while drawing crisp shapes and concentric bullseye hover states in ::before. */
+.folio-sel-handle {
+  position: absolute;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  touch-action: none;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  z-index: 26;
+}
+.folio-sel-handle:focus-visible {
+  outline: none;
+}
+.folio-sel-handle::before {
+  content: '';
+  display: block;
+  box-sizing: border-box;
+  background-color: #ffffff;
+  border: 1.5px solid var(--colorBrandStroke1);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.16),
+    0 0 0 0.75px rgba(255, 255, 255, 0.92);
+  transition:
+    width var(--folio-motion-fast) ease-out,
+    height var(--folio-motion-fast) ease-out,
+    transform var(--folio-motion-fast) ease-out,
+    background-color var(--folio-motion-fast) ease-out,
+    border-color var(--folio-motion-fast) ease-out,
+    box-shadow var(--folio-motion-fast) ease-out;
+}
+.folio-sel-handle--corner {
+  z-index: 27;
+}
+.folio-sel-handle--corner::before {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.folio-sel-handle--corner.folio-sel-handle--compact::before {
+  width: 10px;
+  height: 10px;
+}
+.folio-sel-handle--node {
+  z-index: 27;
+}
+.folio-sel-handle--node::before {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+}
+.folio-sel-handle--edge-x::before {
+  width: 8px;
+  height: 20px;
+  border-radius: 999px;
+}
+.folio-sel-handle--edge-x.folio-sel-handle--compact::before {
+  width: 6px;
+  height: 14px;
+}
+.folio-sel-handle--edge-y::before {
+  width: 20px;
+  height: 8px;
+  border-radius: 999px;
+}
+.folio-sel-handle--edge-y.folio-sel-handle--compact::before {
+  width: 14px;
+  height: 6px;
+}
+.folio-sel-handle:hover::before,
+.folio-sel-handle:focus-visible::before,
+.folio-sel-handle:active::before,
+.folio-sel-handle[data-dragging='true']::before {
+  background-color: var(--colorBrandStroke1);
+  border-color: var(--colorBrandStroke1);
+}
+.folio-sel-handle--corner:hover::before,
+.folio-sel-handle--corner:focus-visible::before,
+.folio-sel-handle--corner:active::before,
+.folio-sel-handle--corner[data-dragging='true']::before {
+  width: 18px;
+  height: 18px;
+  box-shadow:
+    inset 0 0 0 2.5px #ffffff,
+    0 2px 6px rgba(0, 0, 0, 0.22);
+}
+.folio-sel-handle--corner.folio-sel-handle--compact:hover::before,
+.folio-sel-handle--corner.folio-sel-handle--compact:focus-visible::before,
+.folio-sel-handle--corner.folio-sel-handle--compact:active::before,
+.folio-sel-handle--corner.folio-sel-handle--compact[data-dragging='true']::before {
+  width: 15px;
+  height: 15px;
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    0 2px 5px rgba(0, 0, 0, 0.22);
+}
+.folio-sel-handle--node:hover::before,
+.folio-sel-handle--node:focus-visible::before,
+.folio-sel-handle--node:active::before,
+.folio-sel-handle--node[data-dragging='true']::before {
+  width: 19px;
+  height: 19px;
+  box-shadow:
+    inset 0 0 0 2.5px #ffffff,
+    0 2px 6px rgba(0, 0, 0, 0.22);
+}
+.folio-sel-handle--edge-x:hover::before,
+.folio-sel-handle--edge-x:focus-visible::before,
+.folio-sel-handle--edge-x:active::before,
+.folio-sel-handle--edge-x[data-dragging='true']::before {
+  width: 11px;
+  height: 24px;
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    0 2px 6px rgba(0, 0, 0, 0.22);
+}
+.folio-sel-handle--edge-x.folio-sel-handle--compact:hover::before,
+.folio-sel-handle--edge-x.folio-sel-handle--compact:focus-visible::before,
+.folio-sel-handle--edge-x.folio-sel-handle--compact:active::before,
+.folio-sel-handle--edge-x.folio-sel-handle--compact[data-dragging='true']::before {
+  width: 9px;
+  height: 18px;
+  box-shadow:
+    inset 0 0 0 1.75px #ffffff,
+    0 2px 5px rgba(0, 0, 0, 0.22);
+}
+.folio-sel-handle--edge-y:hover::before,
+.folio-sel-handle--edge-y:focus-visible::before,
+.folio-sel-handle--edge-y:active::before,
+.folio-sel-handle--edge-y[data-dragging='true']::before {
+  width: 24px;
+  height: 11px;
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    0 2px 6px rgba(0, 0, 0, 0.22);
+}
+.folio-sel-handle--edge-y.folio-sel-handle--compact:hover::before,
+.folio-sel-handle--edge-y.folio-sel-handle--compact:focus-visible::before,
+.folio-sel-handle--edge-y.folio-sel-handle--compact:active::before,
+.folio-sel-handle--edge-y.folio-sel-handle--compact[data-dragging='true']::before {
+  width: 18px;
+  height: 9px;
+  box-shadow:
+    inset 0 0 0 1.75px #ffffff,
+    0 2px 5px rgba(0, 0, 0, 0.22);
+}
+.folio-sel-handle:active::before,
+.folio-sel-handle[data-dragging='true']::before {
+  transform: scale(0.94);
+}
+
+/* Detached floating rotate button. */
+.folio-sel-rotate {
+  position: absolute;
+  z-index: 27;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+  background-color: #ffffff;
+  color: var(--colorBrandStroke1);
+  border: 1.5px solid color-mix(in srgb, var(--colorBrandStroke1) 46%, rgba(0, 0, 0, 0.14));
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.16),
+    0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  transition:
+    transform var(--folio-motion-fast) ease-out,
+    background-color var(--folio-motion-fast) ease-out,
+    color var(--folio-motion-fast) ease-out,
+    border-color var(--folio-motion-fast) ease-out,
+    box-shadow var(--folio-motion-fast) ease-out;
+}
+.folio-sel-rotate:hover {
+  background-color: var(--colorBrandStroke1);
+  color: #ffffff;
+  border-color: var(--colorBrandStroke1);
+  transform: scale(1.08);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+}
+.folio-sel-rotate:active,
+.folio-sel-rotate[data-dragging='true'] {
+  background-color: var(--colorBrandStroke1);
+  color: #ffffff;
+  border-color: var(--colorBrandStroke1);
+  transform: scale(0.96);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+/* Compact live angle readout pill shown beside the rotate button while turning. */
+.folio-sel-angle-badge {
+  position: absolute;
+  z-index: 28;
+  pointer-events: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #ffffff;
+  background-color: rgba(24, 24, 27, 0.9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+.folio-sel-angle-badge--snapped {
+  background-color: var(--colorBrandStroke1);
+}
+
+@media (forced-colors: active) {
+  .folio-sel-frame {
+    box-shadow:
+      0 0 0 1px Highlight,
+      inset 0 0 0 1px Highlight;
+  }
+  .folio-sel-rest {
+    box-shadow: inset 0 0 0 1px GrayText;
+  }
+  .folio-sel-handle::before,
+  .folio-sel-rotate {
+    background-color: Canvas;
+    border-color: Highlight;
+    color: Highlight;
+    box-shadow: none;
+  }
+  .folio-sel-handle:hover::before,
+  .folio-sel-handle:active::before,
+  .folio-sel-handle[data-dragging='true']::before {
+    background-color: Highlight;
+    border-color: Highlight;
+    box-shadow: inset 0 0 0 2px Canvas;
+  }
+  .folio-sel-rotate:hover,
+  .folio-sel-rotate[data-dragging='true'] {
+    background-color: Highlight;
+    border-color: Canvas;
+    color: HighlightText;
+  }
+}

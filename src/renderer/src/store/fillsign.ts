@@ -133,8 +133,14 @@ export function markShapes(tool: ToolId, at: { x: number; y: number }, style: To
     return tool === 'fs-check'
       ? [{ points: [p(0.08, 0.55), p(0.38, 0.88), p(0.94, 0.1)], closed: false, color, width, fill: false }]
       : [
-          { points: [p(0.12, 0.12), p(0.88, 0.88)], closed: false, color, width, fill: false },
-          { points: [p(0.88, 0.12), p(0.12, 0.88)], closed: false, color, width, fill: false }
+          {
+            points: [p(0.12, 0.12), p(0.88, 0.88)],
+            subpaths: [[p(0.88, 0.12), p(0.12, 0.88)]],
+            closed: false,
+            color,
+            width,
+            fill: false
+          }
         ]
   }
   if (tool === 'fs-dot') {
@@ -164,18 +170,22 @@ export async function addFillMark(tabId: string, page: number, tool: ToolId, at:
   return putLive(tabId, MARK_LABEL[tool] ?? 'Add mark', page, { kind: 'shapes', page, shapes }, shapesBox(shapes), () => selectNew(tabId, page, shapes))
 }
 
+const allPoints = (shapes: PageShape[]): { x: number; y: number }[] => shapes.flatMap((shape) => [...shape.points, ...(shape.subpaths ?? []).flat()])
+
 /** The box round some shapes, with room for their strokes and anti-aliasing. */
 function shapesBox(shapes: PageShape[]): DirtyBox {
-  const xs = shapes.flatMap((shape) => shape.points.map((p) => p.x))
-  const ys = shapes.flatMap((shape) => shape.points.map((p) => p.y))
+  const pts = allPoints(shapes)
+  const xs = pts.map((p) => p.x)
+  const ys = pts.map((p) => p.y)
   const pad = Math.max(...shapes.map((shape) => shape.width)) / 2 + 6
   return { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad, width: Math.max(...xs) - Math.min(...xs) + 2 * pad, height: Math.max(...ys) - Math.min(...ys) + 2 * pad }
 }
 
 /** The box round some shapes (with room for their strokes), which is how the new piece is found again to be selected. */
 function selectNew(tabId: string, page: number, shapes: PageShape[]): void {
-  const xs = shapes.flatMap((shape) => shape.points.map((p) => p.x))
-  const ys = shapes.flatMap((shape) => shape.points.map((p) => p.y))
+  const pts = allPoints(shapes)
+  const xs = pts.map((p) => p.x)
+  const ys = pts.map((p) => p.y)
   const pad = Math.max(...shapes.map((shape) => shape.width)) / 2
   const rect: PageRect = { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad, width: Math.max(...xs) - Math.min(...xs) + 2 * pad, height: Math.max(...ys) - Math.min(...ys) + 2 * pad }
   useImageEdit.setState({ pending: { tabId, page, rect, near: true } })

@@ -18,14 +18,13 @@ import { useTextEdit } from '../store/textedit'
 import { contentVersion, usePageContentVersion } from '../store/pageContent'
 import { useWorkspace } from '../store/workspace'
 import { boundsAfter, frameTransform, translate, type Frame } from './affine'
-import { GRIPS, type Grip } from './frameDrag'
+import { GRIPS, turnBy, type Grip } from './frameDrag'
 import { layerPoint } from './geometry'
 import { startGesture, useGroupLive } from './groupGesture'
-import { Handle, handleAt } from './Handle'
+import { gripDisplay, Handle, handleAt, handleVariant, isCompactFrame, rotatedResizeCursor, RotateHandle, rotatePlacement } from './Handle'
 import { hitObject, objectsInside } from './objectHit'
 import { blockBox, loadBlocks } from './pageBlocks'
 
-const KNOB_ARM = 34
 /** How near a click must be to a line to be on it, in screen pixels. */
 const REACH = 4
 
@@ -33,9 +32,9 @@ const useStyles = makeStyles({
   layer: { position: 'absolute', inset: 0, zIndex: 15, pointerEvents: 'none' },
   overlay: { position: 'absolute', inset: 0, zIndex: 19, pointerEvents: 'none' },
   surface: { position: 'absolute', inset: 0, pointerEvents: 'auto', touchAction: 'none' },
-  marquee: { position: 'absolute', pointerEvents: 'none', border: `1px solid ${tokens.colorBrandStroke1}`, backgroundColor: 'rgba(0, 120, 212, 0.12)' },
-  frame: { position: 'absolute', pointerEvents: 'none', boxSizing: 'border-box', border: `1.5px solid ${tokens.colorBrandStroke1}` },
-  member: { position: 'absolute', pointerEvents: 'none', boxSizing: 'border-box', border: `1px dashed ${tokens.colorBrandStroke1}` }
+  marquee: { position: 'absolute', pointerEvents: 'none' },
+  frame: { position: 'absolute', pointerEvents: 'none', boxSizing: 'border-box' },
+  member: { position: 'absolute', pointerEvents: 'none', boxSizing: 'border-box' }
 })
 
 // Objects are read once per page and kept until the document is replaced (a new document id).
@@ -78,6 +77,7 @@ export function EditSelectionLayer({ tabId, page, scale }: { tabId: string; page
   const busy = useObjectEdit((s) => s.busy)
   const textSession = useTextEdit((s) => s.session)
   const live = useGroupLive((s) => (s.tabId === tabId && s.page === page ? s.now : null))
+  const liveGrip = useGroupLive((s) => (s.tabId === tabId && s.page === page ? s.grip : null))
   const [loaded, setLoaded] = useState<{ docId: number; objects: PageObject[]; blocks: TextBlock[] } | null>(null)
   const [hover, setHover] = useState<PageObject | null>(null)
   const [marquee, setMarqueeState] = useState<Marquee | null>(null)
@@ -171,7 +171,7 @@ export function EditSelectionLayer({ tabId, page, scale }: { tabId: string; page
       objects: items.objects,
       blocks: items.blocks,
       pageSize: size,
-      keepRatio: items.objects.length === 1 && items.blocks.length === 0 && items.objects[0].kind === 'image',
+      keepRatio: items.objects.length === 1 && items.blocks.length === 0 && (items.objects[0].kind === 'image' || items.objects[0].tagged),
       centre: grip === 'rotate' && bounds ? { x: bounds.left + (start.x + start.width / 2) * scale, y: bounds.top + (start.y + start.height / 2) * scale } : undefined,
       onClick
     })
@@ -247,15 +247,20 @@ export function EditSelectionLayer({ tabId, page, scale }: { tabId: string; page
   }
 
   const outlineOf = (object: PageObject): React.JSX.Element => {
-    const lines = object.outline?.map((piece, index) => {
+    const shapes = object.outline?.map((piece, index) => {
       const points: string[] = []
       for (let i = 0; i < piece.points.length; i += 2) points.push(`${piece.points[i] * scale},${piece.points[i + 1] * scale}`)
       if (piece.closed) points.push(`${piece.points[0] * scale},${piece.points[1] * scale}`)
       return <polyline key={index} points={points.join(' ')} />
-    })
+    }) ?? [<rect key="r" x={object.x * scale} y={object.y * scale} width={object.width * scale} height={object.height * scale} />]
     return (
-      <svg style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none' }} fill="none" stroke={tokens.colorBrandStroke1} strokeWidth={2}>
-        {lines ?? <rect x={object.x * scale} y={object.y * scale} width={object.width * scale} height={object.height * scale} />}
+      <svg style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none' }} fill="none" strokeLinejoin="round" strokeLinecap="round">
+        <g stroke="rgba(255, 255, 255, 0.78)" strokeWidth={3.5}>
+          {shapes}
+        </g>
+        <g stroke={tokens.colorBrandStroke1} strokeWidth={1.5}>
+          {shapes}
+        </g>
       </svg>
     )
   }
@@ -275,8 +280,14 @@ export function EditSelectionLayer({ tabId, page, scale }: { tabId: string; page
   const thinX = !!shown && shown.height < 1
   const thinY = !!shown && shown.width < 1
   const picture = chosen.length === 1 && chosenBlocks.length === 0 && chosen[0].kind === 'image'
+  const fillOnly = chosen.length === 1 && chosenBlocks.length === 0 && chosen[0].tagged
   const many = chosen.length + chosenBlocks.length > 1
-  // Everything in a group shows its own dashed box, moved along with the drag.
+  const shownW = shown ? Math.max(shown.width * scale, 6) : 0
+  const shownH = shown ? Math.max(shown.height * scale, 6) : 0
+  const shownAngle = shown?.angle ?? 0
+  const shownBottomY = shown ? shown.y + shown.height / 2 + turnBy(0, shown.height / 2, shownAngle)[1] : 0
+  const placement = rotatePlacement(shownBottomY, size.height, scale)
+  // Everything in a group shows its own secondary box, moved along with the drag.
   const groupMove = live && frame && many ? frameTransform(frame, live) : null
 
   return (
@@ -294,7 +305,7 @@ export function EditSelectionLayer({ tabId, page, scale }: { tabId: string; page
       {hoverShown && outlineOf(hoverShown)}
       {marquee && marquee.moved && (
         <div
-          className={styles.marquee}
+          className={`${styles.marquee} folio-sel-marquee`}
           style={{
             left: Math.min(marquee.from.x, marquee.to.x) * scale,
             top: Math.min(marquee.from.y, marquee.to.y) * scale,
@@ -306,21 +317,35 @@ export function EditSelectionLayer({ tabId, page, scale }: { tabId: string; page
     </div>
     <div className={styles.overlay}>
       {many &&
-        chosen.map((object) => <div key={`o${object.index}`} className={styles.member} style={box(groupMove ? { ...objectBox(object), ...boundsAfter(objectBox(object), groupMove) } : objectBox(object))} />)}
+        chosen.map((object) => <div key={`o${object.index}`} className={`${styles.member} folio-sel-member`} style={box(groupMove ? { ...objectBox(object), ...boundsAfter(objectBox(object), groupMove) } : objectBox(object))} />)}
       {many &&
-        chosenBlocks.map((block, index) => <div key={`b${index}`} className={styles.member} style={box(groupMove ? boundsAfter(blockBox(block), groupMove) : blockBox(block))} />)}
+        chosenBlocks.map((block, index) => <div key={`b${index}`} className={`${styles.member} folio-sel-member`} style={box(groupMove ? boundsAfter(blockBox(block), groupMove) : blockBox(block))} />)}
       {shown && hasSelection && (
-        <div className={styles.frame} style={box(shown)} data-object-frame>
+        <div className={`${styles.frame} folio-sel-frame${isCompactFrame(shownW, shownH) ? ' folio-sel-frame--compact' : ''}`} style={box(shown)} data-object-frame>
           {!busy &&
             stretchable &&
-            GRIPS.filter((item) => !(thinX && /[ns]/.test(item.grip)) && !(thinY && /[ew]/.test(item.grip))).map((item) => (
-              <Handle key={item.grip} cursor={item.cursor} style={handleAt(item.x, item.y)} onPointerDown={(event) => beginGrip(event, item.grip)} />
-            ))}
+            GRIPS.filter((item) => !(thinX && /[ns]/.test(item.grip)) && !(thinY && /[ew]/.test(item.grip)) && (!fillOnly || item.grip.length === 2)).map((item) => {
+              const display = gripDisplay(item.grip, shownW, shownH)
+              if (!display.visible) return null
+              return (
+                <Handle
+                  key={item.grip}
+                  variant={handleVariant(item.grip)}
+                  compact={display.compact}
+                  dragging={liveGrip === item.grip}
+                  cursor={rotatedResizeCursor(item.grip, shownAngle)}
+                  style={handleAt(item.x, item.y)}
+                  onPointerDown={(event) => beginGrip(event, item.grip)}
+                />
+              )
+            })}
           {!busy && picture && (
-            <>
-              <div style={{ position: 'absolute', left: '50%', top: -KNOB_ARM, width: 1, height: KNOB_ARM - 5, backgroundColor: tokens.colorBrandStroke1, pointerEvents: 'none' }} />
-              <Handle round cursor="grab" title="Drag to rotate. Hold Shift to snap to 15°." style={{ left: 'calc(50% - 5px)', top: -KNOB_ARM - 5 }} onPointerDown={(event) => beginGrip(event, 'rotate')} />
-            </>
+            <RotateHandle
+              placement={placement}
+              angle={shownAngle}
+              dragging={liveGrip === 'rotate'}
+              onPointerDown={(event) => beginGrip(event, 'rotate')}
+            />
           )}
         </div>
       )}

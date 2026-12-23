@@ -6,13 +6,22 @@ import type { PageLink } from '../engine/types'
 import { describeAddress, OPENABLE, removeLinkFrom, usePlacement } from '../store/content'
 import { askForLink } from './CreateLinkDialog'
 import { useWorkspace } from '../store/workspace'
+import { isCompactFrame } from './Handle'
+
 import { pointMenu, useBlockPageScroll } from './pointMenu'
 
 const useStyles = makeStyles({
   layer: { position: 'absolute', inset: 0, zIndex: 16, pointerEvents: 'none' },
-  link: { position: 'absolute', pointerEvents: 'auto', boxSizing: 'border-box', cursor: 'pointer' },
-  editing: { outline: `1px dashed ${tokens.colorPaletteTealForeground2}`, ':hover': { outline: `1.5px solid ${tokens.colorBrandStroke1}` } },
-  selected: { outline: `1.5px solid ${tokens.colorBrandStroke1}`, backgroundColor: 'rgba(0, 120, 212, 0.08)' },
+  link: { position: 'absolute', pointerEvents: 'auto', boxSizing: 'border-box', cursor: 'pointer', borderRadius: '6px' },
+  editing: {
+    outline: `1px dashed color-mix(in srgb, ${tokens.colorPaletteTealForeground2} 65%, transparent)`,
+    ':hover': {
+      outline: 'none',
+      boxShadow: `0 0 0 1px rgba(255, 255, 255, 0.7), inset 0 0 0 1px color-mix(in srgb, var(--colorBrandStroke1) 76%, transparent)`,
+      backgroundColor: 'color-mix(in srgb, var(--colorBrandStroke1) 5%, transparent)'
+    }
+  },
+  selected: { backgroundColor: 'color-mix(in srgb, var(--colorBrandStroke1) 8%, transparent)' },
   remove: { position: 'absolute', pointerEvents: 'auto', zIndex: 2 }
 })
 
@@ -72,10 +81,14 @@ export function LinkLayer({ tabId, page, scale }: { tabId: string; page: number;
 
   return (
     <div className={styles.layer}>
-      {links.map((link, index) => (
+      {links.map((link, index) => {
+        const linkW = link.rect.width * scale
+        const linkH = link.rect.height * scale
+        const compact = isCompactFrame(linkW, linkH) ? ' folio-sel-frame--compact' : ''
+        return (
         <div
           key={index}
-          className={`${styles.link} ${editing ? (selected === index ? styles.selected : styles.editing) : ''}`}
+          className={`${styles.link} ${editing ? (selected === index ? `${styles.selected} folio-sel-frame${compact}` : `${styles.editing}${compact}`) : ''}`}
           title={describe(link)}
           role="link"
           aria-label={describe(link)}
@@ -88,7 +101,8 @@ export function LinkLayer({ tabId, page, scale }: { tabId: string; page: number;
             setMenu({ x: event.clientX, y: event.clientY, index })
           }}
         />
-      ))}
+        )
+      })}
       {menu && links[menu.index] && (
         <Menu
           open

@@ -9,8 +9,9 @@ const useStyles = makeStyles({
   draft: {
     position: 'absolute',
     boxSizing: 'border-box',
+    borderRadius: '2px',
     border: `1.5px dashed ${tokens.colorBrandStroke1}`,
-    backgroundColor: 'rgba(0, 120, 212, 0.14)',
+    backgroundColor: 'color-mix(in srgb, var(--colorBrandStroke1) 10%, transparent)',
     pointerEvents: 'none'
   }
 })

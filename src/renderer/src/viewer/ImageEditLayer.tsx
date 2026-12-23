@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { PDF_FORM_FIELD_TYPE } from '@embedpdf/models'
-import { makeStyles, mergeClasses, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, Text, tokens } from '@fluentui/react-components'
+import { makeStyles, mergeClasses, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, Text } from '@fluentui/react-components'
 import { getEngine } from '../engine/pdfiumEngine'
 import type { PageImage, PageRect } from '../engine/types'
 import { addSignaturePicture, removeSignaturePicture } from '../store/fillsign'
@@ -9,12 +9,10 @@ import { useMarkup } from '../store/markup'
 import { contentVersion, usePageContentVersion } from '../store/pageContent'
 import { useWorkspace } from '../store/workspace'
 import type { Frame } from './affine'
-import { draggedFrame, GRIPS, type Grip } from './frameDrag'
-import { Handle, handleAt } from './Handle'
+import { draggedFrame, GRIPS, turnBy, type Grip } from './frameDrag'
+import { gripDisplay, Handle, handleAt, handleVariant, isCompactFrame, rotatedResizeCursor, RotateHandle, rotatePlacement } from './Handle'
 import { pointMenu, useBlockPageScroll } from './pointMenu'
 import { signaturesOf, useSignatures, type SavedSignature } from './signatures'
-
-const KNOB_ARM = 34
 
 const useStyles = makeStyles({
   layer: { position: 'absolute', inset: 0, zIndex: 17, pointerEvents: 'none' },
@@ -23,12 +21,16 @@ const useStyles = makeStyles({
     pointerEvents: 'auto',
     boxSizing: 'border-box',
     cursor: 'pointer',
-    outline: `1px dashed ${tokens.colorNeutralForeground3}`,
-    ':hover': { outline: `1.5px solid ${tokens.colorBrandStroke1}` }
+    borderRadius: '6px',
+    ':hover': {
+      boxShadow: `0 0 0 1px rgba(255, 255, 255, 0.7), inset 0 0 0 1px color-mix(in srgb, var(--colorBrandStroke1) 76%, transparent)`,
+      backgroundColor: 'color-mix(in srgb, var(--colorBrandStroke1) 5%, transparent)'
+    }
   },
-  // In normal viewing only a hover or the selection shows a box.
-  quiet: { outline: 'none' },
-  selected: { cursor: 'move', outline: `1.5px solid ${tokens.colorBrandStroke1}`, backgroundColor: 'rgba(0, 120, 212, 0.06)' }
+  selected: {
+    cursor: 'move',
+    backgroundColor: 'color-mix(in srgb, var(--colorBrandStroke1) 6%, transparent)'
+  }
 })
 
 // Pictures are read once per page and kept until the document is replaced (a new document id).
@@ -207,11 +209,13 @@ export function ImageEditLayer({ tabId, page, scale }: { tabId: string; page: nu
         // A thin line gets a box big enough to point at.
         const wide = Math.max(rect.width * scale, 14)
         const high = Math.max(rect.height * scale, 14)
+        const bottomY = rect.y + rect.height / 2 + turnBy(0, rect.height / 2, turned)[1]
+        const placement = rotatePlacement(bottomY, size.height, scale)
         return (
           <div
             key={index}
             data-image-box
-            className={mergeClasses(styles.box, !editing && styles.quiet, isSelected && styles.selected)}
+            className={mergeClasses(styles.box, editing && !isSelected && 'folio-sel-rest', isSelected && styles.selected, isSelected && 'folio-sel-frame', isCompactFrame(wide, high) && 'folio-sel-frame--compact')}
             title={editing ? 'Click to select this image' : 'Click to select, or drag to move'}
             style={{ left: rect.x * scale - (wide - rect.width * scale) / 2, top: rect.y * scale - (high - rect.height * scale) / 2, width: wide, height: high, ...(turned !== 0 ? { transform: `rotate(${turned}deg)` } : {}) }}
             onContextMenu={(event) => {
@@ -226,44 +230,47 @@ export function ImageEditLayer({ tabId, page, scale }: { tabId: string; page: nu
             onPointerUp={end}
           >
             {isSelected && !image.shape && (
-              <>
-                <div data-image-box style={{ position: 'absolute', left: '50%', top: -KNOB_ARM, width: 1, height: KNOB_ARM - 5, backgroundColor: tokens.colorBrandStroke1, pointerEvents: 'none' }} />
-                <Handle
-                  data-image-box
-                  round
-                  cursor="grab"
-                  title="Drag to rotate. Hold Shift to snap to 15°."
-                  style={{ left: 'calc(50% - 5px)', top: -KNOB_ARM - 5 }}
-                  onPointerDown={(event) => begin(event, image, 'rotate')}
-                  onPointerMove={(event) => {
-                    event.stopPropagation()
-                    move(event)
-                  }}
-                  onPointerUp={(event) => {
-                    event.stopPropagation()
-                    end()
-                  }}
-                />
-              </>
+              <RotateHandle
+                data-image-box
+                placement={placement}
+                angle={turned}
+                dragging={drag?.grip === 'rotate'}
+                onPointerDown={(event) => begin(event, image, 'rotate')}
+                onPointerMove={(event) => {
+                  event.stopPropagation()
+                  move(event)
+                }}
+                onPointerUp={(event) => {
+                  event.stopPropagation()
+                  end()
+                }}
+              />
             )}
             {isSelected &&
-              GRIPS.map((item) => (
-                <Handle
-                  key={item.grip}
-                  data-image-box
-                  cursor={item.cursor}
-                  style={handleAt(item.x, item.y)}
-                  onPointerDown={(event) => begin(event, image, item.grip)}
-                  onPointerMove={(event) => {
-                    event.stopPropagation()
-                    move(event)
-                  }}
-                  onPointerUp={(event) => {
-                    event.stopPropagation()
-                    end()
-                  }}
-                />
-              ))}
+              GRIPS.filter((item) => item.grip.length === 2).map((item) => {
+                const display = gripDisplay(item.grip, wide, high)
+                if (!display.visible) return null
+                return (
+                  <Handle
+                    key={item.grip}
+                    data-image-box
+                    variant={handleVariant(item.grip)}
+                    compact={display.compact}
+                    dragging={drag?.grip === item.grip}
+                    cursor={rotatedResizeCursor(item.grip, turned)}
+                    style={handleAt(item.x, item.y)}
+                    onPointerDown={(event) => begin(event, image, item.grip)}
+                    onPointerMove={(event) => {
+                      event.stopPropagation()
+                      move(event)
+                    }}
+                    onPointerUp={(event) => {
+                      event.stopPropagation()
+                      end()
+                    }}
+                  />
+                )
+              })}
           </div>
         )
       })}

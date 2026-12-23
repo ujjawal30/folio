@@ -8,46 +8,50 @@ import { useMarkup } from '../store/markup'
 import { useWorkspace } from '../store/workspace'
 import { rect } from './annotationFactory'
 import { HANDLES, handleCursor, handlePosition, layerPoint, resized, type Handle as HandleName } from './geometry'
-import { Handle } from './Handle'
+import { gripDisplay, Handle, handleVariant, isCompactFrame } from './Handle'
 import { ColorSwatches, SizeField } from '../ui/index'
 
 const useStyles = makeStyles({
   layer: { position: 'absolute', inset: 0, zIndex: 17, pointerEvents: 'none' },
   surface: { position: 'absolute', inset: 0, pointerEvents: 'none' },
   surfaceOn: { pointerEvents: 'auto' },
-  marquee: { position: 'absolute', border: `1px solid ${tokens.colorBrandStroke1}`, backgroundColor: 'rgba(0, 120, 212, 0.12)', pointerEvents: 'none' },
+  marquee: { position: 'absolute', pointerEvents: 'none' },
   box: {
     position: 'absolute',
     boxSizing: 'border-box',
-    border: '1px solid #1f1f1f',
-    backgroundColor: 'rgba(200, 214, 255, 0.85)',
+    borderRadius: '6px',
+    border: '1px solid color-mix(in srgb, var(--colorBrandStroke1) 42%, rgba(20, 24, 31, 0.25))',
+    backgroundColor: 'color-mix(in srgb, var(--colorBrandStroke1) 10%, rgba(255, 255, 255, 0.45))',
     display: 'grid',
     placeItems: 'center',
-    overflow: 'visible'
+    overflow: 'visible',
+    transition: 'background-color var(--folio-motion-fast) ease-out, box-shadow var(--folio-motion-fast) ease-out'
   },
-  boxHit: { pointerEvents: 'auto', cursor: 'move' },
-  selected: { border: `2px solid ${tokens.colorBrandStroke1}`, backgroundColor: 'rgba(170, 195, 255, 0.9)' },
+  boxHit: {
+    pointerEvents: 'auto',
+    cursor: 'move',
+    ':hover': {
+      backgroundColor: 'color-mix(in srgb, var(--colorBrandStroke1) 15%, rgba(255, 255, 255, 0.35))',
+      boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--colorBrandStroke1) 55%, transparent)'
+    }
+  },
+  selected: {
+    border: 'none',
+    backgroundColor: 'color-mix(in srgb, var(--colorBrandStroke1) 12%, rgba(255, 255, 255, 0.35))'
+  },
   tag: {
     maxWidth: '90%',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
-    padding: '0 3px',
-    fontSize: '11px',
-    lineHeight: '15px',
+    padding: '1px 5px',
+    borderRadius: '4px',
+    fontSize: '10px',
+    fontWeight: 500,
+    lineHeight: '14px',
     color: 'white',
-    backgroundColor: '#000000',
+    backgroundColor: 'rgba(24, 24, 27, 0.82)',
     pointerEvents: 'none'
-  },
-  handle: {
-    position: 'absolute',
-    width: '10px',
-    height: '10px',
-    boxSizing: 'border-box',
-    backgroundColor: tokens.colorNeutralBackground1,
-    border: `2px solid ${tokens.colorBrandStroke1}`,
-    borderRadius: '2px',
-    pointerEvents: 'auto'
   },
   panel: {
     position: 'absolute',
@@ -200,7 +204,7 @@ export function FormAuthorLayer({ tabId, page, scale }: { tabId: string; page: n
       <div className={mergeClasses(styles.surface, selectTool && styles.surfaceOn)} onPointerDown={surfaceDown} onPointerMove={surfaceMove} onPointerUp={surfaceUp} />
       {marquee && (
         <div
-          className={styles.marquee}
+          className={`${styles.marquee} folio-sel-marquee`}
           style={{
             left: Math.min(marquee.from.x, marquee.to.x) * scale,
             top: Math.min(marquee.from.y, marquee.to.y) * scale,
@@ -224,10 +228,12 @@ export function FormAuthorLayer({ tabId, page, scale }: { tabId: string; page: n
                   widget.rect.size.height
                 )
               : widget.rect
+        const boxW = area.size.width * scale
+        const boxH = area.size.height * scale
         return (
           <div
             key={widget.id}
-            className={mergeClasses(styles.box, selectTool && styles.boxHit, isSelected && styles.selected)}
+            className={mergeClasses(styles.box, selectTool && styles.boxHit, isSelected && styles.selected, isSelected && 'folio-sel-frame', isCompactFrame(boxW, boxH) && 'folio-sel-frame--compact')}
             style={{ left: area.origin.x * scale, top: area.origin.y * scale, width: area.size.width * scale, height: area.size.height * scale }}
             onPointerDown={selectTool ? (event) => begin(event, widget, 'move') : undefined}
             onPointerMove={selectTool ? (event) => move(event, widget) : undefined}
@@ -236,16 +242,23 @@ export function FormAuthorLayer({ tabId, page, scale }: { tabId: string; page: n
             {area.size.width * scale > 48 && <span className={styles.tag}>{widget.field.name}</span>}
             {selected?.id === widget.id &&
               selectTool &&
-              HANDLES.map((handle) => (
-                <Handle
-                  key={handle}
-                  cursor={handleCursor[handle]}
-                  style={handlePosition(handle)}
-                  onPointerDown={(event) => begin(event, widget, handle)}
-                  onPointerMove={(event) => move(event, widget)}
-                  onPointerUp={() => end(widget)}
-                />
-              ))}
+              HANDLES.map((handle) => {
+                const display = gripDisplay(handle, area.size.width * scale, area.size.height * scale)
+                if (!display.visible) return null
+                return (
+                  <Handle
+                    key={handle}
+                    variant={handleVariant(handle)}
+                    compact={display.compact}
+                    dragging={drag?.handle === handle}
+                    cursor={handleCursor[handle]}
+                    style={handlePosition(handle)}
+                    onPointerDown={(event) => begin(event, widget, handle)}
+                    onPointerMove={(event) => move(event, widget)}
+                    onPointerUp={() => end(widget)}
+                  />
+                )
+              })}
           </div>
         )
       })}

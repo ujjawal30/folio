@@ -11,9 +11,10 @@ interface Live {
   tabId: string | null
   page: number
   now: Frame | null
+  grip: Grip | null
 }
 
-export const useGroupLive = create<Live>(() => ({ tabId: null, page: 0, now: null }))
+export const useGroupLive = create<Live>(() => ({ tabId: null, page: 0, now: null, grip: null }))
 
 export interface GestureSetup {
   tabId: string
@@ -61,14 +62,14 @@ export function startGesture(setup: GestureSetup): void {
     } else {
       now = draggedFrame(grip, start, dx, dy, setup.pageSize.width, setup.pageSize.height, setup.keepRatio || event.shiftKey)
     }
-    useGroupLive.setState({ tabId, page, now })
+    useGroupLive.setState({ tabId, page, now, grip })
   }
 
   const finish = (apply: boolean): void => {
     document.removeEventListener('pointermove', onMove, true)
     document.removeEventListener('pointerup', onUp, true)
     document.removeEventListener('pointercancel', onCancel, true)
-    useGroupLive.setState({ tabId: null, now: null })
+    useGroupLive.setState({ tabId: null, now: null, grip: null })
     if (!apply) return
     if (!moved || !now) {
       setup.onClick?.()

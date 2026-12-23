@@ -11,16 +11,17 @@ import { askForLink } from './CreateLinkDialog'
 import { layerPoint } from './geometry'
 import { startGesture } from './groupGesture'
 import { loadBlocks, sameBlock } from './pageBlocks'
-import { Handle, HANDLE_SIZE } from './Handle'
+import { Handle, handleCenter, handleVariant, gripDisplay, isCompactFrame, ROTATE_GAP, ROTATE_SIZE, rotatedResizeCursor, RotateHandle, rotatePlacement } from './Handle'
+import { paperAround } from './paperColor'
 import { pointMenu, useBlockPageScroll } from './pointMenu'
 import { createEditor, destroyEditor, replaceEditorDoc, selectEverything } from './richEditor'
 import { ensureLoaded, fontMetrics, layoutRuns, resolveFont, useFonts } from './textFonts'
 
 const BAND = 8
-const HANDLE = HANDLE_SIZE
+const FRAME_PAD_X = 5
+const FRAME_PAD_Y = 4
 const MIN_WIDTH = 24
 const DRAG_START = 4
-const ROTATE_ARM = 34
 const MIN_SIZE = 4
 const MAX_SIZE = 400
 
@@ -37,15 +38,12 @@ const useStyles = makeStyles({
     pointerEvents: 'auto',
     cursor: 'text',
     boxSizing: 'border-box',
-    outline: `1px dotted ${tokens.colorNeutralForeground3}`,
-    touchAction: 'none',
-    ':hover': { outline: `1.5px solid ${tokens.colorBrandStroke1}`, backgroundColor: 'rgba(0, 120, 212, 0.08)' }
+    touchAction: 'none'
   },
-  selected: { outline: `1.5px solid ${tokens.colorBrandStroke1}` },
   // The Text tool's surface: a click or a drag on the page starts new text.
   addSurface: { position: 'absolute', inset: 0, pointerEvents: 'auto', cursor: 'text', touchAction: 'none' },
-  addBand: { position: 'absolute', pointerEvents: 'none', border: `1px dashed ${tokens.colorBrandStroke1}`, backgroundColor: 'rgba(0, 120, 212, 0.08)' },
-  cover: { position: 'absolute', zIndex: 24, pointerEvents: 'none', backgroundColor: 'white' },
+  addBand: { position: 'absolute', pointerEvents: 'none', borderRadius: '2px', border: `1px dashed ${tokens.colorBrandStroke1}`, backgroundColor: 'color-mix(in srgb, var(--colorBrandStroke1) 10%, transparent)' },
+  cover: { position: 'absolute', zIndex: 24, pointerEvents: 'none' },
   editor: {
     position: 'absolute',
     zIndex: 25,
@@ -54,9 +52,8 @@ const useStyles = makeStyles({
     margin: 0,
     padding: 0,
     border: 'none',
-    outline: `1.5px solid ${tokens.colorBrandStroke1}`,
-    outlineOffset: '2px',
-    backgroundColor: 'white',
+    outline: 'none',
+    backgroundColor: 'transparent',
     resize: 'none',
     overflow: 'hidden',
     whiteSpace: 'pre-wrap',
@@ -64,9 +61,7 @@ const useStyles = makeStyles({
     fontKerning: 'none',
     fontVariantLigatures: 'none'
   },
-  grip: { position: 'absolute', zIndex: 26, pointerEvents: 'auto', touchAction: 'none' },
-  arm: { position: 'absolute', zIndex: 26, width: '1px', backgroundColor: tokens.colorBrandStroke1, pointerEvents: 'none' },
-  round: { borderRadius: '50%' }
+  grip: { position: 'absolute', zIndex: 25, pointerEvents: 'auto', touchAction: 'none' }
 })
 
 const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`
@@ -95,6 +90,7 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
   const [blocks, setBlocks] = useState<TextBlock[]>([])
   const [, setFontsReady] = useState(0)
   const [boxHeight, setBoxHeight] = useState(0)
+  const [activeGrip, setActiveGrip] = useState<Gesture | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; hasSelection: boolean } | null>(null)
   useBlockPageScroll(!!menu)
   const editor = useRef<HTMLDivElement>(null)
@@ -106,6 +102,18 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
   // A move or a width change of the selected block.
   const gesture = useRef<{ kind: Gesture; x: number; y: number; left: number; width: number; baseline: number; size: number; angle: number; height: number; offset: number; centre: number; turn?: { cx: number; cy: number; from: number; gain: number } } | null>(null)
   const layer = useRef<HTMLDivElement>(null)
+  // The colour of the page around the block being retyped, which the cover over the old text takes so it does not show as a white box.
+  const [paper, setPaper] = useState<string | null>(null)
+  const coveredBlock = session && !session.isNew ? session.block : null
+  useLayoutEffect(() => {
+    const canvas = layer.current?.parentElement?.querySelector('canvas')
+    if (!coveredBlock || !canvas || !layer.current) {
+      setPaper(null)
+      return
+    }
+    setPaper(paperAround(canvas, { x: coveredBlock.x * scale, y: coveredBlock.y * scale, width: coveredBlock.width * scale, height: coveredBlock.height * scale }, layer.current.offsetWidth))
+    // Looked at when the block is picked, while the page still shows its old text and what is around it.
+  }, [coveredBlock]) // eslint-disable-line react-hooks/exhaustive-deps
   // The Text tool's drag on the page (points from the page's top-left), which sets the width of the new text.
   const [addDrag, setAddDrag] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null)
 
@@ -343,6 +351,7 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
     event.preventDefault()
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
+    setActiveGrip(kind)
     // Changing the width or the size by hand fixes the frame where it is.
     let here = { left: session.left, width: session.width, baseline: session.baseline }
     if (session.autoWidth && vis && kind !== 'move' && kind !== 'rotate') {
@@ -437,11 +446,13 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
   }
   const gripUp = (): void => {
     gesture.current = null
+    setActiveGrip(null)
   }
   const gripProps = (kind: Gesture): React.HTMLAttributes<HTMLDivElement> => ({
     onPointerDown: (event) => grip(kind, event),
     onPointerMove: gripMove,
-    onPointerUp: gripUp
+    onPointerUp: gripUp,
+    onPointerCancel: gripUp
   })
 
   // The knob and the turn are about the middle of the frame, which for a line of text is the middle of the text.
@@ -477,6 +488,16 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
     })
   }
   const frame = session ? { left: (session.left + (vis?.offset ?? 0)) * scale, top: (session.baseline - baselineOffset) * scale, width: (vis?.width ?? session.width) * scale, height: boxHeight } : null
+  const selBox = frame ? { left: frame.left - FRAME_PAD_X, top: frame.top - FRAME_PAD_Y, width: frame.width + FRAME_PAD_X * 2, height: frame.height + FRAME_PAD_Y * 2 } : null
+  const rotatePlace: 'bottom' | 'top' = (() => {
+    if (!session || !selBox) return 'bottom'
+    const localLeft = (vis?.offset ?? 0) - FRAME_PAD_X / scale
+    const localTop = -baselineOffset - FRAME_PAD_Y / scale
+    const localW = (vis?.width ?? session.width) + (FRAME_PAD_X * 2) / scale
+    const localH = boxHeight / scale + (FRAME_PAD_Y * 2) / scale
+    const [, bottomDy] = turn(localLeft + localW / 2, localTop + localH, session.angle)
+    return rotatePlacement(session.baseline + bottomDy, pageSize.height, scale)
+  })()
 
   return (
     <div className={styles.layer} ref={layer}>
@@ -487,24 +508,38 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
           style={{ left: Math.min(addDrag.from.x, addDrag.to.x) * scale, top: Math.min(addDrag.from.y, addDrag.to.y) * scale, width: Math.abs(addDrag.to.x - addDrag.from.x) * scale, height: Math.max(Math.abs(addDrag.to.y - addDrag.from.y) * scale, 20) }}
         />
       )}
-      {blocks.map((block, index) => (
-        <div
-          key={index}
-          data-text-block
-          className={`${styles.block} ${(session && sameBlock(session.block, block)) || chosen?.blocks.some((other) => sameBlock(other, block)) ? styles.selected : ''}`}
-          title="Click to edit, or drag to move"
-          style={{ left: block.x * scale - 2, top: block.y * scale - 2, width: block.width * scale + 4, height: block.height * scale + 4, ...turnedAbout(block, scale, 2) }}
-          onPointerDown={(event) => blockDown(event, block)}
-          onPointerMove={(event) => blockMove(event, block)}
-          onPointerUp={() => blockUp(block)}
-        />
-      ))}
-      {session && font && frame && (
+      {blocks.map((block, index) => {
+        const isEditing = !!session && sameBlock(session.block, block)
+        const isChosen = !!chosen?.blocks.some((other) => sameBlock(other, block))
+        const blockW = block.width * scale + 6
+        const blockH = block.height * scale + 6
+        const compact = isCompactFrame(blockW, blockH) ? 'folio-sel-frame--compact' : ''
+        return (
+          <div
+            key={index}
+            data-text-block
+            className={`${styles.block} ${isEditing ? '' : isChosen ? `folio-sel-frame ${compact}` : `folio-sel-rest ${compact}`}`}
+            title="Click to edit, or drag to move"
+            style={{
+              left: block.x * scale - 3,
+              top: block.y * scale - 3,
+              width: blockW,
+              height: blockH,
+              ...(isEditing ? { pointerEvents: 'none' } : {}),
+              ...turnedAbout(block, scale, 3)
+            }}
+            onPointerDown={(event) => blockDown(event, block)}
+            onPointerMove={(event) => blockMove(event, block)}
+            onPointerUp={() => blockUp(block)}
+          />
+        )
+      })}
+      {session && font && frame && selBox && (
         <>
           {!session.isNew && (
           <div
             className={styles.cover}
-            style={{ left: session.block.x * scale - 3, top: session.block.y * scale - 3, width: session.block.width * scale + 6, height: session.block.height * scale + 6, ...turnedAbout(session.block, scale, 3) }}
+            style={{ left: session.block.x * scale - 3, top: session.block.y * scale - 3, width: session.block.width * scale + 6, height: session.block.height * scale + 6, backgroundColor: paper ?? 'white', ...turnedAbout(session.block, scale, 3) }}
           />
           )}
           <div
@@ -576,7 +611,7 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
               </MenuPopover>
             </Menu>
           )}
-          {/* The frame, turned with the text: its edges move the block, the side handles change its width (the text re-wraps), the corners scale the text, and the round handle above turns it. */}
+          {/* The single padded frame, turned with the text: its edges move the block, the side pills change its width (the text re-wraps), the corner dots scale the text, and the floating button turns it. */}
           <div
             style={{
               position: 'absolute',
@@ -587,45 +622,76 @@ export function TextEditLayer({ tabId, page, scale }: { tabId: string; page: num
               ...(session.angle !== 0 ? { transform: `rotate(${session.angle}deg)`, transformOrigin: `${session.left * scale}px ${session.baseline * scale}px` } : {})
             }}
           >
-            <div data-text-editor className={styles.grip} title="Drag to move" style={{ cursor: 'move', left: frame.left - BAND, top: frame.top - BAND, width: frame.width + 2 * BAND, height: BAND }} {...gripProps('move')} />
-            <div data-text-editor className={styles.grip} title="Drag to move" style={{ cursor: 'move', left: frame.left - BAND, top: frame.top + frame.height, width: frame.width + 2 * BAND, height: BAND }} {...gripProps('move')} />
-            <div data-text-editor className={styles.grip} title="Drag to move" style={{ cursor: 'move', left: frame.left - BAND, top: frame.top, width: BAND, height: frame.height }} {...gripProps('move')} />
-            <div data-text-editor className={styles.grip} title="Drag to move" style={{ cursor: 'move', left: frame.left + frame.width, top: frame.top, width: BAND, height: frame.height }} {...gripProps('move')} />
-            <Handle data-text-editor title="Drag to resize width" cursor="ew-resize" style={{ left: frame.left - HANDLE / 2 - 1, top: frame.top + frame.height / 2 - HANDLE / 2 }} {...gripProps('west')} />
-            <Handle data-text-editor title="Drag to resize width" cursor="ew-resize" style={{ left: frame.left + frame.width - HANDLE / 2 + 1, top: frame.top + frame.height / 2 - HANDLE / 2 }} {...gripProps('east')} />
-            {(['n', 's'] as const).map((side) => (
-              <Handle
-                key={side}
-                data-text-editor
-                title="Drag to resize the text"
-                cursor="ns-resize"
-                style={{ left: frame.left + frame.width / 2 - HANDLE / 2, top: side === 'n' ? frame.top - HANDLE / 2 : frame.top + frame.height - HANDLE / 2 }}
-                {...gripProps(side)}
-              />
-            ))}
-            {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
-              <Handle
-                key={corner}
-                data-text-editor
-                data-corner={corner}
-                title="Drag to resize the text"
-                cursor={corner === 'nw' || corner === 'se' ? 'nwse-resize' : 'nesw-resize'}
-                style={{
-                  left: corner.endsWith('w') ? frame.left - HANDLE / 2 : frame.left + frame.width - HANDLE / 2,
-                  top: corner.startsWith('n') ? frame.top - HANDLE / 2 : frame.top + frame.height - HANDLE / 2
-                }}
-                {...gripProps(corner)}
-              />
-            ))}
-            <div data-text-editor className={styles.arm} style={{ left: frame.left + frame.width / 2, top: frame.top - ROTATE_ARM + HANDLE / 2, height: ROTATE_ARM - HANDLE / 2 }} />
-            <Handle
+            <div
+              className={`folio-sel-frame${isCompactFrame(selBox.width, selBox.height) ? ' folio-sel-frame--compact' : ''}`}
+              style={{ position: 'absolute', left: selBox.left, top: selBox.top, width: selBox.width, height: selBox.height, pointerEvents: 'none', zIndex: 25 }}
+            />
+            <div data-text-editor className={styles.grip} title="Drag to move" style={{ cursor: 'move', left: selBox.left - BAND, top: selBox.top - BAND, width: selBox.width + 2 * BAND, height: BAND }} {...gripProps('move')} />
+            <div data-text-editor className={styles.grip} title="Drag to move" style={{ cursor: 'move', left: selBox.left - BAND, top: selBox.top + selBox.height, width: selBox.width + 2 * BAND, height: BAND }} {...gripProps('move')} />
+            <div data-text-editor className={styles.grip} title="Drag to move" style={{ cursor: 'move', left: selBox.left - BAND, top: selBox.top, width: BAND, height: selBox.height }} {...gripProps('move')} />
+            <div data-text-editor className={styles.grip} title="Drag to move" style={{ cursor: 'move', left: selBox.left + selBox.width, top: selBox.top, width: BAND, height: selBox.height }} {...gripProps('move')} />
+            {(['west', 'east'] as const).map((side) => {
+              const display = gripDisplay(side, selBox.width, selBox.height, { text: true })
+              if (!display.visible) return null
+              return (
+                <Handle
+                  key={side}
+                  data-text-editor
+                  variant="edge-x"
+                  compact={display.compact}
+                  dragging={activeGrip === side}
+                  title="Drag to resize width"
+                  cursor={rotatedResizeCursor(side, session.angle)}
+                  style={handleCenter(side === 'west' ? selBox.left : selBox.left + selBox.width, selBox.top + selBox.height / 2)}
+                  {...gripProps(side)}
+                />
+              )
+            })}
+            {(['n', 's'] as const).map((side) => {
+              const display = gripDisplay(side, selBox.width, selBox.height, { text: true })
+              if (!display.visible) return null
+              return (
+                <Handle
+                  key={side}
+                  data-text-editor
+                  variant="edge-y"
+                  compact={display.compact}
+                  dragging={activeGrip === side}
+                  title="Drag to resize the text"
+                  cursor={rotatedResizeCursor(side, session.angle)}
+                  style={handleCenter(selBox.left + selBox.width / 2, side === 'n' ? selBox.top : selBox.top + selBox.height)}
+                  {...gripProps(side)}
+                />
+              )
+            })}
+            {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => {
+              const display = gripDisplay(corner, selBox.width, selBox.height, { text: true })
+              return (
+                <Handle
+                  key={corner}
+                  data-text-editor
+                  data-corner={corner}
+                  variant={handleVariant(corner)}
+                  compact={display.compact}
+                  dragging={activeGrip === corner}
+                  title="Drag to resize the text"
+                  cursor={rotatedResizeCursor(corner, session.angle)}
+                  style={handleCenter(corner.endsWith('w') ? selBox.left : selBox.left + selBox.width, corner.startsWith('n') ? selBox.top : selBox.top + selBox.height)}
+                  {...gripProps(corner)}
+                />
+              )
+            })}
+            <RotateHandle
               data-text-editor
               data-rotate
-              round
-              title="Drag to rotate. Hold Shift to snap to 15°."
-              cursor="grab"
-              // Over the middle of the text itself, which is what it turns about.
-              style={{ left: frame.left + frame.width / 2 - HANDLE / 2, top: frame.top - ROTATE_ARM - HANDLE / 2 }}
+              placement={rotatePlace}
+              angle={session.angle}
+              dragging={activeGrip === 'rotate'}
+              style={{
+                left: selBox.left + selBox.width / 2 - ROTATE_SIZE / 2,
+                top: rotatePlace === 'top' ? selBox.top - ROTATE_GAP - ROTATE_SIZE : selBox.top + selBox.height + ROTATE_GAP,
+                marginLeft: 0
+              }}
               {...gripProps('rotate')}
             />
           </div>

@@ -16,7 +16,7 @@ import { useWorkspace } from '../store/workspace'
 import { freeText, ink, lineAnnotation, measurementAnnotations, lineBounds, noteAnnotation, rect, redactMark, renderStamp, reshapeAnnotation, shape, stampAnnotation } from './annotationFactory'
 import { isMeasurement, isMovable, isResizable, keepsAspect, measurementLabels, withContents } from './annotationStyle'
 import { HANDLES, MIN_SIZE, handleCursor, handlePosition, layerPoint, normalise, ortho, resized, type Handle as HandleName } from './geometry'
-import { Handle, HANDLE_SIZE } from './Handle'
+import { gripDisplay, Handle, handleCenter, handleVariant, isCompactFrame } from './Handle'
 import { createField, DEFAULT_SIZE, FORM_TOOLS } from '../store/formauthor'
 import {
   formatNumber,
@@ -49,22 +49,16 @@ const useStyles = makeStyles({
     position: 'absolute',
     boxSizing: 'border-box',
     cursor: 'pointer',
-    borderRadius: '2px',
-    ':hover': { outline: `1px solid ${tokens.colorBrandStroke1}` }
+    borderRadius: '6px'
+  },
+  boxHover: {
+    ':hover': {
+      boxShadow: `0 0 0 1px rgba(255, 255, 255, 0.7), inset 0 0 0 1px color-mix(in srgb, var(--colorBrandStroke1) 76%, transparent)`,
+      backgroundColor: 'color-mix(in srgb, var(--colorBrandStroke1) 4%, transparent)'
+    }
   },
   // The move cursor shows over the box that is selected (the thing that will move when dragged).
   boxMovable: { cursor: 'move' },
-  hovered: { outline: `1px solid ${tokens.colorBrandStroke1}` },
-  selected: { outline: `2px solid ${tokens.colorBrandStroke1}`, outlineOffset: '1px' },
-  handle: {
-    position: 'absolute',
-    width: '10px',
-    height: '10px',
-    boxSizing: 'border-box',
-    backgroundColor: tokens.colorNeutralBackground1,
-    border: `2px solid ${tokens.colorBrandStroke1}`,
-    borderRadius: '2px'
-  },
   draft: { position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible' },
   mark: {
     position: 'absolute',
@@ -90,8 +84,11 @@ const useStyles = makeStyles({
     resize: 'none',
     overflow: 'hidden',
     border: 'none',
-    outline: `1px dashed ${tokens.colorBrandStroke1}`,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderRadius: '2px',
+    outline: `1.5px dashed ${tokens.colorBrandStroke1}`,
+    outlineOffset: '2px',
+    boxShadow: '0 0 0 2px rgba(255, 255, 255, 0.65)',
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
     fontFamily: 'Arial, "Segoe UI", sans-serif',
     lineHeight: 1.2,
     // The box grows with what is typed.
@@ -161,12 +158,14 @@ function EdgeShapes({
   annotation,
   scale,
   selected,
+  hovered,
   area,
   handlers
 }: {
   annotation: PdfAnnotationObject
   scale: number
   selected: boolean
+  hovered?: boolean
   area: Rect
   handlers: React.SVGProps<SVGElement>
 }): React.JSX.Element {
@@ -188,6 +187,7 @@ function EdgeShapes({
     style: { cursor: selected ? 'move' : 'pointer' }
   } as React.SVGProps<SVGElement>
   let shapes: React.ReactNode
+  let lineHover: React.ReactNode = null
   switch (annotation.type) {
     case PdfAnnotationSubtype.CIRCLE:
       shapes = <ellipse {...(common as React.SVGProps<SVGEllipseElement>)} cx={width / 2} cy={height / 2} rx={width / 2} ry={height / 2} />
@@ -196,7 +196,22 @@ function EdgeShapes({
       shapes = (loose.inkList ?? []).map((stroke, index) => <polyline key={index} {...(common as React.SVGProps<SVGPolylineElement>)} points={stroke.points.map(at).join(' ')} />)
       break
     case PdfAnnotationSubtype.LINE:
-      shapes = loose.linePoints ? <polyline {...(common as React.SVGProps<SVGPolylineElement>)} points={[loose.linePoints.start, loose.linePoints.end].map(at).join(' ')} /> : null
+      if (loose.linePoints) {
+        const pts = [loose.linePoints.start, loose.linePoints.end].map(at).join(' ')
+        if (hovered && !selected) {
+          lineHover = (
+            <polyline
+              points={pts}
+              fill="none"
+              stroke="color-mix(in srgb, var(--colorBrandStroke1) 34%, transparent)"
+              strokeWidth={Math.max(6, (loose.strokeWidth ?? 2) * scale + 5)}
+              strokeLinecap="round"
+              pointerEvents="none"
+            />
+          )
+        }
+        shapes = <polyline {...(common as React.SVGProps<SVGPolylineElement>)} points={pts} />
+      } else shapes = null
       break
     case PdfAnnotationSubtype.POLYGON:
       shapes = <polygon {...(common as React.SVGProps<SVGPolygonElement>)} points={(loose.vertices ?? []).map(at).join(' ')} />
@@ -213,6 +228,7 @@ function EdgeShapes({
       preserveAspectRatio="none"
       style={{ position: 'absolute', left: 0, top: 0, width: area.size.width * scale, height: area.size.height * scale, overflow: 'visible', pointerEvents: 'none' }}
     >
+      {lineHover}
       {shapes}
     </svg>
   )
@@ -719,15 +735,15 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
     const area = normalise(draft.from, draft.to)
     const box = { x: area.origin.x * scale, y: area.origin.y * scale, width: area.size.width * scale, height: area.size.height * scale }
     if (draft.tool === 'sign-area' || FORM_TOOLS.includes(draft.tool)) {
-      return <rect {...box} fill="rgba(0, 120, 212, 0.12)" stroke={tokens.colorBrandStroke1} strokeWidth={1.5} strokeDasharray="5 3" />
+      return <rect {...box} rx={2} fill="color-mix(in srgb, var(--colorBrandStroke1) 10%, transparent)" stroke={tokens.colorBrandStroke1} strokeWidth={1.5} strokeDasharray="5 3" />
     }
     if (draft.tool === 'redact-area') {
-      return <rect {...box} fill="rgba(232, 17, 35, 0.14)" stroke="#E81123" strokeWidth={1.5} strokeDasharray="5 3" />
+      return <rect {...box} rx={2} fill="rgba(232, 17, 35, 0.14)" stroke="#E81123" strokeWidth={1.5} strokeDasharray="5 3" />
     }
     if (draft.tool === 'ellipse') {
       return <ellipse cx={box.x + box.width / 2} cy={box.y + box.height / 2} rx={box.width / 2} ry={box.height / 2} fill="none" stroke={color} strokeWidth={strokeWidth} />
     }
-    return <rect {...box} fill="none" stroke={draft.tool === 'textbox' ? tokens.colorBrandStroke1 : color} strokeWidth={draft.tool === 'textbox' ? 1 : strokeWidth} strokeDasharray={draft.tool === 'textbox' ? '4 3' : undefined} />
+    return <rect {...box} rx={draft.tool === 'textbox' ? 2 : undefined} fill="none" stroke={draft.tool === 'textbox' ? tokens.colorBrandStroke1 : color} strokeWidth={draft.tool === 'textbox' ? 1.5 : strokeWidth} strokeDasharray={draft.tool === 'textbox' ? '4 3' : undefined} />
   }
   const draftShape = drawDraft(draft)
 
@@ -787,13 +803,16 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
             onDoubleClick: () => editAnnotation(tabId, annotation.id)
           } as unknown as React.SVGProps<SVGElement>
           const ends = drag?.id === annotation.id && drag.ends ? drag.ends : (annotation as unknown as { linePoints?: { start: Position; end: Position } }).linePoints
+          const areaW = area.size.width * scale
+          const areaH = area.size.height * scale
+          const compactFrame = isCompactFrame(areaW, areaH)
           return (
             <div
               key={annotation.id}
               data-annotation-ui
               role="button"
               aria-label={annotation.contents ? `Annotation: ${annotation.contents}` : 'Annotation'}
-              className={mergeClasses(styles.box, movable && isSelected && styles.boxMovable, edge && hoverId === annotation.id && !isSelected && styles.hovered, isSelected && styles.selected)}
+              className={mergeClasses(styles.box, !edge && styles.boxHover, movable && isSelected && styles.boxMovable, edge && hoverId === annotation.id && !isSelected && !isLine && 'folio-sel-hover', isSelected && !isLine && 'folio-sel-frame', compactFrame && 'folio-sel-frame--compact')}
               style={{
                 // A drawn line is picked up by the line itself (see EdgeShapes); the box round it lets the pointer through.
                 pointerEvents: edge ? 'none' : 'auto',
@@ -807,15 +826,17 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
               onPointerUp={edge ? undefined : () => endDrag(annotation)}
               onDoubleClick={edge ? undefined : () => editAnnotation(tabId, annotation.id)}
             >
-              {edge && <EdgeShapes annotation={annotation} scale={scale} selected={isSelected} area={area} handlers={grab} />}
+              {edge && <EdgeShapes annotation={annotation} scale={scale} selected={isSelected} hovered={hoverId === annotation.id} area={area} handlers={grab} />}
               {isSelected &&
                 isLine &&
                 ends &&
                 (['start', 'end'] as const).map((which) => (
                   <Handle
                     key={which}
-                    cursor="crosshair"
-                    style={{ left: (ends[which].x - area.origin.x) * scale - HANDLE_SIZE / 2, top: (ends[which].y - area.origin.y) * scale - HANDLE_SIZE / 2 }}
+                    variant="node"
+                    dragging={drag?.id === annotation.id && drag.handle === which}
+                    cursor={drag?.id === annotation.id && drag.handle === which ? 'grabbing' : 'grab'}
+                    style={handleCenter((ends[which].x - area.origin.x) * scale, (ends[which].y - area.origin.y) * scale)}
                     onPointerDown={(event) => beginDrag(event, annotation, which)}
                     onPointerMove={(event) => moveDrag(event, annotation)}
                     onPointerUp={() => endDrag(annotation)}
@@ -824,16 +845,23 @@ export function AnnotationLayer({ tabId, page, scale }: AnnotationLayerProps): R
               {isSelected &&
                 !isLine &&
                 isResizable(annotation) &&
-                HANDLES.map((handle) => (
-                  <Handle
-                    key={handle}
-                    cursor={handleCursor[handle]}
-                    style={handlePosition(handle)}
-                    onPointerDown={(event) => beginDrag(event, annotation, handle)}
-                    onPointerMove={(event) => moveDrag(event, annotation)}
-                    onPointerUp={() => endDrag(annotation)}
-                  />
-                ))}
+                HANDLES.map((handle) => {
+                  const display = gripDisplay(handle, area.size.width * scale, area.size.height * scale)
+                  if (!display.visible) return null
+                  return (
+                    <Handle
+                      key={handle}
+                      variant={handleVariant(handle)}
+                      compact={display.compact}
+                      dragging={drag?.id === annotation.id && drag.handle === handle}
+                      cursor={handleCursor[handle]}
+                      style={handlePosition(handle)}
+                      onPointerDown={(event) => beginDrag(event, annotation, handle)}
+                      onPointerMove={(event) => moveDrag(event, annotation)}
+                      onPointerUp={() => endDrag(annotation)}
+                    />
+                  )
+                })}
             </div>
           )
         })}
@@ -938,8 +966,8 @@ function DraftReadout({ at, scale, color, text, offset }: { at: Position; scale:
   const width = text.length * 7 + 12
   return (
     <g pointerEvents="none">
-      <rect x={x - 6} y={y - 14} width={width} height={20} rx={4} fill="rgba(255,255,255,0.92)" stroke={color} strokeWidth={1} />
-      <text x={x} y={y} fontSize={12} fontFamily="Segoe UI, Arial, sans-serif" fill="#1B1A19">
+      <rect x={x - 7} y={y - 14} width={width + 2} height={20} rx={10} fill="rgba(24, 24, 27, 0.9)" stroke={color} strokeWidth={1} />
+      <text x={x} y={y} fontSize={11} fontWeight={600} fontFamily="Segoe UI Variable Text, Segoe UI, Arial, sans-serif" fill="#FFFFFF">
         {text}
       </text>
     </g>

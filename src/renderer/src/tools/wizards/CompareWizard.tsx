@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, makeStyles, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Spinner, Text, tokens, Tooltip } from '@fluentui/react-components'
 import { ArrowSwap20Regular, MoreHorizontal20Regular } from '@fluentui/react-icons'
 import { getEngine } from '../../engine/pdfiumEngine'
@@ -6,6 +6,7 @@ import { openFiles } from '../../store/actions'
 import { openBytes } from '../../store/documents'
 import { ProgressRow, readPaths } from '../TaskKit'
 import { compareWith, openCompareDialog } from '../../store/compare'
+import { takeIntent } from '../../store/wizards'
 import { useWorkspace } from '../../store/workspace'
 import { FileTile, Muted, WizardHeading, WizardPage } from './WizardKit'
 
@@ -33,6 +34,14 @@ export function CompareWizard({ tabId }: { tabId: string }): React.JSX.Element {
   const [oldFile, setOldFile] = useState<Chosen | null>(null)
   const [newFile, setNewFile] = useState<Chosen | null>(null)
   const [working, setWorking] = useState(false)
+  const started = useRef(false)
+
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    const intent = takeIntent(tabId)
+    if (intent.compareSeed) setOldFile(intent.compareSeed)
+  }, [tabId])
 
   const fromDisk = async (set: (file: Chosen) => void): Promise<void> => {
     const files = await window.api.openFileDialog()

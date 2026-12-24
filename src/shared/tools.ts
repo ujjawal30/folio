@@ -130,7 +130,7 @@ export const TOOLS: ToolDefinition[] = [
         title: 'Export PDF to',
         items: [{ command: 'export.word' }, { command: 'export.powerpoint' }, { command: 'export.excel' }, { command: 'export.images' }, { command: 'export.text' }]
       },
-      { title: 'OTHER OPTIONS', items: [{ command: 'tool.convert-to-pdf' }, { command: 'tool.compress' }, { command: 'tool.scan-ocr' }] }
+      { title: 'Other options', items: [{ command: 'tool.convert-to-pdf' }, { command: 'tool.compress' }, { command: 'tool.scan-ocr' }] }
     ]
   },
   {
@@ -141,7 +141,7 @@ export const TOOLS: ToolDefinition[] = [
     requiresDoc: false,
     accent: RED,
     landing: 'wizard',
-    button: 'Choose a file'
+    button: 'Open'
   },
   {
     id: 'compress',
@@ -169,7 +169,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'create-pdf',
     title: 'Create a PDF',
-    description: 'Create a PDF from images or Office files',
+    description: 'Create a PDF from files, scans, the clipboard or a blank page',
     category: 'create',
     requiresDoc: false,
     accent: RED,
@@ -278,7 +278,7 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Compare files',
     description: 'Show how the text changed between two versions',
     category: 'review',
-    requiresDoc: true,
+    requiresDoc: false,
     accent: PINK,
     landing: 'wizard',
     button: 'Open'

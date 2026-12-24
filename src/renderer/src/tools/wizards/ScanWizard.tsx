@@ -4,7 +4,8 @@ import { DocumentText48Regular, ScanCamera48Regular } from '@fluentui/react-icon
 import type { OpenedFile } from '@shared/ipc'
 import { openFiles } from '../../store/actions'
 import { dropProps, readPaths } from '../TaskKit'
-import { openRecognizeDialog, openScanDialog } from '../../store/scan'
+import { openCreateDialog } from '../../store/convert'
+import { openRecognizeDialog } from '../../store/scan'
 import { useWorkspace } from '../../store/workspace'
 import { surfaces } from '../../theme/surfaces'
 import { WizardHeading, WizardPage } from './WizardKit'
@@ -93,7 +94,7 @@ export function ScanWizard({ tabId }: { tabId: string }): React.JSX.Element {
           </Text>
         </div>
         <div className={styles.choice}>
-          <button type="button" disabled={working} className={styles.tile} aria-label="Scan a document" onClick={openScanDialog}>
+          <button type="button" disabled={working} className={styles.tile} aria-label="Scan a document" onClick={() => openCreateDialog('scanner')}>
             <ScanCamera48Regular />
           </button>
           <Text weight="semibold">Scan a document</Text>

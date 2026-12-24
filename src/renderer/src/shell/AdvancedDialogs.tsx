@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
+import { Sheet } from '../ui/index'
 import {
   Badge,
   Button,
@@ -526,97 +527,98 @@ export function CompareDialog(): React.JSX.Element | null {
   const words = (changes: Change[]): number => changes.reduce((sum, change) => sum + change.text.split(' ').length, 0)
 
   return (
-    <Dialog open onOpenChange={(_event, data) => !data.open && closeCompareDialog()} modalType="modal">
-      <DialogSurface>
-        <DialogBody>
-          <DialogTitle>Compare files</DialogTitle>
-          <DialogContent className={styles.content}>
-            <Text className={styles.muted}>
-              The open document, {info.name}, is treated as the newer version. Choose the older file to see what changed in the text.
-            </Text>
-            {error && (
-              <MessageBar intent="error">
-                <MessageBarBody>{error}</MessageBarBody>
-              </MessageBar>
-            )}
-            {needPassword && (
-              <div className={styles.section}>
-                <Field
-                  label={`${needPassword.name} needs a password`}
-                  validationState={needPassword.retry ? 'error' : 'none'}
-                  validationMessage={needPassword.retry ? 'That password isn’t correct. Try again.' : undefined}
-                >
-                  <Input type="password" value={password} onChange={(_event, data) => setPassword(data.value)} />
-                </Field>
-                <div className={styles.row}>
-                  <Button appearance="primary" disabled={!password} onClick={() => void compareWith(needPassword.name, needPassword.data, password)}>
-                    Open and compare
-                  </Button>
-                </div>
-              </div>
-            )}
-            {running && <Spinner label="Comparing…" />}
-            {comparison && (
-              <div className={styles.section}>
-                {comparison.tooDifferent ? (
-                  <Text>These files are too different to compare word by word. Check that you chose two versions of the same document.</Text>
-                ) : comparison.changes.length === 0 ? (
-                  <Text weight="semibold">No text differences found between {comparison.oldName} and {comparison.newName}.</Text>
-                ) : (
-                  <>
-                    <Text weight="semibold">
-                      {plural(words(added), 'word')} added, {plural(words(removed), 'word')} removed, across {plural(comparison.changes.length, 'change')}.
-                    </Text>
-                    <div className={styles.list}>
-                      {comparison.changes.slice(0, 300).map((change, index) => (
-                        <button
-                          key={index}
-                          type="button"
-                          className={styles.change}
-                          onClick={() => change.kind === 'added' && scrollToPage(tabId, change.page, change.rects[0]?.y)}
-                          title={change.kind === 'added' ? 'Go to this change in the open document' : 'This text is only in the older file'}
-                        >
-                          <Badge shape="rounded" appearance="tint" color={change.kind === 'added' ? 'success' : 'danger'}>
-                            {change.kind === 'added' ? 'Added' : 'Removed'}
-                          </Badge>
-                          <Text className={styles.muted}>p. {change.page + 1}</Text>
-                          <span className={styles.snippet}>{change.text}</span>
-                        </button>
-                      ))}
-                      {comparison.changes.length > 300 && <Text className={styles.muted}>{plural(comparison.changes.length - 300, 'more change')} not shown.</Text>}
-                    </div>
-                    <Text className={styles.muted} size={200}>
-                      Page numbers for removed text refer to the older file. Only text is compared, not images or layout.
-                    </Text>
-                  </>
-                )}
-              </div>
-            )}
-            {marked !== null && (
-              <MessageBar intent="success">
-                <MessageBarBody>Highlighted {plural(marked, 'change')} in green. Undo (Ctrl+Z) removes them.</MessageBarBody>
-              </MessageBar>
-            )}
-          </DialogContent>
-          <DialogActions>
-            <Button appearance="secondary" onClick={closeCompareDialog}>
-              Close
+    <Sheet
+      open
+      onClose={closeCompareDialog}
+      title="Compare files"
+      actions={
+        <>
+          <Button appearance="secondary" onClick={closeCompareDialog}>
+            Close
+          </Button>
+          {comparison && added.length > 0 && (
+            <Button
+              appearance="secondary"
+              onClick={() => void markAdditions(tabId, comparison.changes).then(setMarked)}
+            >
+              Highlight added text
             </Button>
-            {comparison && added.length > 0 && (
-              <Button
-                appearance="secondary"
-                onClick={() => void markAdditions(tabId, comparison.changes).then(setMarked)}
-              >
-                Highlight added text
+          )}
+          <Button appearance="primary" disabled={running} onClick={() => void pick()}>
+            {comparison ? 'Compare with another file…' : 'Choose the older file…'}
+          </Button>
+        </>
+      }
+    >
+      <div className={styles.content}>
+        <Text className={styles.muted}>
+          The open document, {info.name}, is treated as the newer version. Choose the older file to see what changed in the text.
+        </Text>
+        {error && (
+          <MessageBar intent="error">
+            <MessageBarBody>{error}</MessageBarBody>
+          </MessageBar>
+        )}
+        {needPassword && (
+          <div className={styles.section}>
+            <Field
+              label={`${needPassword.name} needs a password`}
+              validationState={needPassword.retry ? 'error' : 'none'}
+              validationMessage={needPassword.retry ? 'That password isn’t correct. Try again.' : undefined}
+            >
+              <Input type="password" value={password} onChange={(_event, data) => setPassword(data.value)} />
+            </Field>
+            <div className={styles.row}>
+              <Button appearance="primary" disabled={!password} onClick={() => void compareWith(needPassword.name, needPassword.data, password)}>
+                Open and compare
               </Button>
+            </div>
+          </div>
+        )}
+        {running && <Spinner label="Comparing…" />}
+        {comparison && (
+          <div className={styles.section}>
+            {comparison.tooDifferent ? (
+              <Text>These files are too different to compare word by word. Check that you chose two versions of the same document.</Text>
+            ) : comparison.changes.length === 0 ? (
+              <Text weight="semibold">No text differences found between {comparison.oldName} and {comparison.newName}.</Text>
+            ) : (
+              <>
+                <Text weight="semibold">
+                  {plural(words(added), 'word')} added, {plural(words(removed), 'word')} removed, across {plural(comparison.changes.length, 'change')}.
+                </Text>
+                <div className={styles.list}>
+                  {comparison.changes.slice(0, 300).map((change, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      className={styles.change}
+                      onClick={() => change.kind === 'added' && scrollToPage(tabId, change.page, change.rects[0]?.y)}
+                      title={change.kind === 'added' ? 'Go to this change in the open document' : 'This text is only in the older file'}
+                    >
+                      <Badge shape="rounded" appearance="tint" color={change.kind === 'added' ? 'success' : 'danger'}>
+                        {change.kind === 'added' ? 'Added' : 'Removed'}
+                      </Badge>
+                      <Text className={styles.muted}>p. {change.page + 1}</Text>
+                      <span className={styles.snippet}>{change.text}</span>
+                    </button>
+                  ))}
+                  {comparison.changes.length > 300 && <Text className={styles.muted}>{plural(comparison.changes.length - 300, 'more change')} not shown.</Text>}
+                </div>
+                <Text className={styles.muted} size={200}>
+                  Page numbers for removed text refer to the older file. Only text is compared, not images or layout.
+                </Text>
+              </>
             )}
-            <Button appearance="primary" disabled={running} onClick={() => void pick()}>
-              {comparison ? 'Compare with another file…' : 'Choose the older file…'}
-            </Button>
-          </DialogActions>
-        </DialogBody>
-      </DialogSurface>
-    </Dialog>
+          </div>
+        )}
+        {marked !== null && (
+          <MessageBar intent="success">
+            <MessageBarBody>Highlighted {plural(marked, 'change')} in green. Undo (Ctrl+Z) removes them.</MessageBarBody>
+          </MessageBar>
+        )}
+      </div>
+    </Sheet>
   )
 }
 

@@ -5,6 +5,7 @@ import { PdfError, type DocumentWords, type PageRect } from '../engine/types'
 import { rect, textMarkup } from '../viewer/annotationFactory'
 import { useToolStyles } from '../viewer/markupTools'
 import { addAnnotations } from './edits'
+import { openWizard } from './wizards'
 import { useWorkspace } from './workspace'
 
 // Comparing two documents word by word, in reading order. The open document is the newer one:
@@ -43,6 +44,17 @@ export const openCompareDialog = (tabId: string): void =>
   useCompareDialog.setState({ tabId, running: false, comparison: null, error: null, needPassword: null })
 export const closeCompareDialog = (): void =>
   useCompareDialog.setState({ tabId: null, running: false, comparison: null, error: null, needPassword: null })
+
+/** Opens the Compare files wizard, pre-seeding the given open document as the old file (if any). */
+export async function startCompare(tabId?: string): Promise<void> {
+  const info = tabId ? useWorkspace.getState().documents[tabId] : undefined
+  if (!info) {
+    openWizard('compare')
+    return
+  }
+  const data = await getEngine().save(info.engineId)
+  openWizard('compare', { compareSeed: { path: info.path, name: info.name, data, password: info.password, tabId } })
+}
 
 interface Token {
   text: string

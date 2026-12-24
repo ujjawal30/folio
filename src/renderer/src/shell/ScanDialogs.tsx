@@ -2,12 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Button,
   Checkbox,
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogSurface,
-  DialogTitle,
   Field,
   Input,
   makeStyles,
@@ -23,6 +17,7 @@ import {
 } from '@fluentui/react-components'
 import { Dismiss16Regular, DocumentAdd20Regular, ScanCamera20Regular } from '@fluentui/react-icons'
 import { customProblem, defaultPageSize, resolvePageSize, type PageSizeChoice } from '@shared/pageSizes'
+import { Sheet } from '../ui/index'
 import { PageSizeField } from '../ui/PageSizeField'
 import { recognizeTab, ocrLanguages, type OcrSummary } from '../store/ocr'
 import { parsePageRanges } from '../store/pages'
@@ -145,7 +140,7 @@ function RecognizePanel({ tabId, onBack }: { tabId: string; onBack: (() => void)
 
   return (
     <>
-      <DialogContent className={styles.content}>
+      <div className={styles.content}>
       <Text>
         Recognize the text in <b>{info.name}</b> ({plural(info.pageCount, 'page')}) so you can search and copy it.
         Folio adds the words as an invisible layer, so the pages look the same.
@@ -205,8 +200,8 @@ function RecognizePanel({ tabId, onBack }: { tabId: string; onBack: (() => void)
           </MessageBarBody>
         </MessageBar>
       )}
-      </DialogContent>
-      <DialogActions>
+      </div>
+      <div className={styles.row} style={{ justifyContent: 'flex-end' }}>
         {onBack && (
           <Button appearance="subtle" disabled={running} onClick={onBack}>
             Back
@@ -229,7 +224,7 @@ function RecognizePanel({ tabId, onBack }: { tabId: string; onBack: (() => void)
         >
           Recognize text
         </Button>
-      </DialogActions>
+      </div>
     </>
   )
 }
@@ -275,102 +270,95 @@ export function ScanDialog(): React.JSX.Element | null {
   }
 
   return (
-    <Dialog open onOpenChange={(_event, data) => !data.open && closeScanDialog()} modalType="modal">
-      <DialogSurface>
-        <DialogBody>
-          <DialogTitle>{target ? 'Recognize text' : 'Scan and recognize text'}</DialogTitle>
-          {target ? (
-            <RecognizePanel tabId={target.tabId} onBack={target.back ? () => setTarget(null) : null} />
-          ) : (
-            <>
-              <DialogContent className={styles.content}>
-                <div className={styles.section}>
-                  <Text weight="semibold">Make a PDF from scans or images</Text>
-                  <Text className={styles.muted} size={200}>
-                    Scanning uses the Windows scan dialog, where you choose the scanner, color and resolution. Add as many pages as you need.
-                  </Text>
-                  <div className={styles.row}>
-                    <Button
-                      icon={scanning ? <Spinner size="tiny" /> : <ScanCamera20Regular />}
-                      disabled={scanning || making}
-                      onClick={() => void scan()}
-                    >
-                      Scan a page…
-                    </Button>
-                    <Button icon={<DocumentAdd20Regular />} disabled={scanning || making} onClick={() => void addImageFiles()}>
-                      Add image files…
-                    </Button>
-                  </div>
-                  {error && (
-                    <MessageBar intent="error">
-                      <MessageBarBody>{error}</MessageBarBody>
-                    </MessageBar>
-                  )}
-                  {staged.length > 0 && (
-                    <>
-                      <div className={styles.thumbs}>
-                        {staged.map((page, index) => (
-                          <div key={page.id} className={styles.thumb} title={page.name}>
-                            <img className={styles.thumbImage} src={page.preview} alt={`Page ${index + 1}`} />
-                            <span className={styles.thumbLabel}>{index + 1}</span>
-                            <Button
-                              className={styles.thumbRemove}
-                              size="small"
-                              appearance="subtle"
-                              aria-label={`Remove page ${index + 1}`}
-                              icon={<Dismiss16Regular />}
-                              onClick={() => removeStaged(page.id)}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                      <div className={styles.row}>
-                        <PageSizeField value={pageSize} onChange={setPageSize} imageOption="Same as the image" hideOrientation />
-                      </div>
-                      <Checkbox
-                        checked={thenRecognize}
-                        label="Recognize text afterward"
-                        onChange={(_event, data) => setThenRecognize(data.checked === true)}
+    <Sheet open onClose={closeScanDialog} title={target ? 'Recognize text' : 'Scan and recognize text'}>
+      {target ? (
+        <RecognizePanel tabId={target.tabId} onBack={target.back ? () => setTarget(null) : null} />
+      ) : (
+        <div className={styles.content}>
+          <div className={styles.section}>
+            <Text weight="semibold">Make a PDF from scans or images</Text>
+            <Text className={styles.muted} size={200}>
+              Scanning uses the Windows scan dialog, where you choose the scanner, color and resolution. Add as many pages as you need.
+            </Text>
+            <div className={styles.row}>
+              <Button
+                icon={scanning ? <Spinner size="tiny" /> : <ScanCamera20Regular />}
+                disabled={scanning || making}
+                onClick={() => void scan()}
+              >
+                Scan a page…
+              </Button>
+              <Button icon={<DocumentAdd20Regular />} disabled={scanning || making} onClick={() => void addImageFiles()}>
+                Add image files…
+              </Button>
+            </div>
+            {error && (
+              <MessageBar intent="error">
+                <MessageBarBody>{error}</MessageBarBody>
+              </MessageBar>
+            )}
+            {staged.length > 0 && (
+              <>
+                <div className={styles.thumbs}>
+                  {staged.map((page, index) => (
+                    <div key={page.id} className={styles.thumb} title={page.name}>
+                      <img className={styles.thumbImage} src={page.preview} alt={`Page ${index + 1}`} />
+                      <span className={styles.thumbLabel}>{index + 1}</span>
+                      <Button
+                        className={styles.thumbRemove}
+                        size="small"
+                        appearance="subtle"
+                        aria-label={`Remove page ${index + 1}`}
+                        icon={<Dismiss16Regular />}
+                        onClick={() => removeStaged(page.id)}
                       />
-                      <div className={styles.row}>
-                        <Button
-                          appearance="primary"
-                          disabled={making || scanning || !!customProblem(pageSize)}
-                          icon={making ? <Spinner size="tiny" /> : undefined}
-                          onClick={() => void make()}
-                        >
-                          Create PDF from {plural(staged.length, 'page')}
-                        </Button>
-                      </div>
-                    </>
-                  )}
+                    </div>
+                  ))}
                 </div>
-                <div className={styles.section}>
-                  <Text weight="semibold">Make the open file searchable</Text>
-                  <Text className={styles.muted} size={200}>
-                    {activeTabId !== HOME_TAB_ID && activeInfo
-                      ? `Recognize text on the pages of ${activeInfo.name}.`
-                      : 'Open a scanned PDF first, then choose this again.'}
-                  </Text>
-                  <div className={styles.row}>
-                    <Button
-                      disabled={activeTabId === HOME_TAB_ID || !activeInfo}
-                      onClick={() => setTarget({ tabId: activeTabId, back: true })}
-                    >
-                      Recognize text in this file…
-                    </Button>
-                  </div>
+                <div className={styles.row}>
+                  <PageSizeField value={pageSize} onChange={setPageSize} imageOption="Same as the image" hideOrientation />
                 </div>
-              </DialogContent>
-              <DialogActions>
-                <Button appearance="secondary" onClick={closeScanDialog}>
-                  Close
-                </Button>
-              </DialogActions>
-            </>
-          )}
-        </DialogBody>
-      </DialogSurface>
-    </Dialog>
+                <Checkbox
+                  checked={thenRecognize}
+                  label="Recognize text afterward"
+                  onChange={(_event, data) => setThenRecognize(data.checked === true)}
+                />
+                <div className={styles.row}>
+                  <Button
+                    appearance="primary"
+                    disabled={making || scanning || !!customProblem(pageSize)}
+                    icon={making ? <Spinner size="tiny" /> : undefined}
+                    onClick={() => void make()}
+                  >
+                    Create PDF from {plural(staged.length, 'page')}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+          <div className={styles.section}>
+            <Text weight="semibold">Make the open file searchable</Text>
+            <Text className={styles.muted} size={200}>
+              {activeTabId !== HOME_TAB_ID && activeInfo
+                ? `Recognize text on the pages of ${activeInfo.name}.`
+                : 'Open a scanned PDF first, then choose this again.'}
+            </Text>
+            <div className={styles.row}>
+              <Button
+                disabled={activeTabId === HOME_TAB_ID || !activeInfo}
+                onClick={() => setTarget({ tabId: activeTabId, back: true })}
+              >
+                Recognize text in this file…
+              </Button>
+            </div>
+          </div>
+          <div className={styles.row} style={{ justifyContent: 'flex-end' }}>
+            <Button appearance="secondary" onClick={closeScanDialog}>
+              Close
+            </Button>
+          </div>
+        </div>
+      )}
+    </Sheet>
   )
 }

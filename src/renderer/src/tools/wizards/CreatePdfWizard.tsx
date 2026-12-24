@@ -72,8 +72,8 @@ const PROGRAM: Record<string, { label: string; key: keyof Converters } | undefin
 
 const plural = (count: number, one: string): string => `${count} ${count === 1 ? one : `${one}s`}`
 
-/** Create a PDF (and Convert to PDF): the choice of where the content comes from, then one button. */
-export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string }): React.JSX.Element {
+/** Create a PDF: the choice of where the content comes from, then one button. */
+export function CreatePdfWizard({ tabId }: { tabId: string }): React.JSX.Element {
   const styles = useStyles()
   const { files, running, done, current, errors } = useCreateSession(tabId)
   const staged = useStagedPages(tabId)
@@ -222,7 +222,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
   return (
     <WizardPage
       tabId={tabId}
-      title={title === 'Convert to PDF' ? 'Convert to PDF' : 'Create a PDF'}
+      title="Create a PDF"
       onDropFiles={(dropped) => void handleDropFiles(dropped)}
     >
       <WizardHeading>Create a PDF from almost any file</WizardHeading>

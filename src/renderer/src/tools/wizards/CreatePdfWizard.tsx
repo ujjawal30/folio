@@ -269,7 +269,7 @@ export function CreatePdfWizard({ tabId }: { tabId: string }): React.JSX.Element
             </Button>
             {advanced && (
               <div className={styles.advanced}>
-                <PageSizeField label="Paper size" hint="Used for text files, web pages and images. Word, Excel and PowerPoint files keep their own page size." value={pageSize} onChange={setPageSize} disabled={running} />
+                <PageSizeField label="Page size" hint="Used for text files, web pages and images. Word, Excel and PowerPoint files keep their own page size." value={pageSize} onChange={setPageSize} disabled={running} />
               </div>
             )}
             {missing.length > 0 && (
@@ -327,7 +327,7 @@ export function CreatePdfWizard({ tabId }: { tabId: string }): React.JSX.Element
                     </div>
                   ))}
                 </div>
-                <PageSizeField label="Paper size" value={scanSize} onChange={setScanSize} disabled={busy} imageOption="Match each image" hideOrientation hint="Pages turn to fit each picture." />
+                <PageSizeField label="Page size" value={scanSize} onChange={setScanSize} disabled={busy} imageOption="Match each image" hideOrientation hint="Pages turn to fit each image." />
               </>
             )}
             <Button appearance="primary" size="large" disabled={staged.length === 0 || busy || !!customProblem(scanSize)} icon={busy ? <Spinner size="tiny" /> : undefined} onClick={() => void createScanned()}>
@@ -339,7 +339,7 @@ export function CreatePdfWizard({ tabId }: { tabId: string }): React.JSX.Element
         {page === 'clipboard' && (
           <>
             <Muted>Creates a PDF from the image or text on your clipboard.</Muted>
-            <PageSizeField label="Paper size" value={pageSize} onChange={setPageSize} disabled={busy} />
+            <PageSizeField label="Page size" value={pageSize} onChange={setPageSize} disabled={busy} />
             <Button
               appearance="primary"
               size="large"
@@ -360,6 +360,7 @@ export function CreatePdfWizard({ tabId }: { tabId: string }): React.JSX.Element
         {page === 'blank' && (
           <>
             <FileTile label="Blank page" />
+            <Muted>A new blank page. Choose a page size below.</Muted>
             <PageSizeField label="Page size" value={blankSize} onChange={setBlankSize} disabled={busy} />
             {blankError && (
               <MessageBar intent="error">

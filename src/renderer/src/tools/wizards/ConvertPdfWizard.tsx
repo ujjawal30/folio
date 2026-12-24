@@ -195,7 +195,7 @@ export function ConvertPdfWizard({ tabId }: { tabId: string }): React.JSX.Elemen
         </Button>
         {advanced && (
           <div className={styles.advanced}>
-            <PageSizeField label="Paper size" hint="Used for text files, web pages and images. Word, Excel and PowerPoint files keep their own page size." value={pageSize} onChange={setPageSize} disabled={running} />
+            <PageSizeField label="Page size" hint="Used for text files, web pages and images. Word, Excel and PowerPoint files keep their own page size." value={pageSize} onChange={setPageSize} disabled={running} />
           </div>
         )}
         {missing.length > 0 && (

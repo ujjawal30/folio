@@ -13,16 +13,20 @@ import {
 import { Dismiss16Regular, DocumentAdd20Regular, ScanCamera20Regular, Settings20Regular } from '@fluentui/react-icons'
 import type { Converters } from '@shared/ipc'
 import { customProblem, defaultPageSize, resolveFixedPageSize, resolvePageSize, type PageSizeChoice } from '@shared/pageSizes'
-import { addImageFiles, createPdfFromStaged, removeStaged, scanPage, useScanDialog } from '../../store/scan'
+import { addImageFiles, addImageSourceFiles, clearStaged, createPdfFromStaged, removeStaged, scanPage, useStagedPages } from '../../store/scan'
 import {
+  addSourceFiles,
   beginCreateSession,
   chooseFiles,
+  clearSessionFiles,
   closeCreateDialog,
   createBlankPdf,
   createFromClipboard,
   createPdfs,
   removeFile,
-  useCreateDialog
+  setSingleSourceFile,
+  useCreateDialog,
+  useCreateSession
 } from '../../store/convert'
 import { takeIntent } from '../../store/wizards'
 import { useWorkspace } from '../../store/workspace'
@@ -71,8 +75,8 @@ const plural = (count: number, one: string): string => `${count} ${count === 1 ?
 /** Create a PDF (and Convert to PDF): the choice of where the content comes from, then one button. */
 export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string }): React.JSX.Element {
   const styles = useStyles()
-  const { files, running, done, current, errors } = useCreateDialog()
-  const staged = useScanDialog((s) => s.staged)
+  const { files, running, done, current, errors } = useCreateSession(tabId)
+  const staged = useStagedPages(tabId)
   const [page, setPage] = useState<Page>('single')
   const [pageSize, setPageSize] = useState<PageSizeChoice>(defaultPageSize())
   const [scanSize, setScanSize] = useState<PageSizeChoice>(defaultPageSize())
@@ -81,20 +85,26 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
   const [advanced, setAdvanced] = useState(false)
   const [busy, setBusy] = useState(false)
   const [scanError, setScanError] = useState<string | null>(null)
+  const [blankError, setBlankError] = useState<string | null>(null)
   const [converters, setConverters] = useState<Converters | null>(null)
 
-  // A conversion only runs while this page owns the session; it starts clean each time the page opens.
+  // A conversion only runs while this page owns the session; each wizard tab keeps its own draft and cleans it up on unmount.
   useEffect(() => {
-    beginCreateSession()
+    beginCreateSession(tabId)
     void window.api.converters().then(setConverters)
     const intent = takeIntent(tabId)
     if (intent.page && PAGES.some((entry) => entry.id === intent.page)) setPage(intent.page as Page)
-    return () => closeCreateDialog()
+    return () => {
+      closeCreateDialog(tabId)
+      clearStaged(tabId)
+    }
   }, [tabId])
 
   const choose = (next: Page): void => {
     setPage(next)
-    useCreateDialog.setState({ files: [], errors: [], made: null })
+    clearSessionFiles(tabId)
+    setScanError(null)
+    setBlankError(null)
   }
 
   const finish = (): void => {
@@ -114,19 +124,73 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
 
   const pickSingle = async (): Promise<void> => {
     const chosen = await window.api.chooseSourceFiles()
-    if (chosen.length > 0) useCreateDialog.setState({ files: [chosen[0]], errors: [], made: null })
+    if (chosen.length > 0) setSingleSourceFile(tabId, chosen[0])
+  }
+
+  const handleDropFiles = async (dropped: File[]): Promise<void> => {
+    if (running || busy) return
+    const paths = dropped.map((file) => window.api.pathForFile(file)).filter(Boolean)
+    if (paths.length === 0) {
+      const hasPdf = dropped.some((file) => file.name.toLowerCase().endsWith('.pdf'))
+      useWorkspace
+        .getState()
+        .notify(
+          'warning',
+          hasPdf
+            ? 'Those files are already PDFs. Choose images, Word, Excel, PowerPoint, text or web page files.'
+            : 'Only supported files from your computer can be dropped here.'
+        )
+      return
+    }
+    const { files: accepted, pdfs, unsupported } = await window.api.dropSources(paths)
+    if (pdfs.length > 0 || unsupported.length > 0) {
+      if (accepted.length === 0) {
+        useWorkspace
+          .getState()
+          .notify(
+            'warning',
+            pdfs.length > 0 && unsupported.length === 0
+              ? 'Those files are already PDFs. Choose images, Word, Excel, PowerPoint, text or web page files.'
+              : 'Those files aren’t supported. Try images, Word, Excel, PowerPoint, text or web page files.'
+          )
+      } else {
+        useWorkspace.getState().notify('warning', 'Some dropped files weren’t added because they are PDFs or unsupported formats.')
+      }
+    }
+    if (accepted.length === 0) return
+
+    if (page === 'scanner') {
+      const images = accepted.filter((file) => file.kind === 'image')
+      if (images.length > 0) {
+        setScanError(null)
+        await addImageSourceFiles(images, tabId)
+      }
+      if (images.length < accepted.length) {
+        useWorkspace.getState().notify('warning', 'Only image files can be added to a scan.')
+      }
+      return
+    }
+
+    if (page === 'single' && accepted.length === 1) {
+      setSingleSourceFile(tabId, accepted[0])
+      return
+    }
+
+    if (page !== 'multiple') setPage('multiple')
+    addSourceFiles(tabId, accepted)
   }
 
   const create = async (): Promise<void> => {
-    await createPdfs({ pageSize: resolveFixedPageSize(pageSize), combine: page === 'multiple' && combine })
-    if ((useCreateDialog.getState().made ?? 0) > 0 && useCreateDialog.getState().errors.length === 0) finish()
+    await createPdfs(tabId, { pageSize: resolveFixedPageSize(pageSize), combine: page === 'multiple' && combine })
+    const session = useCreateDialog.getState().sessions[tabId]
+    if ((session?.made ?? 0) > 0 && session.errors.length === 0) finish()
   }
 
   const createScanned = async (): Promise<void> => {
     const size = resolvePageSize(scanSize)
     if (!size) return
     setBusy(true)
-    const opened = await createPdfFromStaged({ pageSize: size })
+    const opened = await createPdfFromStaged({ pageSize: size }, tabId)
     setBusy(false)
     if (opened) finish()
   }
@@ -134,22 +198,45 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
   const fromScanner = async (): Promise<void> => {
     setScanError(null)
     setBusy(true)
-    const problem = await scanPage()
+    const problem = await scanPage(tabId)
     setBusy(false)
     if (problem) setScanError(problem)
+  }
+
+  const createBlank = async (): Promise<void> => {
+    if (busy) return
+    setBlankError(null)
+    setBusy(true)
+    try {
+      await createBlankPdf(resolveFixedPageSize(blankSize))
+      finish()
+    } catch (err) {
+      setBlankError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
   }
 
   const canCreate = page === 'single' || page === 'multiple' ? files.length > 0 && !running && missing.length === 0 && !customProblem(pageSize) : false
 
   return (
-    <WizardPage tabId={tabId} title={title === 'Convert to PDF' ? 'Convert to PDF' : 'Create a PDF'}>
+    <WizardPage
+      tabId={tabId}
+      title={title === 'Convert to PDF' ? 'Convert to PDF' : 'Create a PDF'}
+      onDropFiles={(dropped) => void handleDropFiles(dropped)}
+    >
       <WizardHeading>Create a PDF from almost any file</WizardHeading>
       <OptionColumns options={PAGES} value={page} onChange={choose}>
         {(page === 'single' || page === 'multiple') && (
           <>
             {page === 'single' ? (
               <>
-                <FileTile onClick={() => void pickSingle()} label="Choose a file" />
+                <FileTile
+                  disabled={running}
+                  onClick={() => void pickSingle()}
+                  onDropFiles={(dropped) => void handleDropFiles(dropped)}
+                  label="Choose a file"
+                />
                 {files[0] ? <Text weight="semibold">{files[0].name}</Text> : null}
                 <Button appearance="outline" onClick={() => void pickSingle()} disabled={running}>
                   {files[0] ? 'Choose another file' : 'Choose a file'}
@@ -158,7 +245,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
               </>
             ) : (
               <>
-                <Button icon={<DocumentAdd20Regular />} disabled={running} onClick={() => void chooseFiles()}>
+                <Button icon={<DocumentAdd20Regular />} disabled={running} onClick={() => void chooseFiles(tabId)}>
                   Add files…
                 </Button>
                 {files.length === 0 ? (
@@ -168,7 +255,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
                     {files.map((file) => (
                       <div key={file.path} className={styles.file} title={file.path}>
                         <span className={styles.name}>{file.name}</span>
-                        <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label={`Remove ${file.name}`} disabled={running} onClick={() => removeFile(file.path)} />
+                        <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label={`Remove ${file.name}`} disabled={running} onClick={() => removeFile(tabId, file.path)} />
                       </div>
                     ))}
                   </div>
@@ -200,8 +287,8 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
             {errors.length > 0 && (
               <MessageBar intent="error">
                 <MessageBarBody>
-                  {errors.map((error) => (
-                    <div key={error}>{error}</div>
+                  {errors.map((error, index) => (
+                    <div key={`${index}:${error}`}>{error}</div>
                   ))}
                 </MessageBarBody>
               </MessageBar>
@@ -219,7 +306,7 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
               <Button icon={busy ? <Spinner size="tiny" /> : <ScanCamera20Regular />} disabled={busy} onClick={() => void fromScanner()}>
                 Scan a page…
               </Button>
-              <Button icon={<DocumentAdd20Regular />} disabled={busy} onClick={() => void addImageFiles()}>
+              <Button icon={<DocumentAdd20Regular />} disabled={busy} onClick={() => void addImageFiles(tabId)}>
                 Add image files…
               </Button>
             </div>
@@ -235,14 +322,14 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
                     <div key={item.id} className={styles.thumb} title={item.name}>
                       <img className={styles.thumbImage} src={item.preview} alt={`Page ${index + 1}`} />
                       <Text size={200}>{index + 1}</Text>
-                      <Button className={styles.thumbRemove} size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label={`Remove page ${index + 1}`} onClick={() => removeStaged(item.id)} />
+                      <Button className={styles.thumbRemove} size="small" appearance="subtle" disabled={busy} icon={<Dismiss16Regular />} aria-label={`Remove page ${index + 1}`} onClick={() => removeStaged(item.id, tabId)} />
                     </div>
                   ))}
                 </div>
-                <PageSizeField label="Paper size" value={scanSize} onChange={setScanSize} imageOption="Match each image" hideOrientation hint="Pages turn to fit each picture." />
+                <PageSizeField label="Paper size" value={scanSize} onChange={setScanSize} disabled={busy} imageOption="Match each image" hideOrientation hint="Pages turn to fit each picture." />
               </>
             )}
-            <Button appearance="primary" size="large" disabled={staged.length === 0 || busy || !!customProblem(scanSize)} onClick={() => void createScanned()}>
+            <Button appearance="primary" size="large" disabled={staged.length === 0 || busy || !!customProblem(scanSize)} icon={busy ? <Spinner size="tiny" /> : undefined} onClick={() => void createScanned()}>
               Create
             </Button>
           </>
@@ -274,15 +361,18 @@ export function CreatePdfWizard({ tabId, title }: { tabId: string; title: string
         {page === 'blank' && (
           <>
             <FileTile label="Blank page" />
-            <PageSizeField label="Page size" value={blankSize} onChange={setBlankSize} />
+            <PageSizeField label="Page size" value={blankSize} onChange={setBlankSize} disabled={busy} />
+            {blankError && (
+              <MessageBar intent="error">
+                <MessageBarBody>{blankError}</MessageBarBody>
+              </MessageBar>
+            )}
             <Button
               appearance="primary"
               size="large"
-              disabled={!!customProblem(blankSize)}
-              onClick={async () => {
-                await createBlankPdf(resolveFixedPageSize(blankSize))
-                finish()
-              }}
+              disabled={busy || !!customProblem(blankSize)}
+              icon={busy ? <Spinner size="tiny" /> : undefined}
+              onClick={() => void createBlank()}
             >
               Create
             </Button>

@@ -10,7 +10,7 @@ import { useWorkspace } from './workspace'
 
 // Create PDF: pictures, text, web pages and Office files chosen by the user become PDFs.
 
-export interface CreateState {
+export interface CreateSession {
   open: boolean
   files: SourceFile[]
   running: boolean
@@ -22,31 +22,70 @@ export interface CreateState {
   made: number | null
 }
 
-const initial: CreateState = { open: false, files: [], running: false, done: 0, current: '', errors: [], made: null }
+interface CreateStore {
+  sessions: Record<string, CreateSession>
+  /** Tab id currently running a conversion, since the main process runs one conversion at a time. */
+  convertingTabId: string | null
+}
 
-export const useCreateDialog = create<CreateState>(() => initial)
+export const EMPTY_CREATE_SESSION: CreateSession = { open: false, files: [], running: false, done: 0, current: '', errors: [], made: null }
+
+export const useCreateDialog = create<CreateStore>(() => ({ sessions: {}, convertingTabId: null }))
+
+export const useCreateSession = (tabId: string): CreateSession =>
+  useCreateDialog((s) => s.sessions[tabId] ?? EMPTY_CREATE_SESSION)
+
+function patchSession(tabId: string, patch: Partial<CreateSession> | ((current: CreateSession) => CreateSession)): void {
+  useCreateDialog.setState((state) => {
+    const current = state.sessions[tabId] ?? EMPTY_CREATE_SESSION
+    const next = typeof patch === 'function' ? patch(current) : { ...current, ...patch }
+    return { sessions: { ...state.sessions, [tabId]: next } }
+  })
+}
 
 /** Opens the Create a PDF page (on a given entry, such as "scanner"). Also usable as a click handler. */
 export const openCreateDialog = (page?: unknown): void => void openWizard('create-pdf', { page: typeof page === 'string' ? page : undefined })
 
-/** Called by the Create a PDF page when it appears: a conversion only runs while this is set. */
-export const beginCreateSession = (): void => useCreateDialog.setState({ ...initial, open: true })
-export const closeCreateDialog = (): void => {
-  window.api.cancelConvert()
-  useCreateDialog.setState(initial)
+/** Called by a Create/Convert page when it appears: its conversion state lives under `tabId`. */
+export const beginCreateSession = (tabId: string): void =>
+  useCreateDialog.setState((state) => ({
+    sessions: { ...state.sessions, [tabId]: { ...EMPTY_CREATE_SESSION, open: true } }
+  }))
+
+export const closeCreateDialog = (tabId: string): void => {
+  const { convertingTabId, sessions } = useCreateDialog.getState()
+  if (convertingTabId === tabId) window.api.cancelConvert()
+  const { [tabId]: _removed, ...rest } = sessions
+  useCreateDialog.setState({
+    sessions: rest,
+    convertingTabId: convertingTabId === tabId ? null : convertingTabId
+  })
 }
 
-export async function chooseFiles(): Promise<void> {
+export async function chooseFiles(tabId: string): Promise<void> {
   const chosen = await window.api.chooseSourceFiles()
   if (chosen.length === 0) return
-  useCreateDialog.setState((state) => ({
-    files: [...state.files, ...chosen.filter((file) => !state.files.some((existing) => existing.path === file.path))],
+  addSourceFiles(tabId, chosen)
+}
+
+export const addSourceFiles = (tabId: string, chosen: SourceFile[]): void => {
+  if (chosen.length === 0) return
+  patchSession(tabId, (session) => ({
+    ...session,
+    files: [...session.files, ...chosen.filter((file) => !session.files.some((existing) => existing.path === file.path))],
+    errors: [],
     made: null
   }))
 }
 
-export const removeFile = (path: string): void =>
-  useCreateDialog.setState((state) => ({ files: state.files.filter((file) => file.path !== path) }))
+export const setSingleSourceFile = (tabId: string, file: SourceFile): void =>
+  patchSession(tabId, { files: [file], errors: [], made: null })
+
+export const clearSessionFiles = (tabId: string): void =>
+  patchSession(tabId, { files: [], errors: [], made: null })
+
+export const removeFile = (tabId: string, path: string): void =>
+  patchSession(tabId, (session) => ({ ...session, files: session.files.filter((file) => file.path !== path) }))
 
 const baseName = (name: string): string => name.replace(/\.[^.]+$/, '')
 
@@ -74,43 +113,60 @@ async function convertOne(file: SourceFile, settings: CreateSettings): Promise<A
 }
 
 /** Converts the chosen files and opens the results in new tabs. */
-export async function createPdfs(settings: CreateSettings): Promise<void> {
-  const { files } = useCreateDialog.getState()
+export async function createPdfs(tabId: string, settings: CreateSettings): Promise<void> {
+  const { sessions, convertingTabId } = useCreateDialog.getState()
+  const files = sessions[tabId]?.files ?? []
   if (files.length === 0) return
-  useCreateDialog.setState({ running: true, done: 0, current: files[0].name, errors: [], made: null })
+  if (convertingTabId && convertingTabId !== tabId) {
+    useWorkspace.getState().notify('info', 'Another conversion is already running. Wait for it to finish.')
+    return
+  }
+  useCreateDialog.setState({ convertingTabId: tabId })
+  patchSession(tabId, { running: true, done: 0, current: files[0].name, errors: [], made: null })
   const job = startJob(files.length === 1 ? `Creating a PDF from ${files[0].name}` : `Creating ${files.length} PDFs`)
   const made: { name: string; data: ArrayBuffer }[] = []
   const errors: string[] = []
-  for (const [index, file] of files.entries()) {
-    useCreateDialog.setState({ current: file.name, done: index })
-    job.update(index / files.length, file.name)
-    try {
-      made.push({ name: `${baseName(file.name)}.pdf`, data: await convertOne(file, settings) })
-    } catch (error) {
-      errors.push(`${file.name}: ${(error instanceof Error ? error.message : String(error)).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`)
-    }
-    if (!useCreateDialog.getState().open) {
-      job.cancelled('Canceled because you closed Create a PDF')
-      return
-    }
-  }
-
   try {
-    if (settings.combine && made.length > 1) {
-      const data = await getEngine().merge(made.map((item) => ({ data: item.data.slice(0), password: '' })))
-      await openBytes(`${baseName(made[0].name)} and ${made.length - 1} more.pdf`, data)
-    } else {
-      for (const item of made) await openBytes(item.name, item.data)
+    for (const [index, file] of files.entries()) {
+      patchSession(tabId, { current: file.name, done: index })
+      job.update(index / files.length, file.name)
+      try {
+        made.push({ name: `${baseName(file.name)}.pdf`, data: await convertOne(file, settings) })
+      } catch (error) {
+        errors.push(`${file.name}: ${(error instanceof Error ? error.message : String(error)).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`)
+      }
+      if (!useCreateDialog.getState().sessions[tabId]?.open) {
+        job.cancelled('Canceled because you closed Create a PDF')
+        return
+      }
     }
-  } catch (error) {
-    errors.push(`Couldn’t open the new PDF. ${error instanceof Error ? error.message : String(error)}`)
-  }
-  const count = settings.combine && made.length > 1 ? 1 : made.length
-  if (count === 0) job.fail(errors[0] ?? 'No PDFs were created. Check the files and try again.')
-  else job.done(`Created ${count} ${count === 1 ? 'PDF' : 'PDFs'}${errors.length > 0 ? `, ${errors.length} failed` : ''}`, { tabId: useWorkspace.getState().activeTabId })
-  useCreateDialog.setState({ running: false, done: files.length, current: '', errors, made: count })
-  if (count > 0) {
-    useWorkspace.getState().notify('info', `Created ${count} ${count === 1 ? 'PDF' : 'PDFs'}. Save to keep the change.`)
+
+    try {
+      if (settings.combine && made.length > 1) {
+        const data = await getEngine().merge(made.map((item) => ({ data: item.data.slice(0), password: '' })))
+        await openBytes(`${baseName(made[0].name)} and ${made.length - 1} more.pdf`, data)
+      } else {
+        for (const item of made) await openBytes(item.name, item.data)
+      }
+    } catch (error) {
+      errors.push(`Couldn’t open the new PDF. ${error instanceof Error ? error.message : String(error)}`)
+    }
+    const count = settings.combine && made.length > 1 ? 1 : made.length
+    if (count === 0) job.fail(errors[0] ?? 'No PDFs were created. Check the files and try again.')
+    else job.done(`Created ${count} ${count === 1 ? 'PDF' : 'PDFs'}${errors.length > 0 ? `, ${errors.length} failed` : ''}`, { tabId: useWorkspace.getState().activeTabId })
+    if (useCreateDialog.getState().sessions[tabId]?.open) {
+      patchSession(tabId, { running: false, done: files.length, current: '', errors, made: count })
+    }
+    if (count > 0) {
+      useWorkspace.getState().notify('info', `Created ${count} ${count === 1 ? 'PDF' : 'PDFs'}. Save to keep the change.`)
+    }
+  } finally {
+    if (useCreateDialog.getState().convertingTabId === tabId) {
+      useCreateDialog.setState({ convertingTabId: null })
+    }
+    if (useCreateDialog.getState().sessions[tabId]?.running) {
+      patchSession(tabId, { running: false, current: '' })
+    }
   }
 }
 

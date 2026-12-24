@@ -7,7 +7,7 @@ import { useWorkspace } from '../../store/workspace'
 import { surfaces } from '../../theme/surfaces'
 import { radius } from '../../theme/tokens'
 import { Card, PageHeader } from '../../ui/index'
-import { dropProps } from '../TaskKit'
+import { dropProps, fileDropProps } from '../TaskKit'
 import { ToolIcon } from '../toolIcons'
 
 const useStyles = makeStyles({
@@ -53,6 +53,7 @@ export function WizardPage({
   toolbar,
   actions,
   onDropPaths,
+  onDropFiles,
   children
 }: {
   tabId: string
@@ -61,13 +62,16 @@ export function WizardPage({
   actions?: React.ReactNode
   /** PDF files dropped anywhere on the page: the task takes them as the file it works on. */
   onDropPaths?: (paths: string[]) => void
+  /** Any external files dropped anywhere on the page (used by Create/Convert wizards). */
+  onDropFiles?: (files: File[]) => void
   children: React.ReactNode
 }): React.JSX.Element {
   const styles = useStyles()
   const toolId = useWorkspace((s) => s.tabs.find((tab) => tab.id === tabId)?.toolId)
   const tool = toolId ? toolById(toolId) : undefined
+  const drop = onDropFiles ? fileDropProps(onDropFiles) : onDropPaths ? dropProps(onDropPaths) : {}
   return (
-    <div className={styles.root} data-frame="task-page">
+    <div className={styles.root} data-frame="task-page" {...drop}>
       <PageHeader
         icon={tool && <ToolIcon id={tool.id} />}
         accent={tool?.accent}
@@ -77,7 +81,7 @@ export function WizardPage({
         onClose={() => void requestCloseTab(tabId)}
         actions={actions}
       />
-      <div className={styles.scroll} {...(onDropPaths ? dropProps(onDropPaths) : {})}>
+      <div className={styles.scroll}>
         <div className={styles.pageColumn}>{children}</div>
       </div>
     </div>
@@ -122,34 +126,50 @@ export function OptionColumns<T extends string>({
   )
 }
 
-/** The dashed tile that stands for "a file goes here"; a PDF can be dropped on it. */
+/** The dashed tile that stands for "a file goes here"; files can be dropped on it when drop handlers are given. */
 export function FileTile({
   icon,
   onClick,
   label,
   disabled,
-  onDropPaths
+  onDropPaths,
+  onDropFiles
 }: {
   icon?: React.ReactElement
   onClick?: () => void
   label?: string
   disabled?: boolean
-  /** PDF files dropped on the tile (the tile says so). */
+  /** PDF files dropped on the tile. */
   onDropPaths?: (paths: string[]) => void
+  /** Any external files dropped on the tile. */
+  onDropFiles?: (files: File[]) => void
 }): React.JSX.Element {
   const styles = useStyles()
   const [over, setOver] = useState(false)
+  if (!onClick) {
+    return (
+      <div className={mergeClasses(styles.tileV2, styles.tileDisabled)} aria-hidden="true">
+        {icon ?? <DocumentText48Regular />}
+      </div>
+    )
+  }
+  const hasDrop = !!(onDropFiles || onDropPaths)
+  const drop = onDropFiles
+    ? fileDropProps(onDropFiles, setOver, disabled)
+    : onDropPaths
+      ? dropProps(onDropPaths, setOver, disabled)
+      : {}
   return (
     <button
       type="button"
-      className={mergeClasses(styles.tileV2, over && styles.tileV2Over, (disabled || !onClick) && styles.tileDisabled)}
+      className={mergeClasses(styles.tileV2, over && !disabled && styles.tileV2Over, disabled && styles.tileDisabled)}
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      {...(onDropPaths ? dropProps(onDropPaths, setOver) : {})}
+      {...drop}
     >
       {icon ?? <DocumentText48Regular />}
-      {onClick && <span>{onDropPaths ? 'Choose a file or drop one here' : 'Choose a file'}</span>}
+      <span>{hasDrop ? 'Choose a file or drop one here' : 'Choose a file'}</span>
     </button>
   )
 }

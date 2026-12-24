@@ -47,6 +47,7 @@ const api: FolioApi = {
   convertToPdf: (path, options) => ipcRenderer.invoke(IPC.convertToPdf, path, options),
   converters: () => ipcRenderer.invoke(IPC.converters),
   cancelConvert: () => ipcRenderer.send(IPC.convertCancel),
+  dropSources: (paths) => ipcRenderer.invoke(IPC.dropSources, paths),
   testAllowSources: (paths) => ipcRenderer.invoke(IPC.testAllowSources, paths),
   pdfToWord: (pdf) => ipcRenderer.invoke(IPC.pdfToWord, pdf),
   exportFile: (request) => ipcRenderer.invoke(IPC.exportFile, request),

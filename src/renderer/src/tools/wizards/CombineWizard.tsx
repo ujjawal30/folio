@@ -1,4 +1,3 @@
-import { activate } from '../../shell/keys'
 import { useEffect, useRef, useState } from 'react'
 import {
   Button,
@@ -61,12 +60,25 @@ const useStyles = makeStyles({
     border: `1px solid ${surfaces.stroke}`,
     cursor: 'pointer'
   },
+  cardPick: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: tokens.spacingVerticalS,
+    padding: 0,
+    border: 'none',
+    backgroundColor: 'transparent',
+    color: 'inherit',
+    fontFamily: 'inherit',
+    textAlign: 'left',
+    cursor: 'pointer'
+  },
   cardIcon: { alignSelf: 'center', width: '64px', height: '64px', color: tokens.colorPaletteRedForeground1 },
   selected: { outline: `2px solid ${tokens.colorBrandStroke1}`, outlineOffset: '-1px' },
   list: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
   row: {
     display: 'grid',
-    gridTemplateColumns: '28px minmax(0, 1fr) 200px',
+    gridTemplateColumns: 'minmax(0, 1fr) 200px',
     alignItems: 'center',
     gap: tokens.spacingHorizontalM,
     padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
@@ -75,8 +87,24 @@ const useStyles = makeStyles({
     border: `1px solid ${surfaces.stroke}`,
     cursor: 'pointer'
   },
+  rowPick: {
+    display: 'grid',
+    gridTemplateColumns: '28px minmax(0, 1fr)',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalM,
+    minWidth: 0,
+    padding: 0,
+    border: 'none',
+    backgroundColor: 'transparent',
+    color: 'inherit',
+    fontFamily: 'inherit',
+    textAlign: 'left',
+    cursor: 'pointer'
+  },
   name: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  password: { gridColumn: '2 / span 2' },
+  password: { gridColumn: '1 / span 2' },
+  passwordRow: { display: 'flex', alignItems: 'flex-start', gap: tokens.spacingHorizontalS },
+  passwordField: { flex: 1, minWidth: 0 },
   summary: { padding: `${tokens.spacingVerticalM} 0` }
 })
 
@@ -84,6 +112,7 @@ const useStyles = makeStyles({
 export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
   const styles = useStyles()
   const [entries, setEntries] = useState<Entry[]>([])
+  const [passwords, setPasswords] = useState<Record<string, string>>({})
   const [mode, setMode] = useState<'grid' | 'list'>('list')
   const [selected, setSelected] = useState<string | null>(null)
   const [working, setWorking] = useState(false)
@@ -92,7 +121,13 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
   const probe = (entry: { id: string; data: ArrayBuffer }, password: string): void => {
     setEntries((list) => list.map((e) => (e.id === entry.id ? { ...e, password, status: 'loading', message: undefined } : e)))
     countPages(entry.data, password).then(
-      (pageCount) => setEntries((list) => list.map((e) => (e.id === entry.id ? { ...e, password, status: 'ready', pageCount } : e))),
+      (pageCount) => {
+        setPasswords((current) => {
+          const { [entry.id]: _cleared, ...rest } = current
+          return rest
+        })
+        setEntries((list) => list.map((e) => (e.id === entry.id ? { ...e, password, status: 'ready', pageCount } : e)))
+      },
       (error: unknown) => {
         const needsPassword = error instanceof PdfError && (error.code === 'password-required' || error.code === 'wrong-password')
         setEntries((list) =>
@@ -151,7 +186,12 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
     })
 
   const remove = (): void => {
+    if (!selected) return
     setEntries((list) => list.filter((e) => e.id !== selected))
+    setPasswords((current) => {
+      const { [selected]: _removed, ...rest } = current
+      return rest
+    })
     setSelected(null)
   }
 
@@ -175,7 +215,7 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
     <>
       <Menu>
         <MenuTrigger disableButtonEnhancement>
-          <Button appearance="subtle" icon={<DocumentAdd20Regular />}>
+          <Button appearance="subtle" icon={<DocumentAdd20Regular />} disabled={working}>
             Add files
           </Button>
         </MenuTrigger>
@@ -187,7 +227,7 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
         </MenuPopover>
       </Menu>
       <Tooltip content="Remove the selected file" relationship="label">
-        <Button appearance="subtle" icon={<Delete20Regular />} disabled={selectedIndex < 0} aria-label="Remove the selected file" onClick={remove} />
+        <Button appearance="subtle" icon={<Delete20Regular />} disabled={working || selectedIndex < 0} aria-label="Remove the selected file" onClick={remove} />
       </Tooltip>
       <Tooltip content="Grid view" relationship="label">
         <Button appearance={mode === 'grid' ? 'secondary' : 'subtle'} icon={<Grid20Regular />} aria-pressed={mode === 'grid'} onClick={() => setMode('grid')} />
@@ -195,10 +235,10 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
       <Tooltip content="List view" relationship="label">
         <Button appearance={mode === 'list' ? 'secondary' : 'subtle'} icon={<TextBulletListLtr20Regular />} aria-pressed={mode === 'list'} onClick={() => setMode('list')} />
       </Tooltip>
-      <Button appearance="subtle" icon={<ArrowUp20Regular />} disabled={selectedIndex <= 0} onClick={() => move(-1)}>
+      <Button appearance="subtle" icon={<ArrowUp20Regular />} disabled={working || selectedIndex <= 0} onClick={() => move(-1)}>
         Move up
       </Button>
-      <Button appearance="subtle" icon={<ArrowDown20Regular />} disabled={selectedIndex < 0 || selectedIndex >= entries.length - 1} onClick={() => move(1)}>
+      <Button appearance="subtle" icon={<ArrowDown20Regular />} disabled={working || selectedIndex < 0 || selectedIndex >= entries.length - 1} onClick={() => move(1)}>
         Move down
       </Button>
     </>
@@ -212,7 +252,7 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
       <Input
         size="small"
         value={entry.range}
-        disabled={entry.status !== 'ready'}
+        disabled={working || entry.status !== 'ready'}
         placeholder="All pages"
         aria-label={`Pages to use from ${entry.name}`}
         onClick={(event) => event.stopPropagation()}
@@ -221,28 +261,46 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
     </Field>
   )
 
-  const passwordRow = (entry: Entry): React.JSX.Element | null =>
-    entry.status === 'password' ? (
+  const passwordRow = (entry: Entry): React.JSX.Element | null => {
+    if (entry.status !== 'password') return null
+    const draft = passwords[entry.id] ?? ''
+    const submit = (): void => {
+      if (!working && draft !== '') probe(entry, draft)
+    }
+    return (
       <div className={styles.password} onClick={(event) => event.stopPropagation()}>
-        <Field validationState={entry.message ? 'error' : 'none'} validationMessage={entry.message}>
-          <Input
-            size="small"
-            type="password"
-            placeholder="Password"
-            aria-label={`Password for ${entry.name}`}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') probe(entry, event.currentTarget.value)
-            }}
-          />
-        </Field>
+        <div className={styles.passwordRow}>
+          <Field className={styles.passwordField} validationState={entry.message ? 'error' : 'none'} validationMessage={entry.message}>
+            <Input
+              size="small"
+              type="password"
+              value={draft}
+              disabled={working}
+              placeholder="Password"
+              aria-label={`Password for ${entry.name}`}
+              onChange={(_event, data) => setPasswords((current) => ({ ...current, [entry.id]: data.value }))}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') submit()
+              }}
+            />
+          </Field>
+          <Button size="small" disabled={working || draft === ''} onClick={submit}>
+            Unlock
+          </Button>
+        </div>
       </div>
-    ) : null
+    )
+  }
 
   return (
     <WizardPage
       tabId={tabId}
       title="Combine files"
-      onDropPaths={(paths) => void readPaths(paths).then((files) => addEntries(files.map((file) => ({ name: file.name, data: file.data.slice().buffer, password: '' }))))}
+      onDropPaths={(paths) => {
+        if (!working) {
+          void readPaths(paths).then((files) => addEntries(files.map((file) => ({ name: file.name, data: file.data.slice().buffer, password: '' }))))
+        }
+      }}
       toolbar={toolbar}
       actions={
         <Button appearance="primary" disabled={!allReady || working} icon={working ? <Spinner size="tiny" /> : undefined} onClick={() => void combine()}>
@@ -259,10 +317,10 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
             You can also add files that are already open.
           </Text>
           <div className={styles.buttons}>
-            <Button onClick={() => void addOpen()}>
+            <Button disabled={working} onClick={() => void addOpen()}>
               Add open files
             </Button>
-            <Button appearance="primary" onClick={() => void addFromDisk()}>
+            <Button appearance="primary" disabled={working} onClick={() => void addFromDisk()}>
               Add files
             </Button>
           </div>
@@ -272,16 +330,18 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
           {mode === 'list' ? (
             <div className={styles.list}>
               {entries.map((entry, i) => (
-                <div key={entry.id} className={mergeClasses(styles.row, entry.id === selected && styles.selected)} role="button" tabIndex={0} aria-pressed={entry.id === selected} aria-label={`Select ${entry.name}`} onClick={() => setSelected(entry.id)} onKeyDown={activate(() => setSelected(entry.id))}>
-                  <Text className={styles.name}>{i + 1}</Text>
-                  <div style={{ minWidth: 0 }}>
-                    <Text block className={styles.name} title={entry.name}>
-                      {entry.name}
-                    </Text>
-                    <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
-                      {status(entry)}
-                    </Text>
-                  </div>
+                <div key={entry.id} className={mergeClasses(styles.row, entry.id === selected && styles.selected)} onClick={() => setSelected(entry.id)}>
+                  <button type="button" className={styles.rowPick} aria-pressed={entry.id === selected} aria-label={`Select ${entry.name}`} onClick={() => setSelected(entry.id)}>
+                    <Text className={styles.name}>{i + 1}</Text>
+                    <span style={{ minWidth: 0 }}>
+                      <Text block className={styles.name} title={entry.name}>
+                        {entry.name}
+                      </Text>
+                      <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
+                        {status(entry)}
+                      </Text>
+                    </span>
+                  </button>
                   {rangeField(entry, i)}
                   {passwordRow(entry)}
                 </div>
@@ -290,14 +350,16 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
           ) : (
             <div className={styles.grid}>
               {entries.map((entry, i) => (
-                <div key={entry.id} className={mergeClasses(styles.card, entry.id === selected && styles.selected)} role="button" tabIndex={0} aria-pressed={entry.id === selected} aria-label={`Select ${entry.name}`} onClick={() => setSelected(entry.id)} onKeyDown={activate(() => setSelected(entry.id))}>
-                  <DocumentPdf20Regular className={styles.cardIcon} />
-                  <Text weight="semibold" className={styles.name} title={entry.name}>
-                    {i + 1}. {entry.name}
-                  </Text>
-                  <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
-                    {status(entry)}
-                  </Text>
+                <div key={entry.id} className={mergeClasses(styles.card, entry.id === selected && styles.selected)} onClick={() => setSelected(entry.id)}>
+                  <button type="button" className={styles.cardPick} aria-pressed={entry.id === selected} aria-label={`Select ${entry.name}`} onClick={() => setSelected(entry.id)}>
+                    <DocumentPdf20Regular className={styles.cardIcon} />
+                    <Text weight="semibold" className={styles.name} title={entry.name}>
+                      {i + 1}. {entry.name}
+                    </Text>
+                    <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
+                      {status(entry)}
+                    </Text>
+                  </button>
                   {rangeField(entry, i)}
                   {passwordRow(entry)}
                 </div>

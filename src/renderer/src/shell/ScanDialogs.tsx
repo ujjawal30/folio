@@ -31,8 +31,10 @@ import {
   closeScanDialog,
   createPdfFromStaged,
   removeStaged,
+  SCAN_DIALOG_OWNER,
   scanPage,
-  useScanDialog
+  useScanDialog,
+  useStagedPages
 } from '../store/scan'
 import { HOME_TAB_ID, useWorkspace } from '../store/workspace'
 
@@ -235,7 +237,7 @@ function RecognizePanel({ tabId, onBack }: { tabId: string; onBack: (() => void)
 export function ScanDialog(): React.JSX.Element | null {
   const styles = useStyles()
   const open = useScanDialog((s) => s.open)
-  const staged = useScanDialog((s) => s.staged)
+  const staged = useStagedPages(SCAN_DIALOG_OWNER)
   const recognizeTab = useScanDialog((s) => s.recognizeTab)
   const activeTabId = useWorkspace((s) => s.activeTabId)
   const activeInfo = useWorkspace((s) => s.documents[s.activeTabId])

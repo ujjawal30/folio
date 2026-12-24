@@ -32,7 +32,7 @@ import { takeIntent } from '../../store/wizards'
 import { useWorkspace } from '../../store/workspace'
 import { surfaces } from '../../theme/surfaces'
 import { PageSizeField } from '../../ui/PageSizeField'
-import { Centered, FileTile, Muted, OptionColumns, WizardHeading, WizardPage } from './WizardKit'
+import { FileTile, Muted, OptionColumns, WizardHeading, WizardPage } from './WizardKit'
 
 const useStyles = makeStyles({
   list: { display: 'flex', flexDirection: 'column', gap: '2px', width: '100%', maxHeight: '240px', overflowY: 'auto' },
@@ -261,6 +261,7 @@ export function CreatePdfWizard({ tabId }: { tabId: string }): React.JSX.Element
                   </div>
                 )}
                 {files.length > 1 && <Checkbox checked={combine} disabled={running} label="Combine all files into one PDF" onChange={(_event, data) => setCombine(data.checked === true)} />}
+                {files.length > 0 && <Muted>{plural(files.length, 'file')} ready.</Muted>}
               </>
             )}
             <Button appearance="transparent" icon={<Settings20Regular />} onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
@@ -339,22 +340,20 @@ export function CreatePdfWizard({ tabId }: { tabId: string }): React.JSX.Element
           <>
             <Muted>Creates a PDF from the image or text on your clipboard.</Muted>
             <PageSizeField label="Paper size" value={pageSize} onChange={setPageSize} disabled={busy} />
-            <Centered>
-              <Button
-                appearance="primary"
-                size="large"
-                disabled={busy || !!customProblem(pageSize)}
-                icon={busy ? <Spinner size="tiny" /> : undefined}
-                onClick={async () => {
-                  setBusy(true)
-                  const ok = await createFromClipboard(resolveFixedPageSize(pageSize))
-                  setBusy(false)
-                  if (ok) finish()
-                }}
-              >
-                Create from clipboard
-              </Button>
-            </Centered>
+            <Button
+              appearance="primary"
+              size="large"
+              disabled={busy || !!customProblem(pageSize)}
+              icon={busy ? <Spinner size="tiny" /> : undefined}
+              onClick={async () => {
+                setBusy(true)
+                const ok = await createFromClipboard(resolveFixedPageSize(pageSize))
+                setBusy(false)
+                if (ok) finish()
+              }}
+            >
+              Create from clipboard
+            </Button>
           </>
         )}
 
@@ -378,7 +377,6 @@ export function CreatePdfWizard({ tabId }: { tabId: string }): React.JSX.Element
             </Button>
           </>
         )}
-        {page === 'multiple' && files.length > 0 && <Muted>{plural(files.length, 'file')} ready.</Muted>}
       </OptionColumns>
     </WizardPage>
   )

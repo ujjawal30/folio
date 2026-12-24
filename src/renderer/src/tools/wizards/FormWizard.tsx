@@ -5,7 +5,7 @@ import { enterMode, openFiles } from '../../store/actions'
 import { createBlankPdf } from '../../store/convert'
 import { readPaths } from '../TaskKit'
 import { useWorkspace } from '../../store/workspace'
-import { Centered, FileTile, Muted, OptionColumns, WizardHeading, WizardPage } from './WizardKit'
+import { FileTile, Muted, OptionColumns, WizardHeading, WizardPage } from './WizardKit'
 
 type Source = 'file' | 'blank'
 
@@ -72,8 +72,9 @@ export function FormWizard({ tabId }: { tabId: string }): React.JSX.Element {
         {source === 'file' ? (
           <>
             <FileTile disabled={working} onClick={() => void choose()} onDropPaths={(paths) => void dropFile(paths)} label="Choose a file" />
-            <Button appearance="transparent" disabled={working} onClick={() => void choose()}>
-              {file ? file.name : 'Choose a file'}
+            {file ? <Text weight="semibold">{file.name}</Text> : null}
+            <Button appearance="outline" disabled={working} onClick={() => void choose()}>
+              {file ? 'Choose another file' : 'Choose a file'}
             </Button>
           </>
         ) : (
@@ -88,12 +89,10 @@ export function FormWizard({ tabId }: { tabId: string }): React.JSX.Element {
             <MessageBarBody>{error}</MessageBarBody>
           </MessageBar>
         )}
-        <Centered>
-          <Button appearance="primary" size="large" disabled={working || (source === 'file' && !file)} icon={working ? <Spinner size="tiny" /> : undefined} onClick={() => void create()}>
-            Create form
-          </Button>
-          {source === 'file' && <Text size={200}>Existing form fields in your file are kept. Next, add new fields with the form tools.</Text>}
-        </Centered>
+        <Button appearance="primary" size="large" disabled={working || (source === 'file' && !file)} icon={working ? <Spinner size="tiny" /> : undefined} onClick={() => void create()}>
+          Create form
+        </Button>
+        {source === 'file' && <Muted>Existing form fields in your file are kept. Next, add new fields with the form tools.</Muted>}
       </OptionColumns>
     </WizardPage>
   )

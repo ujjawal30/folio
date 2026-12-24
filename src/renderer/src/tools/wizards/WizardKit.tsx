@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { makeStyles, mergeClasses, Text, tokens } from '@fluentui/react-components'
 import { DocumentText48Regular } from '@fluentui/react-icons'
 import { toolById } from '@shared/tools'
@@ -15,8 +15,18 @@ const useStyles = makeStyles({
   scroll: { flex: 1, minHeight: 0, overflowY: 'auto' },
   tileDisabled: { cursor: 'default', ':hover': { outline: 'none' } },
   muted: { color: tokens.colorNeutralForeground3, textAlign: 'center' },
+  mutedLeft: { textAlign: 'left' },
   // A centred column, the options as pills over one card, a drop tile.
-  pageColumn: { maxWidth: '1040px', margin: '0 auto', width: '100%', boxSizing: 'border-box', padding: `0 ${tokens.spacingHorizontalXL}` },
+  pageColumn: {
+    display: 'flex',
+    flexDirection: 'column',
+    minHeight: '100%',
+    maxWidth: '1040px',
+    margin: '0 auto',
+    width: '100%',
+    boxSizing: 'border-box',
+    padding: `0 ${tokens.spacingHorizontalXL}`
+  },
   headingV2: { display: 'block', textAlign: 'center', margin: `${tokens.spacingVerticalXXL} 0 ${tokens.spacingVerticalL}` },
   pills: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: tokens.spacingHorizontalS, marginBottom: tokens.spacingVerticalL },
   pill: { height: '34px', padding: `0 ${tokens.spacingHorizontalL}`, borderRadius: radius.pill, border: `1px solid ${surfaces.stroke}`, backgroundColor: surfaces.card, color: tokens.colorNeutralForeground1, fontFamily: 'inherit', fontSize: tokens.fontSizeBase300, cursor: 'pointer', ':hover': { backgroundColor: surfaces.hover } },
@@ -110,16 +120,40 @@ export function OptionColumns<T extends string>({
   children: React.ReactNode
 }): React.JSX.Element {
   const styles = useStyles()
+  const baseId = useId()
+  const onKeyDown = (event: React.KeyboardEvent, index: number): void => {
+    let next = -1
+    if (event.key === 'ArrowRight') next = (index + 1) % options.length
+    else if (event.key === 'ArrowLeft') next = (index - 1 + options.length) % options.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = options.length - 1
+    if (next < 0) return
+    event.preventDefault()
+    const option = options[next]
+    onChange(option.id)
+    document.getElementById(`${baseId}-tab-${option.id}`)?.focus()
+  }
   return (
     <>
       <div className={styles.pills} role="tablist" aria-label="Options">
-        {options.map((option) => (
-          <button key={option.id} type="button" role="tab" aria-selected={option.id === value} className={mergeClasses(styles.pill, option.id === value && styles.pillOn)} onClick={() => onChange(option.id)}>
+        {options.map((option, index) => (
+          <button
+            key={option.id}
+            id={`${baseId}-tab-${option.id}`}
+            type="button"
+            role="tab"
+            aria-selected={option.id === value}
+            aria-controls={`${baseId}-panel`}
+            tabIndex={option.id === value ? 0 : -1}
+            className={mergeClasses(styles.pill, option.id === value && styles.pillOn)}
+            onClick={() => onChange(option.id)}
+            onKeyDown={(event) => onKeyDown(event, index)}
+          >
             {option.label}
           </button>
         ))}
       </div>
-      <Card hero padded>
+      <Card hero padded id={`${baseId}-panel`} role="tabpanel" aria-labelledby={`${baseId}-tab-${value}`}>
         <div className={styles.cardContent}>{children}</div>
       </Card>
     </>
@@ -179,10 +213,10 @@ export function Centered({ children }: { children: React.ReactNode }): React.JSX
   return <div className={styles.centered}>{children}</div>
 }
 
-export function Muted({ children }: { children: React.ReactNode }): React.JSX.Element {
+export function Muted({ children, align = 'center' }: { children: React.ReactNode; align?: 'left' | 'center' }): React.JSX.Element {
   const styles = useStyles()
   return (
-    <Text className={styles.muted} size={300}>
+    <Text className={mergeClasses(styles.muted, align === 'left' && styles.mutedLeft)} size={300}>
       {children}
     </Text>
   )

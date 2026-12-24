@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Button,
+  Divider,
   Field,
   Input,
   makeStyles,
@@ -20,7 +21,7 @@ import {
   ArrowUp20Regular,
   Delete20Regular,
   DocumentAdd20Regular,
-  DocumentPdf20Regular,
+  DocumentText48Regular,
   Grid20Regular,
   TextBulletListLtr20Regular
 } from '@fluentui/react-icons'
@@ -45,10 +46,11 @@ interface Entry {
 }
 
 const useStyles = makeStyles({
-  empty: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', minHeight: '100%', gap: tokens.spacingVerticalL, padding: `${tokens.spacingVerticalXXXL} ${tokens.spacingHorizontalXXL}`, textAlign: 'center' },
-  emptyIcon: { width: '96px', height: '96px', color: tokens.colorNeutralForeground3 },
+  empty: { flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', gap: tokens.spacingVerticalL, padding: `${tokens.spacingVerticalXXXL} ${tokens.spacingHorizontalXXL}`, textAlign: 'center' },
+  emptyIcon: { width: '56px', height: '56px', color: tokens.colorNeutralForeground3 },
   buttons: { display: 'flex', gap: tokens.spacingHorizontalS },
-  body: { padding: tokens.spacingHorizontalXXL, maxWidth: '1100px', margin: '0 auto' },
+  toolbarDivider: { flexGrow: 0, height: '20px', margin: `0 ${tokens.spacingHorizontalXS}` },
+  body: { padding: tokens.spacingHorizontalXXL, maxWidth: '1100px', width: '100%', boxSizing: 'border-box', margin: '0 auto' },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: tokens.spacingHorizontalL },
   card: {
     display: 'flex',
@@ -73,7 +75,7 @@ const useStyles = makeStyles({
     textAlign: 'left',
     cursor: 'pointer'
   },
-  cardIcon: { alignSelf: 'center', width: '64px', height: '64px', color: tokens.colorPaletteRedForeground1 },
+  cardIcon: { alignSelf: 'center', width: '48px', height: '48px', color: tokens.colorNeutralForeground3 },
   selected: { outline: `2px solid ${tokens.colorBrandStroke1}`, outlineOffset: '-1px' },
   list: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
   row: {
@@ -229,12 +231,14 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
       <Tooltip content="Remove the selected file" relationship="label">
         <Button appearance="subtle" icon={<Delete20Regular />} disabled={working || selectedIndex < 0} aria-label="Remove the selected file" onClick={remove} />
       </Tooltip>
+      <Divider vertical className={styles.toolbarDivider} />
       <Tooltip content="Grid view" relationship="label">
-        <Button appearance={mode === 'grid' ? 'secondary' : 'subtle'} icon={<Grid20Regular />} aria-pressed={mode === 'grid'} onClick={() => setMode('grid')} />
+        <Button appearance={mode === 'grid' ? 'primary' : 'subtle'} icon={<Grid20Regular />} aria-label="Grid view" aria-pressed={mode === 'grid'} onClick={() => setMode('grid')} />
       </Tooltip>
       <Tooltip content="List view" relationship="label">
-        <Button appearance={mode === 'list' ? 'secondary' : 'subtle'} icon={<TextBulletListLtr20Regular />} aria-pressed={mode === 'list'} onClick={() => setMode('list')} />
+        <Button appearance={mode === 'list' ? 'primary' : 'subtle'} icon={<TextBulletListLtr20Regular />} aria-label="List view" aria-pressed={mode === 'list'} onClick={() => setMode('list')} />
       </Tooltip>
+      <Divider vertical className={styles.toolbarDivider} />
       <Button appearance="subtle" icon={<ArrowUp20Regular />} disabled={working || selectedIndex <= 0} onClick={() => move(-1)}>
         Move up
       </Button>
@@ -310,7 +314,7 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
     >
       {entries.length === 0 ? (
         <div className={styles.empty}>
-          <DocumentPdf20Regular className={styles.emptyIcon} />
+          <DocumentText48Regular className={styles.emptyIcon} />
           <Text size={400}>
             Add the PDFs you want to combine.
             <br />
@@ -352,7 +356,7 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
               {entries.map((entry, i) => (
                 <div key={entry.id} className={mergeClasses(styles.card, entry.id === selected && styles.selected)} onClick={() => setSelected(entry.id)}>
                   <button type="button" className={styles.cardPick} aria-pressed={entry.id === selected} aria-label={`Select ${entry.name}`} onClick={() => setSelected(entry.id)}>
-                    <DocumentPdf20Regular className={styles.cardIcon} />
+                    <DocumentText48Regular className={styles.cardIcon} />
                     <Text weight="semibold" className={styles.name} title={entry.name}>
                       {i + 1}. {entry.name}
                     </Text>
@@ -368,7 +372,7 @@ export function CombineWizard({ tabId }: { tabId: string }): React.JSX.Element {
           )}
           <div className={styles.summary}>
             {working && <ProgressRow label="Combining the files…" />}
-            <Muted>{allReady ? `The combined document will have ${total} pages. It opens in a new tab.` : entries.length < 2 ? 'Add at least two files.' : 'Fix the files marked above to continue.'}</Muted>
+            <Muted align="left">{allReady ? `The combined document will have ${total} ${total === 1 ? 'page' : 'pages'}. It opens in a new tab.` : entries.length < 2 ? 'Add at least two files.' : 'Fix the files marked above to continue.'}</Muted>
           </div>
         </div>
       )}

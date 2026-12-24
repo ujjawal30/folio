@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, makeStyles, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Spinner, Text, tokens, Tooltip } from '@fluentui/react-components'
-import { ArrowSwap20Regular, MoreHorizontal20Regular } from '@fluentui/react-icons'
+import { ArrowSwap20Regular, Dismiss16Regular, MoreHorizontal20Regular } from '@fluentui/react-icons'
 import { getEngine } from '../../engine/pdfiumEngine'
 import { openFiles } from '../../store/actions'
 import { openBytes } from '../../store/documents'
@@ -20,10 +20,11 @@ interface Chosen {
 }
 
 const useStyles = makeStyles({
-  row: { display: 'flex', justifyContent: 'center', alignItems: 'flex-start', gap: tokens.spacingHorizontalXXL },
-  side: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalM, width: '200px' },
-  buttons: { display: 'flex', gap: tokens.spacingHorizontalXS },
-  swap: { alignSelf: 'center', marginTop: '70px' },
+  row: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: tokens.spacingHorizontalXXL },
+  side: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalM, width: '240px' },
+  fileName: { maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  buttons: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
+  swap: { alignSelf: 'center' },
   after: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalL, padding: `${tokens.spacingVerticalXXL} 0 ${tokens.spacingVerticalXXXL}` }
 })
 
@@ -126,14 +127,23 @@ export function CompareWizard({ tabId }: { tabId: string }): React.JSX.Element {
         onDropPaths={(paths) => void dropFiles(slot, paths)}
         label={`Choose the ${label.toLowerCase()}`}
       />
-      <Muted>{file ? file.name : 'No file chosen'}</Muted>
+      <span className={styles.fileName} title={file?.name}>
+        <Muted>{file ? file.name : 'No file chosen'}</Muted>
+      </span>
       <div className={styles.buttons}>
         <Button size="small" appearance="outline" disabled={working} onClick={() => void fromDisk(set)}>
-          Choose file
+          Choose a file
         </Button>
+        {file && (
+          <Tooltip content={`Clear ${label.toLowerCase()}`} relationship="label">
+            <Button size="small" appearance="subtle" disabled={working} icon={<Dismiss16Regular />} aria-label={`Clear ${label.toLowerCase()}`} onClick={() => set(null)} />
+          </Tooltip>
+        )}
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Button size="small" appearance="outline" disabled={working} icon={<MoreHorizontal20Regular />} aria-label={`More ways to choose the ${label.toLowerCase()}`} />
+            <Tooltip content={`More ways to choose the ${label.toLowerCase()}`} relationship="label">
+              <Button size="small" appearance="outline" disabled={working} icon={<MoreHorizontal20Regular />} aria-label={`More ways to choose the ${label.toLowerCase()}`} />
+            </Tooltip>
           </MenuTrigger>
           <MenuPopover>
             <MenuList>

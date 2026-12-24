@@ -2,13 +2,11 @@ import { useState } from 'react'
 import { Button, makeStyles, mergeClasses, ProgressBar, Text, tokens } from '@fluentui/react-components'
 import { ArrowDownload24Regular, Document20Regular, FolderOpen20Regular } from '@fluentui/react-icons'
 import type { OpenedFile, RecentFile } from '@shared/ipc'
-import { toolById } from '@shared/tools'
 import { formatOpened } from '../home/format'
 import { useWorkspace } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
 import { motion, radius } from '../theme/tokens'
 import { Eyebrow, IconTile } from '../ui/index'
-import { ToolIcon } from './toolIcons'
 import { isExternalFileDrag } from '../shell/fileDrag'
 
 /**
@@ -124,31 +122,6 @@ const useStyles = makeStyles({
   recentText: { display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 },
   progress: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS, width: '100%' }
 })
-
-/** What the task is: its icon in the tool's colour, its name and a line saying what it does. */
-export function TaskHeader({ toolId, title, description }: { toolId?: string; title: string; description?: string }): React.JSX.Element {
-  const styles = useStyles()
-  const tool = toolId ? toolById(toolId) : undefined
-  return (
-    <div className={styles.header}>
-      {tool && (
-        <IconTile color={tool.accent} size={40}>
-          <ToolIcon id={tool.id} />
-        </IconTile>
-      )}
-      <div className={styles.headerText}>
-        <Text weight="semibold" size={500} className={styles.oneLine}>
-          {title}
-        </Text>
-        {(description ?? tool?.description) && (
-          <Text size={200} className={mergeClasses(styles.oneLine, styles.muted)}>
-            {description ?? tool?.description}
-          </Text>
-        )}
-      </div>
-    </div>
-  )
-}
 
 /**
  * The large target for the file a task works on: drop a PDF on it, or Browse. `children` sits under the buttons (the

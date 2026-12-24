@@ -348,6 +348,32 @@ function registerIpc(): void {
   ipcMain.handle(IPC.converters, () => detectConverters())
   ipcMain.on(IPC.convertCancel, () => cancelConvert())
 
+  ipcMain.handle(IPC.dropSources, async (_event, paths: unknown) => {
+    const files: SourceFile[] = []
+    const pdfs: string[] = []
+    const unsupported: string[] = []
+    for (const candidate of Array.isArray(paths) ? paths : []) {
+      if (typeof candidate !== 'string' || !isAbsolute(candidate)) continue
+      try {
+        if (!(await stat(candidate)).isFile()) continue
+      } catch {
+        continue
+      }
+      if (extname(candidate).toLowerCase() === '.pdf') {
+        pdfs.push(basename(candidate))
+        continue
+      }
+      const source = describeSource(candidate)
+      if (source) {
+        sourcePaths.add(source.path)
+        files.push(source)
+      } else {
+        unsupported.push(basename(candidate))
+      }
+    }
+    return { files, pdfs, unsupported }
+  })
+
   ipcMain.handle(IPC.pdfToWord, (_event, pdf: unknown) => {
     if (!(pdf instanceof Uint8Array)) return { error: 'Something went wrong with that request. Try again.' }
     return pdfToWord(pdf)

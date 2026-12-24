@@ -29,6 +29,7 @@ export const IPC = {
   convertToPdf: 'create:convert',
   converters: 'create:converters',
   convertCancel: 'create:cancel',
+  dropSources: 'create:drop',
   testAllowSources: 'create:test-allow',
   pdfToWord: 'export:word',
   exportFile: 'export:file',
@@ -421,6 +422,8 @@ export interface FolioApi {
   cancelConvert(): void
   /** Test harness only: allows these paths to be converted without the file dialog. */
   testAllowSources(paths: string[]): Promise<SourceFile[]>
+  /** Validates dropped files for Create/Convert to PDF and allows those source paths to be converted. */
+  dropSources(paths: string[]): Promise<{ files: SourceFile[]; pdfs: string[]; unsupported: string[] }>
   /** Uses Microsoft Word to turn PDF bytes into a Word document. */
   pdfToWord(pdf: Uint8Array): Promise<ConvertResult>
   /** Saves a made file (docx, xlsx, pptx, txt, html) under a name picked in a Save As dialog. */

@@ -1,84 +1,113 @@
 import { useState } from 'react'
-import { Button, makeStyles, mergeClasses, Text, tokens } from '@fluentui/react-components'
-import { DocumentText48Regular, ScanCamera48Regular } from '@fluentui/react-icons'
+import { Button, makeStyles, MessageBar, MessageBarBody, Spinner, tokens, Tooltip } from '@fluentui/react-components'
+import { Dismiss16Regular, ScanCamera48Regular } from '@fluentui/react-icons'
 import type { OpenedFile } from '@shared/ipc'
 import { openFiles } from '../../store/actions'
-import { readPaths } from '../TaskKit'
-import { openRecognizeDialog, openScanDialog } from '../../store/scan'
+import { openCreateDialog } from '../../store/convert'
+import { openRecognizeDialog } from '../../store/scan'
 import { useWorkspace } from '../../store/workspace'
-import { surfaces } from '../../theme/surfaces'
-import { WizardHeading, WizardPage } from './WizardKit'
+import { Card } from '../../ui/index'
+import { readPaths } from '../TaskKit'
+import { FileTile, Muted, WizardHeading, WizardPage } from './WizardKit'
 
 const useStyles = makeStyles({
-  tiles: { display: 'flex', justifyContent: 'center', gap: tokens.spacingHorizontalXXXL },
-  choice: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalM, width: '190px' },
-  tile: {
-    display: 'grid',
-    placeItems: 'center',
-    width: '168px',
-    height: '218px',
-    border: `1px solid ${surfaces.stroke}`,
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground3,
-    color: tokens.colorNeutralForeground3,
-    cursor: 'pointer',
-    ':hover': { outline: `1px solid ${tokens.colorBrandStroke1}` }
-  },
-  chosen: { outline: `2px solid ${tokens.colorBrandStroke1}` },
-  after: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalL, padding: `${tokens.spacingVerticalXXL} 0 ${tokens.spacingVerticalXXXL}` }
+  card: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXL, marginBottom: tokens.spacingVerticalXXXL },
+  tiles: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: tokens.spacingHorizontalXXL },
+  choice: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalM, width: '240px' },
+  fileRow: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: tokens.spacingHorizontalXS, maxWidth: '100%' },
+  fileName: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  after: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalM, paddingTop: tokens.spacingVerticalS }
 })
 
 /** Scan & OCR: choose a file (or scan a document), then recognize its text. */
 export function ScanWizard({ tabId }: { tabId: string }): React.JSX.Element {
   const styles = useStyles()
   const [file, setFile] = useState<OpenedFile | null>(null)
+  const [working, setWorking] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const choose = async (): Promise<void> => {
     const files = await window.api.openFileDialog()
-    if (files[0]) setFile(files[0])
+    if (files[0]) {
+      setError(null)
+      setFile(files[0])
+    }
   }
 
   const dropFile = async (paths: string[]): Promise<void> => {
+    if (working) return
     const files = await readPaths(paths)
-    if (files[0]) setFile(files[0])
+    if (files[0]) {
+      setError(null)
+      setFile(files[0])
+    }
   }
 
   const start = async (): Promise<void> => {
-    if (!file) return
-    const before = Object.keys(useWorkspace.getState().documents)
-    await openFiles([file])
-    const state = useWorkspace.getState()
-    const opened = state.activeTabId
-    if (!before.includes(opened) && state.documents[opened]) {
-      openRecognizeDialog(opened)
-      state.closeTab(tabId)
+    if (!file || working) return
+    setError(null)
+    setWorking(true)
+    try {
+      await openFiles([file])
+      const state = useWorkspace.getState()
+      const opened = state.activeTabId
+      if (opened !== tabId && state.documents[opened]) {
+        openRecognizeDialog(opened)
+        state.closeTab(tabId)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setWorking(false)
     }
   }
 
   return (
     <WizardPage tabId={tabId} title="Scan and recognize text" onDropPaths={(paths) => void dropFile(paths)}>
       <WizardHeading>Choose a file or scan a document to make its text searchable</WizardHeading>
-      <div className={styles.tiles}>
-        <div className={styles.choice}>
-          <button type="button" className={mergeClasses(styles.tile, !!file && styles.chosen)} aria-label="Choose a file" onClick={() => void choose()}>
-            <DocumentText48Regular />
-          </button>
-          <Text weight="semibold" align="center">
-            {file ? file.name : 'Choose a file'}
-          </Text>
+      <Card hero padded className={styles.card}>
+        <div className={styles.tiles}>
+          <div className={styles.choice}>
+            <FileTile
+              disabled={working}
+              onClick={() => void choose()}
+              onDropPaths={(paths) => void dropFile(paths)}
+              label="Choose a file"
+            />
+            <div className={styles.fileRow}>
+              <span className={styles.fileName} title={file?.name}>
+                <Muted>{file ? file.name : 'No file chosen'}</Muted>
+              </span>
+              {file && (
+                <Tooltip content="Clear chosen file" relationship="label">
+                  <Button size="small" appearance="subtle" disabled={working} icon={<Dismiss16Regular />} aria-label="Clear chosen file" onClick={() => setFile(null)} />
+                </Tooltip>
+              )}
+            </div>
+          </div>
+          <div className={styles.choice}>
+            <FileTile
+              disabled={working}
+              icon={<ScanCamera48Regular />}
+              onClick={() => openCreateDialog('scanner')}
+              label="Scan a document"
+              actionLabel="Scan a document"
+            />
+            <Muted>Use your Windows scanner</Muted>
+          </div>
         </div>
-        <div className={styles.choice}>
-          <button type="button" className={styles.tile} aria-label="Scan a document" onClick={openScanDialog}>
-            <ScanCamera48Regular />
-          </button>
-          <Text weight="semibold">Scan a document</Text>
+        <div className={styles.after}>
+          {error && (
+            <MessageBar intent="error">
+              <MessageBarBody>{error}</MessageBarBody>
+            </MessageBar>
+          )}
+          <Muted>Folio adds recognized words as an invisible layer so you can search and copy text.</Muted>
+          <Button appearance="primary" size="large" disabled={!file || working} icon={working ? <Spinner size="tiny" /> : undefined} onClick={() => void start()}>
+            Recognize text
+          </Button>
         </div>
-      </div>
-      <div className={styles.after}>
-        <Button appearance="primary" size="large" disabled={!file} onClick={() => void start()}>
-          Recognize text
-        </Button>
-      </div>
+      </Card>
     </WizardPage>
   )
 }

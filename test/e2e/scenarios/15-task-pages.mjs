@@ -135,11 +135,24 @@ export default {
     const combined = await state()
     check('Combine makes a new document with all five pages', combined.pages === 5, JSON.stringify(combined))
 
-    // Compare and Scan wait for their files.
+    // Compare and Scan wait for their files (and Compare pre-seeds when launched from an open document).
     await app.run(() => window.__studio.workspace.getState().showHome())
     await open('compare')
     check('Compare waits until both files are chosen', (await buttonState('Compare')) === 'disabled')
     await closePage()
+    const seededTab = await openDoc(copy('compare-seed.pdf', pdfs.notes))
+    await open('compare')
+    const compareText = await app.run((s) => document.querySelector(`${s} [data-frame="task-page"]`).textContent, layer)
+    check('Compare pre-seeds the open document as Old file', /compare-seed\.pdf/.test(compareText), compareText.slice(0, 200))
+    await closePage()
+    await app.run((id) => window.__studio.actions.closeTab(id), seededTab)
+
+    await app.run(() => window.__studio.workspace.getState().showHome())
+    await open('convert-to-pdf')
+    const convertText = await app.run((s) => document.querySelector(`${s} [data-frame="task-page"]`).textContent, layer)
+    check('Convert to PDF has its own distinct wizard heading', /Convert files to PDF/.test(convertText), convertText.slice(0, 200))
+    await closePage()
+
     await app.run(() => window.__studio.workspace.getState().showHome())
     await open('scan-ocr')
     check('Scan & OCR waits until a file is chosen', (await buttonState('Recognize text')) === 'disabled')

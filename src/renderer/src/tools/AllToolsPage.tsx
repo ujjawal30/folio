@@ -5,13 +5,11 @@ import { TOOL_CATEGORIES, visibleTools, type ToolCategory } from '@shared/tools'
 import { startTool } from '../store/actions'
 import { useQuickActions } from '../store/quickActions'
 import { useWorkspace } from '../store/workspace'
-import { surfaces } from '../theme/surfaces'
+import { Card, IconTile, SectionHeader } from '../ui/index'
 import { ToolIcon } from './toolIcons'
 
 const useStyles = makeStyles({
   section: { marginTop: tokens.spacingVerticalXXXL, ':first-child': { marginTop: 0 } },
-  heading: { display: 'flex', alignItems: 'baseline', gap: tokens.spacingHorizontalS, margin: `0 0 ${tokens.spacingVerticalM}` },
-  count: { color: tokens.colorNeutralForeground3 },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: tokens.spacingHorizontalM },
   // One tool: its coloured icon, its name and what it does. The whole card opens the tool; the menu holds the extras.
   card: {
@@ -21,22 +19,8 @@ const useStyles = makeStyles({
     gap: tokens.spacingHorizontalM,
     padding: tokens.spacingHorizontalL,
     borderRadius: tokens.borderRadiusXLarge,
-    backgroundColor: surfaces.card,
-    border: `1px solid ${surfaces.stroke}`,
-    cursor: 'pointer',
-    ':hover': { backgroundColor: surfaces.hover },
-    ':active': { backgroundColor: surfaces.pressed },
     ':hover .tool-card-menu': { opacity: 1 },
     ':focus-within .tool-card-menu': { opacity: 1 }
-  },
-  icon: {
-    flexShrink: 0,
-    display: 'grid',
-    placeItems: 'center',
-    width: '44px',
-    height: '44px',
-    borderRadius: tokens.borderRadiusLarge,
-    '& svg': { width: '26px', height: '26px' }
   },
   text: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXXS, minWidth: 0, flex: 1, paddingRight: tokens.spacingHorizontalS },
   title: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
@@ -74,18 +58,12 @@ export function AllToolsPage({ category, query }: { category?: ToolCategory; que
         return (
           <section key={group.id} className={styles.section} aria-label={group.title}>
             {/* A single group is already named by the page title above it. */}
-            {(needle !== '' || !category) && (
-              <Text className={styles.heading} as="h3" weight="semibold" size={500}>
-                {group.title}
-                <Text className={styles.count} size={200} weight="regular">
-                  {inGroup.length}
-                </Text>
-              </Text>
-            )}
+            {(needle !== '' || !category) && <SectionHeader title={group.title} count={inGroup.length} />}
             <div className={styles.grid}>
               {inGroup.map((tool) => (
-                <div
+                <Card
                   key={tool.id}
+                  interactive
                   className={styles.card}
                   role="button"
                   tabIndex={0}
@@ -93,9 +71,9 @@ export function AllToolsPage({ category, query }: { category?: ToolCategory; que
                   onClick={() => void startTool(tool.id)}
                   onKeyDown={activate(() => void startTool(tool.id))}
                 >
-                  <span className={styles.icon} style={{ color: tool.accent, backgroundColor: `color-mix(in srgb, ${tool.accent} 16%, transparent)` }}>
+                  <IconTile color={tool.accent} size={44}>
                     <ToolIcon id={tool.id} />
-                  </span>
+                  </IconTile>
                   <span className={styles.text}>
                     <Text className={styles.title} weight="semibold">
                       {tool.title}
@@ -123,7 +101,7 @@ export function AllToolsPage({ category, query }: { category?: ToolCategory; que
                       </MenuPopover>
                     </Menu>
                   </span>
-                </div>
+                </Card>
               ))}
             </div>
           </section>

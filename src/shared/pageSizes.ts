@@ -80,8 +80,8 @@ export type CustomUnit = 'in' | 'mm' | 'cm' | 'pt'
 
 export const CUSTOM_UNITS: { id: CustomUnit; label: string; points: number }[] = [
   { id: 'in', label: 'inches', points: 72 },
-  { id: 'mm', label: 'millimetres', points: 72 / 25.4 },
-  { id: 'cm', label: 'centimetres', points: 72 / 2.54 },
+  { id: 'mm', label: 'millimeters', points: 72 / 25.4 },
+  { id: 'cm', label: 'centimeters', points: 72 / 2.54 },
   { id: 'pt', label: 'points', points: 1 }
 ]
 

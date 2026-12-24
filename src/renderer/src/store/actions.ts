@@ -10,6 +10,7 @@ import { failWithSheet } from './errors'
 import { recordLock } from './recentLock'
 import { startCombine } from './pages'
 import { openCompressDialog } from './compress'
+import { startCompare } from './compare'
 import { openPdfaDialog } from './pdfa'
 import { checkSignatures, openSignDialog } from './signing'
 import { openExportDialog } from './export'
@@ -202,9 +203,11 @@ export function launchTool(toolId: string): void {
     else if (toolId === 'measure') enterMode(tabId, 'measure', 'measure-distance')
     return
   }
-  // Tools that start from a page of choices (Create a PDF, Compare...) open it in a tab; a few act on the open document instead.
-  if (tool.landing === 'wizard' && !(hasDocument && (toolId === 'combine' || toolId === 'prepare-form' || toolId === 'scan-ocr'))) {
-    openWizard(toolId)
+  // Tools that start from a page of choices (Create a PDF, Combine, Compare...) open in a tab; Prepare a form and Scan & OCR act on an open document directly.
+  if (tool.landing === 'wizard' && !(hasDocument && (toolId === 'prepare-form' || toolId === 'scan-ocr'))) {
+    if (toolId === 'combine') void startCombine(hasDocument ? tabId : undefined)
+    else if (toolId === 'compare') void startCompare(hasDocument ? tabId : undefined)
+    else openWizard(toolId)
     return
   }
   if (tool.requiresDoc && !hasDocument) {

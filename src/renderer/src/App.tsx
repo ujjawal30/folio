@@ -282,28 +282,41 @@ function useMotionSetting(): void {
 
 function useDropZone(): boolean {
   const [dragging, setDragging] = useState(false)
+  const [localDrop, setLocalDrop] = useState(false)
 
   useEffect(() => {
     let depth = 0
     const hasFiles = (event: DragEvent): boolean => isExternalFileDrag(event.dataTransfer)
+    const inLocalScope = (target: EventTarget | null): boolean =>
+      target instanceof Element && !!target.closest('[data-drop-scope="true"]')
+    const reset = (): void => {
+      depth = 0
+      setDragging(false)
+      setLocalDrop(false)
+    }
     const onEnter = (event: DragEvent): void => {
       if (!hasFiles(event)) return
       depth++
       setDragging(true)
+      setLocalDrop(inLocalScope(event.target))
     }
     const onLeave = (event: DragEvent): void => {
       if (!hasFiles(event)) return
       depth = Math.max(0, depth - 1)
-      if (depth === 0) setDragging(false)
+      if (depth === 0) {
+        setDragging(false)
+        setLocalDrop(false)
+      }
     }
     const onOver = (event: DragEvent): void => {
-      if (hasFiles(event)) event.preventDefault()
+      if (!hasFiles(event)) return
+      event.preventDefault()
+      setLocalDrop(inLocalScope(event.target))
     }
     const onDrop = (event: DragEvent): void => {
       if (!hasFiles(event)) return
       event.preventDefault()
-      depth = 0
-      setDragging(false)
+      reset()
       const paths = [...(event.dataTransfer?.files ?? [])]
         .map((file) => window.api.pathForFile(file))
         .filter((path) => path.toLowerCase().endsWith('.pdf'))
@@ -313,16 +326,19 @@ function useDropZone(): boolean {
     window.addEventListener('dragenter', onEnter)
     window.addEventListener('dragleave', onLeave)
     window.addEventListener('dragover', onOver)
+    // Capture-phase reset ensures a child drop target that calls stopPropagation() never leaves the overlay stuck.
+    window.addEventListener('drop', reset, true)
     window.addEventListener('drop', onDrop)
     return () => {
       window.removeEventListener('dragenter', onEnter)
       window.removeEventListener('dragleave', onLeave)
       window.removeEventListener('dragover', onOver)
+      window.removeEventListener('drop', reset, true)
       window.removeEventListener('drop', onDrop)
     }
   }, [])
 
-  return dragging
+  return dragging && !localDrop
 }
 
 export default function App(): React.JSX.Element {

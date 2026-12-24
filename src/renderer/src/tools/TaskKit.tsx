@@ -2,13 +2,11 @@ import { useState } from 'react'
 import { Button, makeStyles, mergeClasses, ProgressBar, Text, tokens } from '@fluentui/react-components'
 import { ArrowDownload24Regular, Document20Regular, FolderOpen20Regular } from '@fluentui/react-icons'
 import type { OpenedFile, RecentFile } from '@shared/ipc'
-import { toolById } from '@shared/tools'
 import { formatOpened } from '../home/format'
 import { useWorkspace } from '../store/workspace'
 import { surfaces } from '../theme/surfaces'
 import { motion, radius } from '../theme/tokens'
 import { Eyebrow, IconTile } from '../ui/index'
-import { ToolIcon } from './toolIcons'
 import { isExternalFileDrag } from '../shell/fileDrag'
 
 /**
@@ -28,30 +26,58 @@ export async function readPaths(paths: string[]): Promise<OpenedFile[]> {
   return files.filter((file): file is OpenedFile => !!file)
 }
 
+type DropHandlerProps = Pick<React.HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDragEnter' | 'onDragLeave' | 'onDrop'> & {
+  'data-drop-scope'?: 'true'
+}
+
 /**
- * Props that make an element take dropped PDF files. The drop stops there, so the window's own handler (which opens a
- * dropped file as a document) does not also act on it.
+ * Props that make an element accept dropped external files, stopping `drop` from bubbling to the window-level
+ * document opener and marking the element as a local drop scope.
  */
-export function dropProps(onPaths: (paths: string[]) => void, onActive?: (active: boolean) => void): Pick<React.HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDragEnter' | 'onDragLeave' | 'onDrop'> {
-  const hasFiles = (event: React.DragEvent): boolean => isExternalFileDrag(event.dataTransfer)
+export function fileDropProps(onFiles: (files: File[]) => void, onActive?: (active: boolean) => void, disabled?: boolean): DropHandlerProps {
+  const hasFiles = (event: React.DragEvent): boolean => !disabled && isExternalFileDrag(event.dataTransfer)
   return {
+    'data-drop-scope': 'true',
     onDragEnter: (event) => {
       if (hasFiles(event)) onActive?.(true)
     },
     onDragOver: (event) => {
       if (hasFiles(event)) event.preventDefault()
     },
-    onDragLeave: () => onActive?.(false),
+    onDragLeave: (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onActive?.(false)
+    },
     onDrop: (event) => {
       if (!hasFiles(event)) return
       event.preventDefault()
       event.stopPropagation()
       onActive?.(false)
-      const paths = droppedPaths(event)
-      if (paths.length > 0) onPaths(paths)
-      else useWorkspace.getState().notify('warning', 'Only PDF files can be used here.')
+      const files = [...(event.dataTransfer?.files ?? [])]
+      if (files.length > 0) onFiles(files)
     }
   }
+}
+
+/**
+ * Props that make an element take dropped PDF files. The drop stops there, so the window's own handler (which opens a
+ * dropped file as a document) does not also act on it.
+ */
+export function dropProps(onPaths: (paths: string[]) => void, onActive?: (active: boolean) => void, disabled?: boolean): DropHandlerProps {
+  return fileDropProps(
+    (files) => {
+      const paths = files.map((file) => window.api.pathForFile(file)).filter((path) => path.toLowerCase().endsWith('.pdf'))
+      if (paths.length > 0) {
+        onPaths(paths)
+        if (paths.length < files.length) {
+          useWorkspace.getState().notify('warning', 'Some files weren’t added. Only PDF files can be used here.')
+        }
+      } else {
+        useWorkspace.getState().notify('warning', 'Only PDF files can be used here.')
+      }
+    },
+    onActive,
+    disabled
+  )
 }
 
 const useStyles = makeStyles({
@@ -96,31 +122,6 @@ const useStyles = makeStyles({
   recentText: { display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 },
   progress: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS, width: '100%' }
 })
-
-/** What the task is: its icon in the tool's colour, its name and a line saying what it does. */
-export function TaskHeader({ toolId, title, description }: { toolId?: string; title: string; description?: string }): React.JSX.Element {
-  const styles = useStyles()
-  const tool = toolId ? toolById(toolId) : undefined
-  return (
-    <div className={styles.header}>
-      {tool && (
-        <IconTile color={tool.accent} size={40}>
-          <ToolIcon id={tool.id} />
-        </IconTile>
-      )}
-      <div className={styles.headerText}>
-        <Text weight="semibold" size={500} className={styles.oneLine}>
-          {title}
-        </Text>
-        {(description ?? tool?.description) && (
-          <Text size={200} className={mergeClasses(styles.oneLine, styles.muted)}>
-            {description ?? tool?.description}
-          </Text>
-        )}
-      </div>
-    </div>
-  )
-}
 
 /**
  * The large target for the file a task works on: drop a PDF on it, or Browse. `children` sits under the buttons (the

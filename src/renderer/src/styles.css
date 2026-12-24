@@ -353,46 +353,65 @@ svg {
   transform: scale(0.94);
 }
 
-/* Detached floating rotate button. */
+/* Detached floating rotate button: ring/scale live in ::before so the icon never shifts or shimmers. */
 .folio-sel-rotate {
   position: absolute;
   z-index: 27;
   box-sizing: border-box;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   padding: 0;
+  border: none;
   border-radius: 50%;
+  background: transparent;
   display: grid;
   place-items: center;
   pointer-events: auto;
   touch-action: none;
-  background-color: #ffffff;
   color: var(--colorBrandStroke1);
-  border: 1.5px solid color-mix(in srgb, var(--colorBrandStroke1) 46%, rgba(0, 0, 0, 0.14));
+  transition: color var(--folio-motion-fast) ease-out;
+}
+.folio-sel-rotate::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: 1.5px solid var(--colorBrandStroke1);
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.16),
-    0 0 0 0.5px rgba(0, 0, 0, 0.04);
+    0 1px 3px rgba(0, 0, 0, 0.16),
+    0 0 0 0.75px rgba(255, 255, 255, 0.92);
   transition:
     transform var(--folio-motion-fast) ease-out,
     background-color var(--folio-motion-fast) ease-out,
-    color var(--folio-motion-fast) ease-out,
     border-color var(--folio-motion-fast) ease-out,
     box-shadow var(--folio-motion-fast) ease-out;
 }
-.folio-sel-rotate:hover {
-  background-color: var(--colorBrandStroke1);
-  color: #ffffff;
-  border-color: var(--colorBrandStroke1);
-  transform: scale(1.08);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+.folio-sel-rotate:focus-visible {
+  outline: none;
 }
+.folio-sel-rotate:hover,
+.folio-sel-rotate:focus-visible,
 .folio-sel-rotate:active,
 .folio-sel-rotate[data-dragging='true'] {
-  background-color: var(--colorBrandStroke1);
   color: #ffffff;
+}
+.folio-sel-rotate:hover::before,
+.folio-sel-rotate:focus-visible::before,
+.folio-sel-rotate:active::before,
+.folio-sel-rotate[data-dragging='true']::before {
+  background-color: var(--colorBrandStroke1);
   border-color: var(--colorBrandStroke1);
-  transform: scale(0.96);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 3.5px var(--colorBrandStroke1),
+    0 3px 8px rgba(0, 0, 0, 0.22);
+}
+.folio-sel-rotate:active::before,
+.folio-sel-rotate[data-dragging='true']::before {
+  transform: scale(0.95);
 }
 
 /* Compact live angle readout pill shown beside the rotate button while turning. */
@@ -425,23 +444,36 @@ svg {
     box-shadow: inset 0 0 0 1px GrayText;
   }
   .folio-sel-handle::before,
-  .folio-sel-rotate {
+  .folio-sel-rotate::before {
     background-color: Canvas;
     border-color: Highlight;
-    color: Highlight;
     box-shadow: none;
+  }
+  .folio-sel-rotate {
+    color: Highlight;
   }
   .folio-sel-handle:hover::before,
   .folio-sel-handle:active::before,
   .folio-sel-handle[data-dragging='true']::before {
     background-color: Highlight;
     border-color: Highlight;
+    color: HighlightText;
     box-shadow: inset 0 0 0 2px Canvas;
   }
   .folio-sel-rotate:hover,
+  .folio-sel-rotate:focus-visible,
+  .folio-sel-rotate:active,
   .folio-sel-rotate[data-dragging='true'] {
-    background-color: Highlight;
-    border-color: Canvas;
     color: HighlightText;
+  }
+  .folio-sel-rotate:hover::before,
+  .folio-sel-rotate:focus-visible::before,
+  .folio-sel-rotate:active::before,
+  .folio-sel-rotate[data-dragging='true']::before {
+    background-color: Highlight;
+    border-color: Highlight;
+    box-shadow:
+      0 0 0 2px Canvas,
+      0 0 0 3.5px Highlight;
   }
 }

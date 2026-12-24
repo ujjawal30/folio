@@ -8,6 +8,7 @@ import { ProgressRow, readPaths } from '../TaskKit'
 import { compareWith, openCompareDialog } from '../../store/compare'
 import { takeIntent } from '../../store/wizards'
 import { useWorkspace } from '../../store/workspace'
+import { Card } from '../../ui/index'
 import { FileTile, Muted, WizardHeading, WizardPage } from './WizardKit'
 
 interface Chosen {
@@ -20,12 +21,13 @@ interface Chosen {
 }
 
 const useStyles = makeStyles({
+  card: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXL, marginBottom: tokens.spacingVerticalXXXL },
   row: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: tokens.spacingHorizontalXXL },
   side: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalM, width: '240px' },
   fileName: { maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   buttons: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
   swap: { alignSelf: 'center' },
-  after: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalL, padding: `${tokens.spacingVerticalXXL} 0 ${tokens.spacingVerticalXXXL}` }
+  after: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalM, paddingTop: tokens.spacingVerticalS }
 })
 
 /** Compare files: pick the old and the new file, then see what changed in the words. */
@@ -163,30 +165,32 @@ export function CompareWizard({ tabId }: { tabId: string }): React.JSX.Element {
   return (
     <WizardPage tabId={tabId} title="Compare files" onDropPaths={(paths) => void dropFiles('auto', paths)}>
       <WizardHeading>Choose the files to compare</WizardHeading>
-      <div className={styles.row}>
-        {side('old', 'Old file', oldFile, setOldFile)}
-        <Tooltip content="Swap the files" relationship="label">
-          <Button
-            className={styles.swap}
-            appearance="subtle"
-            icon={<ArrowSwap20Regular />}
-            aria-label="Swap the files"
-            disabled={working || (!oldFile && !newFile)}
-            onClick={() => {
-              setOldFile(newFile)
-              setNewFile(oldFile)
-            }}
-          />
-        </Tooltip>
-        {side('new', 'New file', newFile, setNewFile)}
-      </div>
-      <div className={styles.after}>
-        {working && <ProgressRow label="Comparing text…" />}
-        <Muted>Folio compares the text of both files in reading order. Images and layout aren’t compared.</Muted>
-        <Button appearance="primary" size="large" disabled={!oldFile || !newFile || working} icon={working ? <Spinner size="tiny" /> : undefined} onClick={() => void compare()}>
-          Compare
-        </Button>
-      </div>
+      <Card hero padded className={styles.card}>
+        <div className={styles.row}>
+          {side('old', 'Old file', oldFile, setOldFile)}
+          <Tooltip content="Swap the files" relationship="label">
+            <Button
+              className={styles.swap}
+              appearance="subtle"
+              icon={<ArrowSwap20Regular />}
+              aria-label="Swap the files"
+              disabled={working || (!oldFile && !newFile)}
+              onClick={() => {
+                setOldFile(newFile)
+                setNewFile(oldFile)
+              }}
+            />
+          </Tooltip>
+          {side('new', 'New file', newFile, setNewFile)}
+        </div>
+        <div className={styles.after}>
+          {working && <ProgressRow label="Comparing text…" />}
+          <Muted>Folio compares the text of both files in reading order. Images and layout aren’t compared.</Muted>
+          <Button appearance="primary" size="large" disabled={!oldFile || !newFile || working} icon={working ? <Spinner size="tiny" /> : undefined} onClick={() => void compare()}>
+            Compare
+          </Button>
+        </div>
+      </Card>
     </WizardPage>
   )
 }

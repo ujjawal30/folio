@@ -165,6 +165,7 @@ export function FileTile({
   icon,
   onClick,
   label,
+  actionLabel,
   disabled,
   onDropPaths,
   onDropFiles
@@ -172,6 +173,7 @@ export function FileTile({
   icon?: React.ReactElement
   onClick?: () => void
   label?: string
+  actionLabel?: string
   disabled?: boolean
   /** PDF files dropped on the tile. */
   onDropPaths?: (paths: string[]) => void
@@ -203,7 +205,7 @@ export function FileTile({
       {...drop}
     >
       {icon ?? <DocumentText48Regular />}
-      <span>{hasDrop ? 'Choose a file or drop one here' : 'Choose a file'}</span>
+      <span>{actionLabel ?? (hasDrop ? 'Choose a file or drop one here' : 'Choose a file')}</span>
     </button>
   )
 }

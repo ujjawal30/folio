@@ -25,7 +25,7 @@ export const surfaces = {
   statusBar: tokens.colorNeutralBackground3,
   reading: tokens.colorNeutralBackground5,
   // Banners: a tinted fill and the colour of its icon and edge, by intent.
-  // Neutral, not tinted with the accent: with an orange accent a tinted notice would look like an error.
+  // Neutral rather than accent-tinted so info notices stay calm even with a warm Windows accent.
   bannerInfo: tokens.colorNeutralBackground3,
   bannerInfoEdge: tokens.colorBrandForeground1,
   bannerSuccess: tokens.colorStatusSuccessBackground1,
@@ -39,6 +39,29 @@ export const surfaces = {
   hover: tokens.colorSubtleBackgroundHover,
   pressed: tokens.colorSubtleBackgroundPressed,
   selected: tokens.colorSubtleBackgroundSelected
+} as const
+
+/**
+ * Semantic accent design tokens, backed by Fluent's active brand ramp (`tokens.colorBrand*`).
+ * `FluentProvider` rebuilds that ramp whenever light/dark mode, `accentSource` ('folio' | 'system'),
+ * or the Windows personalization accent changes.
+ */
+export const accent = {
+  fill: tokens.colorBrandBackground,
+  fillHover: tokens.colorBrandBackgroundHover,
+  fillPressed: tokens.colorBrandBackgroundPressed,
+  foreground: tokens.colorBrandForeground1,
+  foregroundLink: tokens.colorBrandForegroundLink,
+  onFill: tokens.colorNeutralForegroundOnBrand,
+  stroke: tokens.colorBrandStroke1,
+  tint: tokens.colorBrandBackground2,
+  focusRing: 'color-mix(in srgb, var(--colorBrandStroke1) 35%, transparent)',
+  selectionBg: 'color-mix(in srgb, var(--colorBrandBackground) 32%, transparent)',
+  // Paper-safe mixes against white so overlays on PDF pages stay legible in both light and dark modes.
+  fieldBg: 'color-mix(in srgb, var(--colorBrandBackground) 14%, #ffffff)',
+  fieldBorder: 'color-mix(in srgb, var(--colorBrandBackground) 44%, #ffffff)',
+  fieldToggle: 'color-mix(in srgb, var(--colorBrandBackground) 22%, transparent)',
+  fieldToggleHover: 'color-mix(in srgb, var(--colorBrandBackground) 38%, transparent)'
 } as const
 
 /** Heights and widths of the shell, in CSS pixels (measured from the Acrobat screens at 100% scale, then tuned). */

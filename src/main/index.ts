@@ -36,6 +36,7 @@ import {
   type SourceFile,
   type UpdateStatus
 } from '@shared/ipc'
+import { FOLIO_ACCENT } from '@shared/brand'
 import { createCertificate, inspectCertificate, signPdf, verifySignatures } from './signing'
 import { TrustStore, certificatesInFile } from './trust/store'
 import type { TrustContext } from './trust/validate'
@@ -118,7 +119,7 @@ function accentColor(): string {
   try {
     return `#${systemPreferences.getAccentColor().slice(0, 6)}`
   } catch {
-    return '#0078d4'
+    return FOLIO_ACCENT
   }
 }
 

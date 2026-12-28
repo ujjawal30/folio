@@ -37,7 +37,7 @@ export default {
     await choose(themeRadio, 'themeSource', before.themeSource)
     check('choosing the original theme again restores it', true)
 
-    // Accent: the fourth radio is Folio orange, the fifth is the Windows accent.
+    // Accent: the fourth radio is Folio Azure, the fifth is the Windows accent.
     await choose(4, 'accentSource', 'system')
     check('choosing the Windows accent is saved', true)
     await choose(before.accentSource === 'system' ? 4 : 3, 'accentSource', before.accentSource)

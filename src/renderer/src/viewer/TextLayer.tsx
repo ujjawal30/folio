@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { makeStyles } from '@fluentui/react-components'
 import { getEngine } from '../engine/pdfiumEngine'
+import { accent } from '../theme/surfaces'
 import { contentVersion, usePageContentVersion } from '../store/pageContent'
 import type { TextLine } from '../engine/types'
 
@@ -11,7 +12,7 @@ const useStyles = makeStyles({
     overflow: 'hidden',
     cursor: 'default',
     userSelect: 'text',
-    '::selection': { backgroundColor: 'rgba(0, 103, 192, 0.35)' }
+    '::selection': { backgroundColor: accent.selectionBg }
   },
   line: {
     position: 'absolute',
@@ -19,7 +20,7 @@ const useStyles = makeStyles({
     cursor: 'text',
     color: 'transparent',
     transformOrigin: '0 0',
-    '::selection': { backgroundColor: 'rgba(0, 103, 192, 0.35)', color: 'transparent' }
+    '::selection': { backgroundColor: accent.selectionBg, color: 'transparent' }
   }
 })
 

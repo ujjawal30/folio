@@ -25,7 +25,7 @@ export function useAppearanceSync(): void {
   }, [])
 }
 
-/** The colour the app is accented with: Folio orange, or the Windows accent colour when the user chose that. */
+/** The colour the app is accented with: Folio Azure, or the Windows accent colour when the user chose that. */
 export const accentOf = (appearance: Appearance): string => (appearance.accentSource === 'system' ? appearance.accent : FOLIO_ACCENT)
 
 /** The Fluent theme for the current appearance: light or dark, with the chosen accent colour as the brand. */

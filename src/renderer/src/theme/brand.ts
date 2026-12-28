@@ -1,4 +1,5 @@
 import type { BrandVariants } from '@fluentui/react-components'
+export { FOLIO_ACCENT, FOLIO_ACCENT_NAME } from '@shared/brand'
 
 function hexToHsl(hex: string): [number, number, number] {
   const value = Number.parseInt(hex.replace('#', ''), 16)
@@ -25,19 +26,10 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${channel(0)}${channel(8)}${channel(4)}`
 }
 
-/** Fluent's default brand blue, used only for the instant before the main process reports the appearance. */
-export const DEFAULT_ACCENT = '#0f6cbd'
-
 /**
- * Folio orange, taken from the app icon: its page runs from red (about 355 degrees) to orange (about 28), so the
- * brand sits near the middle at 10 degrees, kept deep enough that white text on a button stays readable.
- */
-export const FOLIO_ACCENT = '#e4441a'
-
-/**
- * A 16-step brand ramp (10 darkest to 160 lightest) built around the Windows accent colour. Fluent uses
- * step 80 as the brand colour in light themes and 100 in dark ones, so the accent sits at 80 and the
- * steps above it get lighter.
+ * A 16-step brand ramp (10 darkest to 160 lightest) built around the active accent colour (Folio Azure
+ * or the Windows personalization accent). Fluent uses step 80 as the brand colour in light themes and
+ * 100 in dark ones, so the accent sits at 80 and the steps above it get lighter.
  */
 export function brandRamp(accent: string): BrandVariants {
   const [h, s, l] = hexToHsl(accent)

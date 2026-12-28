@@ -27,7 +27,7 @@ import { requestCloseTab } from '../store/edits'
 import { useWorkspace } from '../store/workspace'
 import { TrustedCertificates } from '../shell/AdvancedDialogs'
 import { chooseAccentSource, chooseThemeSource, useAppearance } from '../theme/appearance'
-import { FOLIO_ACCENT } from '../theme/brand'
+import { FOLIO_ACCENT, FOLIO_ACCENT_NAME } from '../theme/brand'
 import { surfaces } from '../theme/surfaces'
 import { motion, radius, useDensity } from '../theme/tokens'
 import { PageHeader, Sheet } from '../ui/index'
@@ -179,7 +179,7 @@ function Appearance(): React.JSX.Element {
             label={
               <span className={styles.accent}>
                 <span className={styles.swatch} style={{ backgroundColor: FOLIO_ACCENT }} />
-                Folio orange
+                {FOLIO_ACCENT_NAME}
               </span>
             }
           />

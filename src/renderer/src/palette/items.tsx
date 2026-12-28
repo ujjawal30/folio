@@ -8,6 +8,7 @@ import { launchTool, openPaths, openSearch, runSearch } from '../store/actions'
 import { useSettings } from '../store/preferences'
 import { useWorkspace } from '../store/workspace'
 import { chooseAccentSource, chooseThemeSource, useAppearance } from '../theme/appearance'
+import { FOLIO_ACCENT_NAME } from '../theme/brand'
 import { useDensity } from '../theme/tokens'
 import { ToolIcon } from '../tools/toolIcons'
 import type { OutlineItem } from '../engine/types'
@@ -116,7 +117,7 @@ function settingChoices(): { key: string; title: string; current: boolean; run()
     { key: 'theme:system', title: 'Theme: match Windows', current: appearance.themeSource === 'system', run: () => void chooseThemeSource('system') },
     { key: 'theme:light', title: 'Theme: light', current: appearance.themeSource === 'light', run: () => void chooseThemeSource('light') },
     { key: 'theme:dark', title: 'Theme: dark', current: appearance.themeSource === 'dark', run: () => void chooseThemeSource('dark') },
-    { key: 'accent:folio', title: 'Accent color: Folio orange', current: appearance.accentSource === 'folio', run: () => void chooseAccentSource('folio') },
+    { key: 'accent:folio', title: `Accent color: ${FOLIO_ACCENT_NAME}`, current: appearance.accentSource === 'folio', run: () => void chooseAccentSource('folio') },
     { key: 'accent:system', title: 'Accent color: match Windows accent', current: appearance.accentSource === 'system', run: () => void chooseAccentSource('system') },
     { key: 'density:comfortable', title: 'Density: comfortable', current: density === 'comfortable', run: () => useDensity.getState().set('comfortable') },
     { key: 'density:compact', title: 'Density: compact', current: density === 'compact', run: () => useDensity.getState().set('compact') },

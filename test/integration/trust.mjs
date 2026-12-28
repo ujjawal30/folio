@@ -442,6 +442,33 @@ try {
   check('hints replace what the file text says', hinted.reason === 'Hinted reason' && hinted.location === 'Hinted place' && hinted.fieldName === 'Sig9', JSON.stringify([hinted.reason, hinted.location, hinted.fieldName]))
   const withPicture = await layered(layerText + '\n0 0 10 10 re f')
   check('appearance: a layer with other drawing is left as the file draws it', withPicture.length === 0, JSON.stringify(withPicture))
+
+  // 19. Detached CMS signatures without signedAttrs (RFC 5652 allows omitting them; e.g. Income Tax / e-Mudhra PDFs).
+  const noAttrPrepared = await lib.prepareSignature(blank, options, 'Alice Good')
+  const noAttrSigned = join(work, 'noattr.signed')
+  const noAttrSig = join(work, 'noattr.sig')
+  const noAttrChain = join(work, 'noattr.chain.pem')
+  writeFileSync(noAttrSigned, noAttrPrepared.signed)
+  writeFileSync(noAttrChain, readFileSync(interCert))
+  openssl(['cms', '-sign', '-binary', '-noattr', '-md', 'sha256', '-in', noAttrSigned, '-signer', good.cert, '-inkey', good.key, '-certfile', noAttrChain, '-outform', 'DER', '-out', noAttrSig])
+  const noAttrPdf = lib.embedSignature(noAttrPrepared, readFileSync(noAttrSig))
+  const noAttrCtx = context('g')
+  await noAttrCtx.store.add([derOf(rootCert)], 'user', '')
+  r = await first(noAttrPdf, noAttrCtx)
+  check('signature without signedAttrs verifies and is trusted', r.status === 'valid' && r.trust.state === 'trusted' && r.trust.revocation === 'good', JSON.stringify(r))
+  check('signature without signedAttrs falls back to /M for signing time', r.signedAt !== null && r.trust.timeFrom === 'signer-clock', JSON.stringify({ signedAt: r.signedAt, timeFrom: r.trust.timeFrom }))
+  const noAttrTampered = Uint8Array.from(noAttrPdf)
+  const noAttrAt = Buffer.from(noAttrTampered).toString('latin1').indexOf('/MediaBox')
+  noAttrTampered[noAttrAt + 1] = 0x6d
+  r = await first(noAttrTampered, noAttrCtx)
+  check('tampered signature without signedAttrs fails verification', r.status === 'invalid', `${r.status} ${r.message}`)
+
+  const ecNoAttrPrepared = await lib.prepareSignature(blank, options, 'Eve EC')
+  writeFileSync(join(work, 'ec-noattr.signed'), ecNoAttrPrepared.signed)
+  openssl(['cms', '-sign', '-binary', '-noattr', '-md', 'sha256', '-in', join(work, 'ec-noattr.signed'), '-signer', ecLeaf.cert, '-inkey', ecLeaf.key, '-certfile', join(ecInter, 'ca.crt'), '-outform', 'DER', '-out', join(work, 'ec-noattr.sig')])
+  const ecNoAttrPdf = lib.embedSignature(ecNoAttrPrepared, readFileSync(join(work, 'ec-noattr.sig')))
+  r = await first(ecNoAttrPdf, ecCtx)
+  check('ECDSA signature without signedAttrs verifies and is trusted', r.status === 'valid' && r.trust.state === 'trusted', `${r.status} ${r.trust.state} ${r.message}`)
 } finally {
   server.close()
   rmSync(work, { recursive: true, force: true })

@@ -420,18 +420,28 @@ export async function verifySignatures(pdf: Uint8Array, trust?: TrustContext, hi
       const hashName = HASHES[digestOid]
       if (!hashName) throw new Error('This signature uses a method Folio can’t check yet.')
       const attributesNode = signerInfo.find((part) => part.tagClass === ASN1.Class.CONTEXT_SPECIFIC && part.type === 0)
-      const encryptedDigest = signerInfo.filter((part) => part.type === ASN1.Type.OCTETSTRING).pop()
-      if (!attributesNode || !encryptedDigest) throw new Error('This signature is incomplete, so Folio can’t check it.')
+      const encryptedDigest = signerInfo.filter((part) => part.tagClass === ASN1.Class.UNIVERSAL && part.type === ASN1.Type.OCTETSTRING).pop()
+      if (!encryptedDigest) throw new Error('This signature is incomplete, so Folio can’t check it.')
 
-      // 1. The document: its hash must be the one the signer signed.
-      const digest = createHash(hashName).update(buffer.subarray(a, a + b)).update(buffer.subarray(c, c + d)).digest()
-      const attributes = attributesNode.value as forge.asn1.Asn1[]
-      const expected = attribute(attributes, forge.pki.oids['messageDigest'])?.value as string | undefined
-      const documentIntact = expected !== undefined && bin(expected).equals(digest)
+      // 1. The document and signature: signedAttrs is optional in CMS (RFC 5652); without it the signature
+      // covers the byte-range content directly.
+      const attributes = attributesNode ? (attributesNode.value as forge.asn1.Asn1[]) : []
+      let documentIntact: boolean
+      let signatureGenuine: boolean
+      if (attributesNode) {
+        // The document: its hash must be the one the signer signed.
+        const digest = createHash(hashName).update(buffer.subarray(a, a + b)).update(buffer.subarray(c, c + d)).digest()
+        const expected = attribute(attributes, forge.pki.oids['messageDigest'])?.value as string | undefined
+        documentIntact = expected !== undefined && bin(expected).equals(digest)
 
-      // 2. The signature: the signed attributes must verify with the signer's public key (RSA or ECDSA).
-      const set = ASN1.create(ASN1.Class.UNIVERSAL, ASN1.Type.SET, true, attributes)
-      const signatureGenuine = verifyRaw(hashName, signerCertificate.x509.publicKey, derOf(set), bin(encryptedDigest.value as string))
+        // The signature: the signed attributes must verify with the signer's public key (RSA or ECDSA).
+        const set = ASN1.create(ASN1.Class.UNIVERSAL, ASN1.Type.SET, true, attributes)
+        signatureGenuine = verifyRaw(hashName, signerCertificate.x509.publicKey, derOf(set), bin(encryptedDigest.value as string))
+      } else {
+        const signedContent = Buffer.concat([buffer.subarray(a, a + b), buffer.subarray(c, c + d)])
+        signatureGenuine = verifyRaw(hashName, signerCertificate.x509.publicKey, signedContent, bin(encryptedDigest.value as string))
+        documentIntact = signatureGenuine
+      }
 
       let signedAt: Date | null = null
       const signingTime = attribute(attributes, forge.pki.oids['signingTime'])

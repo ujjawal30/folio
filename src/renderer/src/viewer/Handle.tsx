@@ -7,7 +7,7 @@ export const HIT_SIZE = 26
 export const HANDLE_SIZE = HIT_SIZE
 
 /** Size and clearance of the detached floating rotate button. */
-export const ROTATE_SIZE = 28
+export const ROTATE_SIZE = 24
 export const ROTATE_GAP = 18
 
 export type HandleVariant = 'corner' | 'edge-x' | 'edge-y' | 'node'
@@ -168,8 +168,8 @@ export function RotateHandle({
         ...style
       }}
     >
-      <span style={{ display: 'grid', placeItems: 'center', width: 15, height: 15, ...upright }}>
-        <ArrowRotateClockwise16Regular style={{ width: 15, height: 15 }} />
+      <span style={{ display: 'grid', placeItems: 'center', width: 16, height: 16, ...upright }}>
+        <ArrowRotateClockwise16Regular style={{ width: 16, height: 16 }} />
       </span>
       {dragging && (
         <span

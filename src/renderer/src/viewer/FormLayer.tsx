@@ -16,12 +16,10 @@ import { getEngine } from '../engine/pdfiumEngine'
 import { useMarkup } from '../store/markup'
 import { useWorkspace } from '../store/workspace'
 import { showSignatureDetails, useSignatures as useSignatureChecks } from '../store/signing'
+import { accent } from '../theme/surfaces'
 import { SignatureOverlay, sameField, verdictOf, type SignatureVerdict } from './SignatureOverlay'
 import { pointMenu, useBlockPageScroll } from './pointMenu'
 import { signaturesOf, useSignatures, type SavedSignature } from './signatures'
-
-const FIELD_BACKGROUND = '#dbe9fa'
-const FIELD_BORDER = '#8fb3e3'
 
 const useStyles = makeStyles({
   field: {
@@ -31,18 +29,18 @@ const useStyles = makeStyles({
     padding: '0 3px',
     color: '#000000',
     fontFamily: 'Arial, "Segoe UI", sans-serif',
-    border: `1px solid ${FIELD_BORDER}`,
+    border: `1px solid ${accent.fieldBorder}`,
     borderRadius: '2px',
-    backgroundColor: FIELD_BACKGROUND,
+    backgroundColor: accent.fieldBg,
     outline: 'none',
-    ':focus': { backgroundColor: '#ffffff', border: '1px solid #0f6cbd', boxShadow: '0 0 0 2px rgba(15, 108, 189, 0.35)' }
+    ':focus': { backgroundColor: '#ffffff', border: `1px solid ${accent.stroke}`, boxShadow: `0 0 0 2px ${accent.focusRing}` }
   },
   plain: { backgroundColor: '#ffffff', border: '1px solid transparent' },
   // Check boxes and radio buttons keep the page's own drawing and only add a hit area.
   toggle: {
     cursor: 'pointer',
-    backgroundColor: 'rgba(143, 179, 227, 0.28)',
-    ':hover': { backgroundColor: 'rgba(143, 179, 227, 0.5)' }
+    backgroundColor: accent.fieldToggle,
+    ':hover': { backgroundColor: accent.fieldToggleHover }
   },
   toggleBare: { backgroundColor: 'transparent', border: '1px solid transparent' },
   multiline: { padding: '2px 3px', resize: 'none', lineHeight: 1.15 },

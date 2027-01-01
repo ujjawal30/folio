@@ -118,7 +118,7 @@ Limits that matter are called out where a feature is described and collected [at
 
 ## Settings
 
-<kbd>Ctrl</kbd>+<kbd>,</kbd> or the app menu opens Settings as a tab of its own. Sections: **Appearance** (theme, accent colour: Folio orange or your Windows accent, compact spacing, reduce motion), **Viewing** (zoom, page view), **Units**, **Tools** (choose the quick tasks on Home), **Files** (reopen documents at start, clear recent files), **Shortcuts** (change the keys of any command that is not fixed; conflicts and reserved keys are refused), **Trust and signatures** (trusted certificates) and **About** (version, update state, **Check for updates**, the start-up check switch).
+<kbd>Ctrl</kbd>+<kbd>,</kbd> or the app menu opens Settings as a tab of its own. Sections: **Appearance** (theme, accent colour: Folio Azure or your Windows accent, compact spacing, reduce motion), **Viewing** (zoom, page view), **Units**, **Tools** (choose the quick tasks on Home), **Files** (reopen documents at start, clear recent files), **Shortcuts** (change the keys of any command that is not fixed; conflicts and reserved keys are refused), **Trust and signatures** (trusted certificates) and **About** (version, update state, **Check for updates**, the start-up check switch).
 
 ## Keyboard shortcuts
 
